@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { documentedPaths, normalizePath } from '../../scripts/lib/endpoint-rules.mjs';
 import { stringLiterals } from '../../scripts/lib/files.mjs';
-import { checkClassToken, checkSource } from '../../scripts/lib/token-rules.mjs';
+import {
+  checkClassToken,
+  checkSource,
+  classTokens,
+  cssDeclarations,
+} from '../../scripts/lib/token-rules.mjs';
 
 describe('check-tokens rules', () => {
   it.each([
@@ -73,6 +78,31 @@ describe('check-tokens rules', () => {
     const css =
       '.a { margin-left: 4px; }\n.b { color: #fff; }\n.c { text-align: right; }\n.d { inset-inline-start: 0; }';
     expect(checkSource('src/features/x/a.css', css, [])).toHaveLength(4);
+  });
+});
+
+describe('check-tokens template literals and multi-line CSS', () => {
+  it('keeps the static parts of tokens glued to template expressions', () => {
+    expect(classTokens('p-4 ml-${gap} ${a}text-left gap-${x}')).toEqual(['p-4', 'ml-', 'text-left', 'gap-']);
+  });
+
+  it('flags physical classes next to template expressions', () => {
+    const source = 'const a = `ml-${size} ${cls}text-right ms-${size}`;';
+    expect(checkSource('src/features/x/a.tsx', source, stringLiterals(source))).toHaveLength(2);
+  });
+
+  it('reads CSS declarations that span several lines, with their start line', () => {
+    const css =
+      '.a {\n  box-shadow:\n    0 0 0 1px\n    #fff;\n}\n/* color: #000; */\n.b { margin-right: 0; }';
+    expect(cssDeclarations(css).map((d) => [d.prop, d.line])).toEqual([
+      ['box-shadow', 2],
+      ['margin-right', 7],
+    ]);
+    expect(checkSource('src/features/x/a.css', css, [])).toEqual([
+      'src/features/x/a.css:2 raw hex colour',
+      'src/features/x/a.css:2 raw px value',
+      'src/features/x/a.css:7 physical CSS property "margin-right"',
+    ]);
   });
 });
 

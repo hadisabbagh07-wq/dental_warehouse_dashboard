@@ -16,7 +16,13 @@ export function listFiles(dir, pattern) {
   }
   for (const name of entries) {
     const full = join(dir, name);
-    if (statSync(full).isDirectory()) out = out.concat(listFiles(full, pattern));
+    let stats;
+    try {
+      stats = statSync(full);
+    } catch {
+      continue; // broken symlink or file removed while scanning
+    }
+    if (stats.isDirectory()) out = out.concat(listFiles(full, pattern));
     else if (pattern.test(name)) out.push(full);
   }
   return out;

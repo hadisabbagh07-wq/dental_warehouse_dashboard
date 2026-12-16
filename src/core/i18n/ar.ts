@@ -8,6 +8,9 @@ export const ar = {
     unsupportedBrowserTitle: 'المتصفح قديم',
     unsupportedBrowserBody:
       'حدّث المتصفح (Chrome أو Edge أو Firefox أو Safari) إلى آخر إصدار حتى تعمل اللوحة.',
+    startupErrorTitle: 'تعذّر تشغيل اللوحة',
+    startupErrorBody: 'حدث خطأ أثناء التشغيل. أعد تحميل الصفحة، وإذا تكرر الخطأ تواصل مع الدعم الفني.',
+    reload: 'إعادة تحميل الصفحة',
   },
   states: {
     loading: 'جاري التحميل',

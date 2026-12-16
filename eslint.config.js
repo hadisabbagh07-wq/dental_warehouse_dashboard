@@ -12,18 +12,15 @@ import tseslint from 'typescript-eslint';
  */
 const moneySafety = [
   {
-    selector: "CallExpression[callee.name='parseFloat']",
+    // Calls and references alike: `parseFloat(x)`, `Number.parseFloat(x)`, `.map(parseFloat)`.
+    selector: "Identifier[name='parseFloat'], MemberExpression[property.value='parseFloat']",
     message: 'No parseFloat: money is a Decimal string (core/money).',
   },
   {
-    selector:
-      "CallExpression[callee.property.name='parseFloat'], CallExpression[callee.property.value='parseFloat']",
-    message: 'No *.parseFloat: money is a Decimal string (core/money).',
-  },
-  {
-    selector: "CallExpression[callee.name='Number'], NewExpression[callee.name='Number']",
+    // `Number(x)`, `new Number(x)` and `.map(Number)`; `Number.parseInt` / `Number.isInteger` stay allowed.
+    selector: ":not(MemberExpression) > Identifier[name='Number']",
     message:
-      'No Number(x): money is a Decimal string (core/money). Use Number.parseInt for non-money integers.',
+      'No Number(x) or Number as a function: money is a Decimal string (core/money). Use Number.parseInt for non-money integers.',
   },
   {
     selector: "UnaryExpression[operator='+']",
@@ -36,11 +33,11 @@ const moneySafety = [
   },
 ];
 
-const storageBan = ['window', 'globalThis', 'self'].map((object) => ({
-  object,
-  property: 'localStorage',
-  message: 'Never use localStorage (tokens: memory + sessionStorage only).',
-}));
+// Any `.localStorage` / `['localStorage']` / `{ localStorage } =`, whatever the object
+// (window, globalThis, self, top, parent, frames, document.defaultView, …).
+const storageBan = [
+  { property: 'localStorage', message: 'Never use localStorage (tokens: memory + sessionStorage only).' },
+];
 
 export default tseslint.config(
   {
@@ -71,12 +68,13 @@ export default tseslint.config(
     },
   },
   {
+    // Hooks live in .ts files too (features/*/hooks).
+    files: ['src/**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat['recommended-latest']],
+  },
+  {
     files: ['src/**/*.tsx'],
-    extends: [
-      reactHooks.configs.flat['recommended-latest'],
-      reactRefresh.configs.vite,
-      jsxA11y.flatConfigs.strict,
-    ],
+    extends: [reactRefresh.configs.vite, jsxA11y.flatConfigs.strict],
   },
   {
     // The fake backend may compute (bigint minor units).

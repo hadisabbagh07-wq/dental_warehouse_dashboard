@@ -4,3 +4,5 @@ export function checkSource(
   source: string,
   literals: { value: string; line: number }[],
 ): string[];
+export function classTokens(value: string): string[];
+export function cssDeclarations(source: string): { prop: string; value: string; line: number }[];

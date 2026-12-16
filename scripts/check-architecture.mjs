@@ -42,7 +42,8 @@ for (const { path, source } of files) {
       problems.push(`${path}: core must not import ${target}`);
     }
     const other = /^src\/features\/([^/]+)\/(components|pages)(\/|$)/.exec(target);
-    if (other && other[1] !== ownFeature) {
+    // app/ (router) may compose feature pages; only features are kept apart from each other.
+    if (other && ownFeature !== undefined && other[1] !== ownFeature) {
       problems.push(`${path}: imports another feature's ${other[2]} (${target}); move shared code to core/`);
     }
     if (!isTest && /^src\/(features|core)\//.test(path) && /^src\/fake\//.test(target)) {

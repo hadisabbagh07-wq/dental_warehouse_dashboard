@@ -46,8 +46,44 @@ const RAW_VALUE_PATTERNS = [
   [/\b\d+(\.\d+)?px\b/, 'raw px value'],
 ];
 
-const CSS_PHYSICAL =
-  /\b(margin|padding|border)-(left|right)\b|(^|[\s;{])(left|right)\s*:|\b(text-align|float|clear)\s*:\s*(left|right)\b/;
+const CSS_PHYSICAL_PROP =
+  /^(margin|padding|border|scroll-margin|scroll-padding)-(left|right)(-|$)|^(left|right)$/;
+
+function isPhysicalCss(prop, value) {
+  if (CSS_PHYSICAL_PROP.test(prop)) return true;
+  return /^(text-align|float|clear)$/.test(prop) && /\b(left|right)\b/.test(value);
+}
+
+/**
+ * `prop: value` pairs of a stylesheet, including values that span several lines, with the line
+ * the declaration starts on. Comments are blanked first (newlines kept, so line numbers hold).
+ */
+export function cssDeclarations(source) {
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const out = [];
+  const re = /([\w-]+)\s*:([^;{}]*)/g;
+  let match;
+  while ((match = re.exec(text)) !== null) {
+    const line = text.slice(0, match.index).split('\n').length;
+    out.push({ prop: (match[1] ?? '').toLowerCase(), value: match[2] ?? '', line });
+  }
+  return out;
+}
+
+/**
+ * Class-like tokens of a literal. Template expressions are cut out; a token glued to one
+ * (`ml-${x}`, `${a}text-left`) is still checked by its static part (`ml-` is physical on its own).
+ */
+export function classTokens(value) {
+  const tokens = [];
+  for (const raw of value.replace(/\$\{[^}]*\}/g, '\u0000').split(/\s+/)) {
+    for (const part of raw.split('\u0000')) {
+      if (part === '') continue;
+      tokens.push(part);
+    }
+  }
+  return tokens;
+}
 
 /** Problems for one source file (path is repo-relative). */
 export function checkSource(path, source, literals) {
@@ -55,14 +91,13 @@ export function checkSource(path, source, literals) {
   const isCss = path.endsWith('.css');
 
   if (isCss) {
-    source.split('\n').forEach((text, index) => {
+    for (const { prop, value, line } of cssDeclarations(source)) {
       // Only declaration values: `#add { … }` is an id selector, `color: #add` is a colour.
-      const values = [...text.matchAll(/:([^;{}]*)/g)].map((m) => m[1] ?? '').join(' ');
       for (const [re, label] of RAW_VALUE_PATTERNS) {
-        if (re.test(values)) problems.push(`${path}:${index + 1} ${label}`);
+        if (re.test(value)) problems.push(`${path}:${line} ${label}`);
       }
-      if (CSS_PHYSICAL.test(text)) problems.push(`${path}:${index + 1} physical CSS property`);
-    });
+      if (isPhysicalCss(prop, value)) problems.push(`${path}:${line} physical CSS property "${prop}"`);
+    }
     return problems;
   }
 
@@ -74,8 +109,7 @@ export function checkSource(path, source, literals) {
     for (const [re, label] of RAW_VALUE_PATTERNS) {
       if (re.test(value)) problems.push(`${path}:${line} ${label} in "${value.slice(0, 60)}"`);
     }
-    for (const token of value.split(/\s+/)) {
-      if (token === '' || token.includes('${')) continue;
+    for (const token of classTokens(value)) {
       for (const problem of checkClassToken(token)) problems.push(`${path}:${line} ${problem}`);
     }
   }
