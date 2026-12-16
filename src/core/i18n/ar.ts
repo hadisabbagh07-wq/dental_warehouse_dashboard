@@ -1,0 +1,21 @@
+/** Shared Arabic copy. Feature-specific copy lives in each feature's copy.ts. */
+export const ar = {
+  app: {
+    title: 'مستودع الأسنان',
+    subtitle: 'لوحة التحكم',
+    comingSoon: 'هذه الصفحة قيد الإنشاء',
+    comingSoonHint: 'الصفحات تُضاف تباعاً حسب خطة العمل.',
+    unsupportedBrowserTitle: 'المتصفح قديم',
+    unsupportedBrowserBody:
+      'حدّث المتصفح (Chrome أو Edge أو Firefox أو Safari) إلى آخر إصدار حتى تعمل اللوحة.',
+  },
+  states: {
+    loading: 'جاري التحميل',
+    retry: 'إعادة المحاولة',
+    errorTitle: 'تعذّر تحميل البيانات',
+    offline: 'لا يوجد اتصال بالإنترنت. ستُحدَّث البيانات تلقائياً عند عودة الاتصال.',
+  },
+  currency: {
+    syp: 'ل.س',
+  },
+} as const;

@@ -1,0 +1,70 @@
+/*
+ * Design tokens — the ONLY place raw design values live.
+ * Feature code uses Tailwind utilities mapped in src/index.css (@theme), never these hex values.
+ * Source: approved design Option B + the mobile app's tokens (CLAUDE.md).
+ */
+
+:root {
+  /* Surfaces */
+  --dw-page: #f5f7fa;
+  --dw-surface: #ffffff;
+  --dw-surface-alt: #f5f7fa;
+  --dw-border: #eef1f5;
+
+  /* Text */
+  --dw-ink: #111827;
+  --dw-muted: #6b7280;
+  --dw-on-primary: #ffffff;
+
+  /* Brand */
+  --dw-primary: #3b82f6;
+  --dw-primary-strong: #2563eb; /* buttons, links, active nav: AA on white */
+  --dw-primary-hover: #1d4ed8; /* button hover: keeps AA with white text */
+  --dw-primary-soft: #93c5fd; /* chart bars (past periods) */
+
+  /* Status: base / tint (background) / text (AA on tint) */
+  --dw-success: #15803d;
+  --dw-success-tint: #dff6ea;
+  --dw-success-text: #15803d;
+  --dw-warning: #c2610c;
+  --dw-warning-tint: #ffebd6;
+  --dw-warning-text: #9a4a08;
+  --dw-danger: #d63b57;
+  --dw-danger-tint: #ffe4e8;
+  --dw-danger-text: #b4233e;
+  --dw-violet: #7c3aed;
+  --dw-violet-tint: #ede9fe;
+  --dw-sky-tint: #dbeafe;
+
+  /* Sidebar */
+  --dw-sidebar: #111827;
+  --dw-sidebar-ink: #ffffff;
+  --dw-sidebar-muted: #9ca3af;
+  --dw-sidebar-hover: #1f2937;
+
+  /* Exchange-rate card */
+  --dw-rate-from: #7db8ff;
+  --dw-rate-via: #4b8ff7;
+  --dw-rate-to: #3b7bef;
+  --dw-rate-border: #a9ceff;
+  --dw-rate-shadow: 0 12px 28px -12px rgb(59 123 239 / 0.55);
+
+  /* Focus */
+  --dw-focus: #2563eb;
+}
+
+/* Dark theme (ships in Phase 11; contrast is re-validated then). */
+[data-theme='dark'] {
+  --dw-page: #0b1120;
+  --dw-surface: #111827;
+  --dw-surface-alt: #1f2937;
+  --dw-border: #273244;
+  --dw-ink: #f3f4f6;
+  --dw-muted: #9ca3af;
+  --dw-primary: #60a5fa;
+  --dw-primary-strong: #2563eb;
+  --dw-primary-soft: #1e3a8a;
+  --dw-sidebar: #111827;
+  --dw-sidebar-hover: #1f2937;
+  --dw-focus: #60a5fa;
+}

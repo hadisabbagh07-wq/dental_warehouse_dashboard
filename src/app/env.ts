@@ -1,0 +1,25 @@
+import { z } from 'zod';
+
+const envSchema = z.object({
+  VITE_API_BASE_URL: z.url().optional(),
+  VITE_USE_FAKE_DATA: z.enum(['true', 'false']).default('false'),
+  VITE_AUTH_MODE: z.enum(['bearer', 'cookie']).default('bearer'),
+  VITE_ENABLE_GALLERY: z.enum(['true', 'false']).default('false'),
+});
+
+const parsed = envSchema.parse(import.meta.env);
+
+if (
+  parsed.VITE_USE_FAKE_DATA === 'false' &&
+  parsed.VITE_API_BASE_URL === undefined &&
+  import.meta.env.MODE !== 'test'
+) {
+  throw new Error('VITE_API_BASE_URL is required when VITE_USE_FAKE_DATA is not "true".');
+}
+
+export const env = {
+  apiBaseUrl: parsed.VITE_API_BASE_URL ?? '',
+  useFakeData: parsed.VITE_USE_FAKE_DATA === 'true',
+  authMode: parsed.VITE_AUTH_MODE,
+  galleryEnabled: parsed.VITE_ENABLE_GALLERY === 'true',
+} as const;

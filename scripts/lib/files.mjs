@@ -1,0 +1,52 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+
+export const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+
+/** Recursively lists files under `dir` whose name matches `pattern`. */
+export function listFiles(dir, pattern) {
+  let out = [];
+  let entries;
+  try {
+    entries = readdirSync(dir);
+  } catch {
+    return out;
+  }
+  for (const name of entries) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) out = out.concat(listFiles(full, pattern));
+    else if (pattern.test(name)) out.push(full);
+  }
+  return out;
+}
+
+export function rel(path) {
+  return relative(ROOT, path).split(sep).join('/');
+}
+
+export function read(path) {
+  return readFileSync(path, 'utf8');
+}
+
+/** String and template-literal contents of a source file, with their line numbers. */
+export function stringLiterals(source) {
+  const out = [];
+  const re = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
+  let match;
+  while ((match = re.exec(source)) !== null) {
+    const value = match[1] ?? match[2] ?? match[3] ?? '';
+    const line = source.slice(0, match.index).split('\n').length;
+    out.push({ value, line });
+  }
+  return out;
+}
+
+export function report(name, problems, okMessage) {
+  if (problems.length === 0) {
+    console.log(`✔ ${name}: ${okMessage}`);
+    return 0;
+  }
+  console.error(`✖ ${name}: ${problems.length} problem(s)`);
+  for (const problem of problems) console.error(`  ${problem}`);
+  return 1;
+}

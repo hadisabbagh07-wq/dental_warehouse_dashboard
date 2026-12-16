@@ -1,0 +1,121 @@
+@import 'tailwindcss';
+@import './core/tokens/tokens.css';
+@import '@fontsource/ibm-plex-sans-arabic/400.css';
+@import '@fontsource/ibm-plex-sans-arabic/500.css';
+@import '@fontsource/ibm-plex-sans-arabic/600.css';
+@import '@fontsource/ibm-plex-sans-arabic/700.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Map tokens to Tailwind. Defaults are cleared so only our scale exists. */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-page: var(--dw-page);
+  --color-surface: var(--dw-surface);
+  --color-surface-alt: var(--dw-surface-alt);
+  --color-border: var(--dw-border);
+  --color-ink: var(--dw-ink);
+  --color-muted: var(--dw-muted);
+  --color-on-primary: var(--dw-on-primary);
+  --color-primary: var(--dw-primary);
+  --color-primary-strong: var(--dw-primary-strong);
+  --color-primary-hover: var(--dw-primary-hover);
+  --color-primary-soft: var(--dw-primary-soft);
+  --color-success: var(--dw-success);
+  --color-success-tint: var(--dw-success-tint);
+  --color-success-text: var(--dw-success-text);
+  --color-warning: var(--dw-warning);
+  --color-warning-tint: var(--dw-warning-tint);
+  --color-warning-text: var(--dw-warning-text);
+  --color-danger: var(--dw-danger);
+  --color-danger-tint: var(--dw-danger-tint);
+  --color-danger-text: var(--dw-danger-text);
+  --color-violet: var(--dw-violet);
+  --color-violet-tint: var(--dw-violet-tint);
+  --color-sky-tint: var(--dw-sky-tint);
+  --color-sidebar: var(--dw-sidebar);
+  --color-sidebar-ink: var(--dw-sidebar-ink);
+  --color-sidebar-muted: var(--dw-sidebar-muted);
+  --color-sidebar-hover: var(--dw-sidebar-hover);
+  --color-rate-from: var(--dw-rate-from);
+  --color-rate-via: var(--dw-rate-via);
+  --color-rate-to: var(--dw-rate-to);
+  --color-rate-border: var(--dw-rate-border);
+  --color-focus: var(--dw-focus);
+
+  --font-*: initial;
+  --font-sans: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+
+  /* Type scale: nothing below 14px exists. */
+  --text-*: initial;
+  --text-sm: 0.875rem; /* 14px: smallest text, incl. grey captions */
+  --text-sm--line-height: 1.4;
+  --text-md: 1rem; /* 16px */
+  --text-md--line-height: 1.5;
+  --text-lg: 1.125rem; /* 18px */
+  --text-lg--line-height: 1.45;
+  --text-xl: 1.25rem; /* 20px */
+  --text-xl--line-height: 1.4;
+  --text-2xl: 1.5rem; /* 24px */
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 1.75rem; /* 28px: KPI values */
+  --text-3xl--line-height: 1.25;
+
+  /* Spacing base 4px: p-1=4, 2=8, 3=12, 4=16, 5=20, 6=24, 8=32 (others banned by check-tokens). */
+  --spacing: 0.25rem;
+  --spacing-shell: 14px; /* floating sidebar margin */
+
+  --radius-*: initial;
+  --radius-control: 12px;
+  --radius-tile: 16px;
+  --radius-card: 22px;
+  --radius-sidebar: 26px;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-rate: var(--dw-rate-shadow);
+  --shadow-popover: 0 12px 32px -8px rgb(17 24 39 / 0.18);
+
+  --breakpoint-*: initial;
+  --breakpoint-tablet: 64rem; /* 1024px */
+  --breakpoint-desktop: 80rem; /* 1280px */
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: var(--text-md);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility bg-rate-card {
+  background-image: linear-gradient(
+    155deg,
+    var(--color-rate-from),
+    var(--color-rate-via),
+    var(--color-rate-to)
+  );
+}
