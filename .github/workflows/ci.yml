@@ -43,6 +43,10 @@ jobs:
       HOME: /root
     steps:
       - uses: actions/checkout@v4
+      # Same Node as the check job (the image ships its own); browsers still come from the image.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
       - run: npm ci
       - run: scripts/e2e.sh
       - uses: actions/upload-artifact@v4

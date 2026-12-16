@@ -44,6 +44,20 @@ describe('toDecimal', () => {
   });
 });
 
+describe('toDecimal exponent bound', () => {
+  it.each(['1e-999999999', '1e999999999', '5e65', '5e-65'])(
+    'rejects %s without building huge strings',
+    (input) => {
+      expect(() => toDecimal(input)).toThrow(InvalidDecimalError);
+      expect(decimalSchema.safeParse(new JsonNumber(input)).success).toBe(false);
+    },
+  );
+
+  it('accepts exponents up to the bound', () => {
+    expect(toDecimal('1e-64')).toBe(`0.${'0'.repeat(63)}1`);
+  });
+});
+
 describe('isDecimal / signOf', () => {
   it('recognises plain decimal strings only', () => {
     expect(isDecimal('12.30')).toBe(true);

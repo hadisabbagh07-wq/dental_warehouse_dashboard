@@ -7,6 +7,8 @@ declare const decimalBrand: unique symbol;
 export type Decimal = string & { readonly [decimalBrand]: true };
 
 const PLAIN = /^-?\d+(\.\d+)?$/;
+/** Exponents beyond this are not money; expanding them would build huge strings ("1e-999999999"). */
+export const MAX_EXPONENT = 64;
 const JSON_NUMBER = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/;
 
 export class InvalidDecimalError extends Error {
@@ -36,6 +38,7 @@ export function toDecimal(input: string): Decimal {
   let frac = fracPart;
   if (expPart !== undefined) {
     const exp = Number.parseInt(expPart, 10);
+    if (!(Math.abs(exp) <= MAX_EXPONENT)) throw new InvalidDecimalError(input);
     const digits = int + frac;
     const point = int.length + exp;
     if (point <= 0) {

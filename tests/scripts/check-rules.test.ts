@@ -87,6 +87,10 @@ describe('check-tokens template literals and multi-line CSS', () => {
     expect(classTokens('p-4 ml-${gap} ${a}text-left gap-${x}')).toEqual(['p-4', 'ml-', 'text-left', 'gap-']);
   });
 
+  it('cuts template expressions with nested braces', () => {
+    expect(classTokens('${fn({ a: { b: 1 } })}text-left p-4')).toEqual(['text-left', 'p-4']);
+  });
+
   it('flags physical classes next to template expressions', () => {
     const source = 'const a = `ml-${size} ${cls}text-right ms-${size}`;';
     expect(checkSource('src/features/x/a.tsx', source, stringLiterals(source))).toHaveLength(2);

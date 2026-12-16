@@ -96,13 +96,29 @@ export function cssAtRules(source) {
  */
 export function classTokens(value) {
   const tokens = [];
-  for (const raw of value.replace(/\$\{[^}]*\}/g, '\u0000').split(/\s+/)) {
-    for (const part of raw.split('\u0000')) {
-      if (part === '') continue;
-      tokens.push(part);
-    }
+  for (const raw of withoutExpressions(value).split(/\s+/)) {
+    for (const part of raw.split('\u0000')) if (part !== '') tokens.push(part);
   }
   return tokens;
+}
+
+/** Replaces each `${…}` (nested braces included) with a \u0000 marker. */
+function withoutExpressions(value) {
+  let out = '';
+  let depth = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    if (depth === 0 && value[i] === '$' && value[i + 1] === '{') {
+      depth = 1;
+      i += 1;
+      out += '\u0000';
+    } else if (depth > 0) {
+      if (value[i] === '{') depth += 1;
+      else if (value[i] === '}') depth -= 1;
+    } else {
+      out += value[i];
+    }
+  }
+  return out;
 }
 
 /** Problems for one source file (path is repo-relative). */
