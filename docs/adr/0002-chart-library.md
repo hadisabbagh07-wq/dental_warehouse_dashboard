@@ -1,6 +1,6 @@
 # ADR-0002: Chart library — Recharts
 
-- Status: Proposed
+- Status: Accepted (2026-12-16)
 - Date: 2026-12-16
 
 ## Context

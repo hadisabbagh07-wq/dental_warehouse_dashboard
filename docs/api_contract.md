@@ -55,7 +55,7 @@ Network failure / timeout → `ApiError{ kind: 'network' }` + offline banner. On
 - Every amount is a **MoneyPair** `{ usd, syp }`. The server sends them as **JSON numbers**, e.g. `{"usd": 57.8556, "syp": 7694}`, `{"usd": 80.86, "syp": 10753.79}`, `{"usd": 1.0526, "syp": 140}`.
 - Observed precision: USD up to **4 decimals**, SYP sometimes with **2 decimals** (`10753.79`, `332.5`).
 - The client parses the response **text** (JSON.parse reviver with `context.source`) so each amount becomes the exact decimal string the server wrote. No `number` ever carries money. See ADR-0001.
-- Display: USD 2 decimals (`$1,903.08`), SYP 0 decimals (`24,740,000 ل.س`). Because the server sends more digits than are displayed, the formatter must round **for display only** — see Question Q3 and follow-up BF-01.
+- Display: USD 2 decimals (`$1,903.08`), SYP 0 decimals (`24,740,000 ل.س`). Because the server sends more digits than are displayed, the formatter rounds **half-up, for display only**, on the decimal string (decision Q3). The UI never sums rounded values; every total shown comes from the server. Follow-up BF-01.
 - Some money fields are single numbers, not pairs: `overdue_usd` (debts), `allocations[].amount_usd` (payments), `original_amount` + `currency` (invoice payments), `amount` + `currency` (payments). Same exact-decimal parsing.
 - `margin_percent` (e.g. `24.31`) is a number computed by the server; shown as `24%`-style text, never recomputed.
 
@@ -343,13 +343,13 @@ Each item is built on the fake API first (marked `[fake-only]` in code and liste
 
 | # | P | Need | Used by | Proposed shape |
 |---|---|---|---|---|
-| BF-01 | P2 | Money as **decimal strings** already rounded for display (or a documented precision per field) | everything | `{"usd": "57.86", "syp": "7694"}`; today USD has up to 4 dp and SYP up to 2 dp |
-| BF-02 | P1 | **Purchase invoices**: supplier, number, date, many lines (product, qty, unit cost), total; updates stock and cost | Phase 4 | `GET/POST /purchase-invoices`, `GET /purchase-invoices/{id}`, `GET /suppliers` (or free-text supplier) |
+| BF-01 | P1 | Money as **display-ready decimal strings** (USD 2 dp, SYP 0 dp) or a documented precision per field | everything | `{"usd": "57.86", "syp": "7694"}`; today USD has up to 4 dp and SYP up to 2 dp. Until then the UI rounds half-up for display only (decision Q3) |
+| BF-02 | P1 | **Purchase invoices**: supplier (saved or new: name, phone), supplier invoice number, date, currency `usd\|syp`, lines (product, quantity, unit cost), notes; server totals; saving increases stock and sets product cost to the last purchase cost (past sales keep their stored cost) | Phase 4 | `GET/POST /purchase-invoices`, `GET /purchase-invoices/{id}`, `GET/POST /suppliers` |
 | BF-03 | P1 | `price_group: "dental" \| "pharmacy"` on main categories (+ settable in POST/PUT) | categories, product form (which 2 prices are required/primary) | field on `Category` |
 | BF-04 | P1 | Invoice list filters `from`, `to`, `payment_status` (and confirm `seller_id`, `status`), sorting | invoices page | query params |
 | BF-05 | P2 | Seller share of sales in the period | overview workers table | `share_percent` on `/reports/sellers` rows |
 | BF-06 | P2 | Count of price edits per seller (invoices where adjusted ≠ real) | overview workers table | `price_edits_count` on `/reports/sellers` rows |
-| BF-07 | P1 | `group=week\|month` on sales-series (week start = Saturday, Q4) | overview chart toggle | same shape, `period` = first day |
+| BF-07 | P1 | `group=week\|month` on sales-series (week starts Saturday, Asia/Damascus) | overview chart toggle | same shape, `period` = first day |
 | BF-08 | P3 | `from`/`to` on `GET /exchange-rates` | rate chart (30 days) | query params |
 | BF-09 | P3 | Rate change over the period | rate card "+600 خلال الشهر" | `change` on `/reports/dashboard.exchange_rate` |
 | BF-10 | P1 | Stock adjustment types and sign: decrease (damaged, expired, count correction), reason | stock page | `type: purchase\|adjustment\|damage\|return…`, signed `quantity` |

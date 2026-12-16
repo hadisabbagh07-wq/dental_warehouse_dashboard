@@ -1,6 +1,6 @@
 # ADR-0004: Fake data strategy
 
-- Status: Proposed
+- Status: Accepted (2026-12-16)
 - Date: 2026-12-16
 
 ## Context

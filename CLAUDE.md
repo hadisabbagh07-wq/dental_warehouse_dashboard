@@ -38,6 +38,7 @@ Super Admin web dashboard of a medical & dental supplies warehouse. Same Laravel
 
 - Every amount is a `MoneyPair { usd, syp }` of branded `Decimal` strings, parsed from the JSON **text** (see ADR-0001). `number` must never hold money: no `parseFloat`, `Number()`, `+x`, `toFixed` on amounts.
 - Format only through `core/money`: USD 2 decimals `$1,903.08`; SYP 0 decimals `24,740,000 ل.س`; tabular figures (`font-variant-numeric: tabular-nums`). Debts are shown in USD.
+- Display rounding is **half-up on the decimal string**, display only. Never sum rounded (or unrounded) values in the UI: every total shown comes from the server.
 - Exchange rate = `usd_to_syp`; edited via `POST /exchange-rates`.
 - Prices typed in forms are sent as the exact decimal string typed (`price_currency` = `usd` | `syp`); the server converts.
 - Cost (wholesale) price is visible only here (super admin) — never copy it into anything the mobile app reads.
@@ -88,7 +89,7 @@ src/
 - Every page has: loading skeleton, empty state that says what to do next, error state with "إعادة المحاولة", offline banner.
 - WCAG AA contrast, full keyboard navigation, visible focus ring, a `<label>` on every input, `aria-label` on icon-only buttons, tables with `<th scope>`, small grey text ≥ 14px.
 - Supported widths: 1280px and up, down to 1024px (tablet). Phone is not a target.
-- Dates: Arabic Levantine month names (كانون الأول), `Asia/Damascus`, Latin digits.
+- Dates: Arabic Levantine month names (كانون الأول), `Asia/Damascus`, Latin digits. Weeks start on **Saturday**.
 
 ## Copy
 

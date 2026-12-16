@@ -1,6 +1,6 @@
 # ADR-0001: Frontend stack
 
-- Status: Proposed (awaiting Saleh's approval)
+- Status: Accepted (2026-12-16)
 - Date: 2026-12-16
 
 ## Context

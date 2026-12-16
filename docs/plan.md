@@ -1,6 +1,6 @@
 # Delivery plan — Super Admin dashboard
 
-Status: **proposed, waiting for Saleh's approval.** No app code until approved.
+Status: **approved by Saleh on 2026-12-16** (answers recorded under *Decisions*).
 
 Each phase is one or more small **vertical** PRs (UI + hook + repo + fake + tests for one slice), Conventional Commits, branch `feat/<phase>-<slice>`.
 Every PR: `scripts/check.sh` green, summary pasted, screenshots of new/changed screens, new backend follow-ups listed.
@@ -77,25 +77,25 @@ Theme toggle + dark tokens (already defined in 0a), visual snapshots for both th
 
 ---
 
-## Questions (with my recommended answer)
+## Decisions (Saleh, 2026-12-16)
 
-| # | Question | Recommended answer |
+| # | Topic | Decision |
 |---|---|---|
-| Q1 | Can the Laravel backend be configured for **SPA cookie auth**, and on which domains will the dashboard and API live? | Ship Phase 0 with bearer token (works today). Switch to cookies once the API and dashboard share a parent domain (e.g. `api.` + `admin.`) and the backend applies the ADR-0003 list. |
-| Q2 | **Purchase invoices** have no endpoint (only single-product `POST /products/{id}/stock`). What should one contain? | Supplier name, supplier invoice number, date, lines (product, quantity, unit cost in USD or SYP), notes. Saving updates stock and the product's cost on the server. Build on fakes (BF-02) and use the single-product adjustment for real data meanwhile. |
-| Q3 | The server sends more digits than we display (USD `57.8556`, SYP `10753.79`). OK to **round half-up for display only**? | Yes, display only, on the decimal string (no floats), and ask the backend to send display-ready decimal strings (BF-01). |
-| Q4 | Which day does **"this week"** start? | Saturday (Syrian work week), Asia/Damascus. Week = Saturday → today. |
-| Q5 | The header has a range picker ("آخر 30 يوماً"). What does it drive? | KPI cards stay fixed (today / this week / this month). The range drives the chart, product widgets and workers' table. Default = this month. |
-| Q6 | Until the backend sends `price_group` (BF-03), which prices does the product form require? | The API requires all 4 prices + cost, so the form keeps all 5 required, but shows the category's 2 group prices first and highlights them. The UI never fills prices automatically. |
-| Q7 | Payments: should the dashboard **record payments** and **void** them, or only read? | Void payment (super admin only) + record a payment on a customer's account ("تسجيل الدفعة"). Returns, settle and reissue stay in the mobile app. |
-| Q8 | Users: can the super admin create **other super admins** or delete users? | No: only `admin` and `worker`; deactivate instead of delete (no delete endpoint). |
-| Q9 | The "الديون" sidebar badge counts what? | Overdue invoices (`/debts.summary.overdue_invoices`). |
-| Q10 | Digits: Latin (`1,903.08`, as in the design) or Arabic-Indic (`١٬٩٠٣٫٠٨`)? | Latin, as in the approved design. |
-| Q11 | Hosting for the dashboard? | Static files on the same server as Laravel under `admin.<domain>` (Nginx), so cookie auth becomes possible. Alternative: Cloudflare Pages. |
-| Q12 | Do reports need **export** (Excel/PDF) or printing? | Print-friendly pages in Phase 9; Excel export later only if you need it (would add a package). |
-| Q13 | Are **inactive products** shown in the products table? | Yes, with a "غير نشط" pill and an active/inactive filter (needs BF-11). |
-| Q14 | Header search: products, invoices and customers together? | Yes: 3 parallel searches, grouped results; an exact invoice number opens it directly. |
-| Q15 | Who receives the **Backend follow-ups** list? | I keep it in `docs/api_contract.md`; you forward it to the backend owner. The P1 items (BF-02, 03, 04, 07, 10, 12, 20, 24) block parts of Phases 1–7 on real data. |
+| Q1 | Auth | **Bearer token** now: the API runs on Railway (`*.up.railway.app` cannot share cookies between subdomains). Move to Sanctum cookie auth when we have our own domain (`api.<domain>` + `admin.<domain>`). `AuthTransport` stays swappable (ADR-0003). |
+| Q2 | Purchase invoices | Supplier (name, phone; pick a saved supplier or add a new one), supplier invoice number, date, currency (`usd`\|`syp`), lines (product, quantity, unit cost), notes. Saving increases stock and sets the product's cost to the **last** purchase cost (server side). Past sales keep their stored cost, so old profit never changes. Built on fakes (BF-02); the single-product stock adjustment stays for real data meanwhile. |
+| Q3 | Display rounding | Round **half-up for display only**, on the decimal string (no floats). Never sum rounded values in the UI; every total shown comes from the server. BF-01 is **P1**. |
+| Q4 | Week start | Saturday, Asia/Damascus. |
+| Q5 | Header range | KPI cards fixed (today / this week / this month); the range drives the chart, product widgets and workers' table; default = this month. |
+| Q6 | Prices before BF-03 | All 5 prices required (API rule); the category's 2 group prices shown first and highlighted; the UI never fills prices. |
+| Q7 | Payments | Void payment (super admin) + record a payment on a customer's account. Returns / settle / reissue stay in the mobile app. |
+| Q8 | Users | Only `admin` and `worker` can be created; deactivate instead of delete. |
+| Q9 | Debts badge | Overdue invoices (`/debts.summary.overdue_invoices`). |
+| Q10 | Digits | Latin. |
+| Q11 | Hosting | Static files under `admin.<domain>` (Nginx) once the domain exists; Cloudflare Pages as alternative. |
+| Q12 | Reports export | Print-friendly pages in Phase 9; Excel later if needed. |
+| Q13 | Inactive products | Shown with a "غير نشط" pill + active filter (BF-11). |
+| Q14 | Header search | 3 parallel searches (products, invoices, customers), grouped; exact invoice number opens it. |
+| Q15 | Backend follow-ups | Kept in `docs/api_contract.md`; Saleh forwards them to the backend owner. |
 
 ## Notes
 
