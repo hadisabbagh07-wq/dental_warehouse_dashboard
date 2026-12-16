@@ -19,6 +19,7 @@ describe('check-tokens rules', () => {
     'gap-y-2',
     'space-y-3',
     'md:hover:gap-x-6',
+    'space-x-reverse',
   ])('accepts %s', (token) => {
     expect(checkClassToken(token)).toEqual([]);
   });
@@ -49,8 +50,18 @@ describe('check-tokens rules', () => {
   });
 
   it('does not mistake CSS id selectors for hex colours', () => {
-    const css = '#bad-form { display: grid; }\n#cafe_1 { gap: 0; }\n.x { color: #abc; }';
+    const css =
+      '#bad-form { display: grid; }\n#cafe_1 { gap: 0; }\n.x { color: #abc; }\n#add, #bad { display: block; }';
     expect(checkSource('src/features/x/a.css', css, [])).toEqual(['src/features/x/a.css:3 raw hex colour']);
+  });
+
+  it('flags float and clear with physical values in CSS', () => {
+    const css = '.a { float: left; }\n.b { clear: right; }\n.c { float: inline-start; }';
+    expect(checkSource('src/features/x/a.css', css, [])).toHaveLength(2);
+  });
+
+  it('reports correct line numbers', () => {
+    expect(stringLiterals("const a = 'x';\n\nconst b = 'y';").map((l) => l.line)).toEqual([1, 3]);
   });
 
   it('reads template literals with line continuations', () => {

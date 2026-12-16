@@ -36,9 +36,13 @@ export function stringLiterals(source) {
   // `\\[\s\S]` also accepts an escaped newline (line continuation) inside any literal.
   const re = /'((?:[^'\\\n]|\\[\s\S])*)'|"((?:[^"\\\n]|\\[\s\S])*)"|`((?:[^`\\]|\\[\s\S])*)`/g;
   let match;
+  let line = 1;
+  let scanned = 0;
   while ((match = re.exec(source)) !== null) {
     const value = match[1] ?? match[2] ?? match[3] ?? '';
-    const line = source.slice(0, match.index).split('\n').length;
+    // Count newlines incrementally (linear in file size).
+    for (let i = scanned; i < match.index; i += 1) if (source.charCodeAt(i) === 10) line += 1;
+    scanned = match.index;
     out.push({ value, line });
   }
   return out;

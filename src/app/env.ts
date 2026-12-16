@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 const envSchema = z.object({
-  VITE_API_BASE_URL: z.url().optional(),
+  // An empty `VITE_API_BASE_URL=` line counts as not set.
+  VITE_API_BASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
   VITE_USE_FAKE_DATA: z.enum(['true', 'false']).default('false'),
   VITE_AUTH_MODE: z.enum(['bearer', 'cookie']).default('bearer'),
   VITE_ENABLE_GALLERY: z.enum(['true', 'false']).default('false'),

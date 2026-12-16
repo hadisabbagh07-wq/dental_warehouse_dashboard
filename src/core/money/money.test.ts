@@ -49,6 +49,9 @@ describe('isDecimal / signOf', () => {
     expect(isDecimal('12.30')).toBe(true);
     expect(isDecimal('-1')).toBe(true);
     expect(isDecimal('1e3')).toBe(false);
+    expect(isDecimal('007')).toBe(false);
+    expect(isDecimal('-0')).toBe(false);
+    expect(isDecimal('0.10')).toBe(true);
     expect(isDecimal(12.3)).toBe(false);
   });
 

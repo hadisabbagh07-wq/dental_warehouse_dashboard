@@ -3,7 +3,7 @@
  * Design values live only in src/core/tokens/tokens.css and the @theme in src/index.css.
  */
 
-const ALLOWED_SPACING = new Set(['0', '1', '2', '3', '4', '5', '6', '8', 'px', 'auto', 'shell']);
+const ALLOWED_SPACING = new Set(['0', '1', '2', '3', '4', '5', '6', '8', 'px', 'auto', 'shell', 'reverse']);
 // Longer prefixes first so `gap-x-4` is read as `gap-x` + `4`, not `gap` + `x-4`.
 const SPACING_PREFIX = /^-?(gap-x|gap-y|space-x|space-y|gap|px|py|pt|pb|ps|pe|p|mx|my|mt|mb|ms|me|m)-(.+)$/;
 const PHYSICAL =
@@ -47,7 +47,7 @@ const RAW_VALUE_PATTERNS = [
 ];
 
 const CSS_PHYSICAL =
-  /\b(margin|padding|border)-(left|right)\b|(^|[\s;{])(left|right)\s*:|text-align\s*:\s*(left|right)/;
+  /\b(margin|padding|border)-(left|right)\b|(^|[\s;{])(left|right)\s*:|\b(text-align|float|clear)\s*:\s*(left|right)\b/;
 
 /** Problems for one source file (path is repo-relative). */
 export function checkSource(path, source, literals) {
@@ -56,8 +56,10 @@ export function checkSource(path, source, literals) {
 
   if (isCss) {
     source.split('\n').forEach((text, index) => {
+      // Only declaration values: `#add { … }` is an id selector, `color: #add` is a colour.
+      const values = [...text.matchAll(/:([^;{}]*)/g)].map((m) => m[1] ?? '').join(' ');
       for (const [re, label] of RAW_VALUE_PATTERNS) {
-        if (re.test(text)) problems.push(`${path}:${index + 1} ${label}`);
+        if (re.test(values)) problems.push(`${path}:${index + 1} ${label}`);
       }
       if (CSS_PHYSICAL.test(text)) problems.push(`${path}:${index + 1} physical CSS property`);
     });

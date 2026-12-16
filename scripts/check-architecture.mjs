@@ -25,10 +25,13 @@ for (const { path, source } of files) {
   const isTest = /\.test\.tsx?$/.test(path);
   const ownFeature = /^src\/features\/([^/]+)\//.exec(path)?.[1];
   const imports = [
-    ...source.matchAll(/(?:import|export)[^'"]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g),
+    // `import x from 'y'`, `export … from 'y'`, `import('y')` and side-effect `import 'y'`.
+    ...source.matchAll(
+      /(?:import|export)[^'"]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|^\s*import\s+['"]([^'"]+)['"]/gm,
+    ),
   ];
   for (const match of imports) {
-    const spec = match[1] ?? match[2] ?? '';
+    const spec = match[1] ?? match[2] ?? match[3] ?? '';
     const target = resolve(path, spec);
 
     if (PURE.some((dir) => path.startsWith(dir)) && /^(react|react-dom)(\/|$)/.test(spec)) {

@@ -56,8 +56,9 @@ export function toDecimal(input: string): Decimal {
   return text as Decimal;
 }
 
+/** True only for canonical decimal text, exactly as `toDecimal` produces it ("7", not "007" or "-0"). */
 export function isDecimal(value: unknown): value is Decimal {
-  return typeof value === 'string' && PLAIN.test(value);
+  return typeof value === 'string' && PLAIN.test(value) && toDecimal(value) === value;
 }
 
 /** Sign of a decimal without arithmetic: -1, 0 or 1. For colouring (e.g. negative balance). */

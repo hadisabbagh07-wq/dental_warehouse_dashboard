@@ -17,7 +17,7 @@ const FORBIDDEN = [
   ['[MSW]', 'MSW runtime'],
 ];
 
-const files = listFiles(dist, /\.(js|html|css|json)$/);
+const files = listFiles(dist, /\.(js|html|css|json|map)$/);
 const problems = [];
 if (existsSync(join(dist, 'mockServiceWorker.js'))) problems.push('dist/mockServiceWorker.js exists');
 for (const file of files) {
