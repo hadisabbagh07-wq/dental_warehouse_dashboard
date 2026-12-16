@@ -94,10 +94,13 @@ export function cssAtRules(source) {
   const out = [];
   let line = 1;
   let scanned = 0;
-  for (const match of text.matchAll(/@[^{;]*/g)) {
-    for (let i = scanned; i < match.index; i += 1) if (text.charCodeAt(i) === 10) line += 1;
-    scanned = match.index;
-    out.push({ prelude: match[0], line });
+  // An at-rule starts a statement (file start, or after `{`, `}` or `;`), so `url(logo@2x.png)`
+  // inside a value is not one; its prelude ends at `{`, `}` or `;`.
+  for (const match of text.matchAll(/(^|[{};])\s*(@[^{};]*)/g)) {
+    const at = match.index + match[0].length - (match[2] ?? '').length;
+    for (let i = scanned; i < at; i += 1) if (text.charCodeAt(i) === 10) line += 1;
+    scanned = at;
+    out.push({ prelude: match[2] ?? '', line });
   }
   return out;
 }

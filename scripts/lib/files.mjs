@@ -42,13 +42,28 @@ export function read(path) {
   return readFileSync(path, 'utf8');
 }
 
+const REGEX_KEYWORDS = new Set([
+  'return',
+  'typeof',
+  'case',
+  'do',
+  'else',
+  'in',
+  'of',
+  'yield',
+  'await',
+  'void',
+  'delete',
+  'throw',
+]);
+
 /**
  * String and template-literal contents of a source file, with the line each starts on.
  * A small scanner, not a regex: comments are skipped, escapes (incl. line continuations) are
  * kept, and template literals track `${…}` nesting, so a backtick or string inside a
  * substitution is read as its own literal and the scan never goes out of sync.
  * A template literal's value keeps its `${…}` text (classTokens cuts it out).
- * Regular-expression literals are not recognised (none hold class names).
+ * Regular-expression literals are skipped (told from division by what precedes them).
  */
 export function stringLiterals(source) {
   const out = [];
@@ -66,7 +81,10 @@ export function stringLiterals(source) {
     advance();
     const start = i;
     while (i < source.length && source[i] !== quote && source[i] !== '\n') {
-      if (source[i] === '\\') advance();
+      if (source[i] === '\\') {
+        advance();
+        if (source[i] === '\r' && source[i + 1] === '\n') advance(); // CRLF line continuation
+      }
       advance();
     }
     out.push({ value: source.slice(start, i), line: startLine });
@@ -96,20 +114,53 @@ export function stringLiterals(source) {
   };
 
   /** Scans code until the end, or until the `}` closing a substitution when `inSubstitution`. */
+  /** Skips a regular-expression literal starting at the `/` (classes `[…]` may hold a `/`). */
+  const skipRegex = () => {
+    advance();
+    let inClass = false;
+    while (i < source.length && source[i] !== '\n') {
+      const char = source[i];
+      if (char === '\\') advance();
+      else if (char === '[') inClass = true;
+      else if (char === ']') inClass = false;
+      else if (char === '/' && !inClass) break;
+      advance();
+    }
+    advance();
+  };
+
+  /** Scans code until the end, or until the `}` closing a substitution when `inSubstitution`. */
   const scanCode = (inSubstitution) => {
     let depth = 0;
+    // What came before, to tell a regex `/…/` from division: a regex follows an operator,
+    // an opening bracket, the start, or a keyword such as `return`. `<` and `>` are left out
+    // so JSX closing tags (`</div>`) are never read as a regex.
+    let last = '';
+    let word = '';
     while (i < source.length) {
       const char = source[i];
       const next = source[i + 1];
       if (char === '/' && next === '/') {
         while (i < source.length && source[i] !== '\n') advance();
+        continue;
       } else if (char === '/' && next === '*') {
         advance();
         advance();
         while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) advance();
         advance();
         advance();
-      } else if (char === "'" || char === '"') {
+        continue;
+      } else if (/\s/.test(char)) {
+        advance();
+        continue;
+      }
+      if (char === '/' && (last === '' || /[(,=:[!&|?{};+\-*%~^]/.test(last) || REGEX_KEYWORDS.has(word))) {
+        skipRegex();
+        last = ')';
+        word = '';
+        continue;
+      }
+      if (char === "'" || char === '"') {
         readQuoted(char);
       } else if (char === '`') {
         readTemplate();
@@ -123,6 +174,8 @@ export function stringLiterals(source) {
       } else {
         advance();
       }
+      word = /[\w$]/.test(char) ? (/[\w$]/.test(last) ? word + char : char) : '';
+      last = char;
     }
   };
 

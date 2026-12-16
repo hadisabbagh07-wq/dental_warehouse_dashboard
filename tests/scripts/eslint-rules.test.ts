@@ -30,6 +30,8 @@ describe('ESLint money and storage rules', { timeout: LINT_TIMEOUT }, () => {
     ["export const a = Number.parseFloat('1');", 'Number.parseFloat'],
     ['export const a = (1).toFixed(2);', 'toFixed'],
     ["export const a = parseInt('1', 10);", 'bare parseInt'],
+    ["export const a = window.parseInt('1', 10);", 'window.parseInt'],
+    ['export const a = Number.prototype.toFixed.call(1, 2);', 'toFixed via call'],
     ['export const a = top?.localStorage;', 'top.localStorage'],
     ['export const a = document.defaultView?.localStorage;', 'defaultView.localStorage'],
     ['const { localStorage: a } = window;\nexport { a };', 'destructured localStorage'],
@@ -40,6 +42,10 @@ describe('ESLint money and storage rules', { timeout: LINT_TIMEOUT }, () => {
   it('allows Number.parseInt and sessionStorage', async () => {
     const code = "export const a = Number.parseInt('1', 10);\nexport const b = window.sessionStorage;";
     expect(await ruleHits(code)).toEqual([]);
+  });
+
+  it('allows unrelated properties named Number', async () => {
+    expect(await ruleHits('export const n = (row: { Number: string }) => row.Number;')).toEqual([]);
   });
 
   it('lets the fake backend use Number but not floats', async () => {

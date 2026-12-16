@@ -57,6 +57,18 @@ describe('stringLiterals scanner', () => {
     ]);
   });
 
+  it('skips regex literals (with backticks or quotes) but not division or JSX closing tags', () => {
+    const source =
+      "const r = /a`b'/;\nconst x = 'ml-2';\nconst d = a / b / c; const y = 'p-4';\n" +
+      'const j = <p>a</p>; const k = <b className="gap-2" />;';
+    expect(stringLiterals(source).map((l) => l.value)).toEqual(['ml-2', 'p-4', 'gap-2']);
+  });
+
+  it('keeps CRLF line continuations inside quoted strings', () => {
+    const source = "const a = 'x\\\r\ny'; const b = 'k';";
+    expect(stringLiterals(source).map((l) => l.value)).toEqual(['x\\\r\ny', 'k']);
+  });
+
   it('checks class names inside substitutions', () => {
     const source = 'const a = `p-4 ${cond ? `ml-2` : ``}`;';
     expect(checkSource('src/features/x/a.tsx', source, stringLiterals(source))).toHaveLength(1);
@@ -68,6 +80,14 @@ describe('CSS declarations need a block', () => {
     const css = '.right:hover { color: red; }\n.left:focus,\n.right:active {\n  gap: 0;\n}';
     expect(cssDeclarations(css).map((d) => d.prop)).toEqual(['color', 'gap']);
     expect(checkSource('src/features/x/a.css', css, [])).toEqual([]);
+  });
+
+  it('does not read an @ inside a value as an at-rule', () => {
+    const css = '.logo { background: url(logo@2x.png) 0 0 / 10px 10px; }\n@media (min-width: 1px) {}';
+    expect(checkSource('src/features/x/a.css', css, [])).toEqual([
+      'src/features/x/a.css:1 raw px value',
+      'src/features/x/a.css:2 raw px breakpoint (use the tablet/desktop breakpoint tokens)',
+    ]);
   });
 
   it('checks .scss files as CSS', () => {

@@ -17,15 +17,17 @@ const moneySafety = [
     message: 'No parseFloat: money is a Decimal string (core/money).',
   },
   {
-    // Bare `parseInt` too; `Number.parseInt` is the one sanctioned form, for non-money integers.
-    selector: ":not(MemberExpression) > Identifier[name='parseInt']",
+    // Bare `parseInt` (also via `window.` / `globalThis['…']`); `Number.parseInt` is the one
+    // sanctioned form, for non-money integers.
+    selector:
+      ":not(MemberExpression) > Identifier[name='parseInt'], MemberExpression[object.name=/^(window|globalThis|self|top|parent|frames)$/][property.name='parseInt'], MemberExpression[object.name=/^(window|globalThis|self|top|parent|frames)$/][property.value='parseInt']",
     message: 'No bare parseInt: use Number.parseInt, and only for non-money integers.',
   },
   {
     // `Number(x)`, `new Number(x)` and `.map(Number)`; `Number.parseInt` / `Number.isInteger` stay allowed.
-    // `window.Number(x)` / `globalThis['Number']` too.
+    // `window.Number(x)` / `globalThis['Number']` too, but not unrelated data like `row.Number`.
     selector:
-      ":not(MemberExpression) > Identifier[name='Number'], MemberExpression[property.name='Number'], MemberExpression[property.value='Number']",
+      "Identifier[name='Number']:not(MemberExpression > .object, MemberExpression > .property, Property > .key, TSPropertySignature > .key, PropertyDefinition > .key, MethodDefinition > .key), MemberExpression[object.name=/^(window|globalThis|self|top|parent|frames)$/][property.name='Number'], MemberExpression[object.name=/^(window|globalThis|self|top|parent|frames)$/][property.value='Number']",
     message:
       'No Number(x) or Number as a function: money is a Decimal string (core/money). Use Number.parseInt for non-money integers.',
   },
@@ -34,8 +36,8 @@ const moneySafety = [
     message: 'No unary + conversion: money is a Decimal string (core/money).',
   },
   {
-    selector:
-      "CallExpression[callee.property.name='toFixed'], CallExpression[callee.property.value='toFixed']",
+    // Any reference, so `Number.prototype.toFixed.call(x, 2)` is caught too.
+    selector: "MemberExpression[property.name='toFixed'], MemberExpression[property.value='toFixed']",
     message: 'No toFixed: format through core/money.',
   },
 ];

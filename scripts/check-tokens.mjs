@@ -6,7 +6,7 @@ import { checkSource } from './lib/token-rules.mjs';
 
 const EXEMPT = new Set(['src/core/tokens/tokens.css', 'src/index.css']);
 const files = listFiles(join(ROOT, 'src'), /\.([cm]?jsx?|tsx?|s?css)$/).filter(
-  (file) => !EXEMPT.has(rel(file)) && !/\.test\.[jt]sx?$/.test(file),
+  (file) => !EXEMPT.has(rel(file)) && !/\.test\.[cm]?[jt]sx?$/.test(file),
 );
 
 const problems = files.flatMap((file) => {
