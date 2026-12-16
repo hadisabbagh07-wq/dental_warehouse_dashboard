@@ -69,6 +69,11 @@ describe('stringLiterals scanner', () => {
     expect(stringLiterals(source).map((l) => l.value)).toEqual(['ml-2', 'p-4', 'gap-2']);
   });
 
+  it('reads / after a postfix ++ or -- as division', () => {
+    const source = "const a = i++ / 2; const b = 'ml-2'; const c = j-- / 2; const d = `p-4`;";
+    expect(stringLiterals(source).map((l) => l.value)).toEqual(['ml-2', 'p-4']);
+  });
+
   it('keeps CRLF line continuations inside quoted strings', () => {
     const source = "const a = 'x\\\r\ny'; const b = 'k';";
     expect(stringLiterals(source).map((l) => l.value)).toEqual(['x\\\r\ny', 'k']);

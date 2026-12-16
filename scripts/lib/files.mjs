@@ -136,6 +136,7 @@ export function stringLiterals(source) {
     // an opening bracket, the start, or a keyword such as `return`. `<` and `>` are left out
     // so JSX closing tags (`</div>`) are never read as a regex.
     let last = '';
+    let beforeLast = '';
     let word = '';
     while (i < source.length) {
       const char = source[i];
@@ -154,7 +155,13 @@ export function stringLiterals(source) {
         advance();
         continue;
       }
-      if (char === '/' && (last === '' || /[(,=:[!&|?{};+\-*%~^]/.test(last) || REGEX_KEYWORDS.has(word))) {
+      // `i++ / 2` and `i-- / 2` are divisions: a postfix ++/-- ends an operand.
+      const postfix = (last === '+' || last === '-') && beforeLast === last;
+      if (
+        char === '/' &&
+        !postfix &&
+        (last === '' || /[(,=:[!&|?{};+\-*%~^]/.test(last) || REGEX_KEYWORDS.has(word))
+      ) {
         skipRegex();
         last = ')';
         word = '';
@@ -175,6 +182,7 @@ export function stringLiterals(source) {
         advance();
       }
       word = /[\w$]/.test(char) ? (/[\w$]/.test(last) ? word + char : char) : '';
+      beforeLast = last;
       last = char;
     }
   };

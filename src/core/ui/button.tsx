@@ -39,6 +39,7 @@ export function Button({
   disabled,
   children,
   type = 'button',
+  'aria-busy': ariaBusy,
   ...props
 }: ButtonProps) {
   return (
@@ -46,8 +47,9 @@ export function Button({
       type={type}
       className={cn(buttonVariants({ variant, size }), className)}
       disabled={disabled === true || loading}
-      aria-busy={loading || undefined}
       {...props}
+      // `loading` always wins, so a caller can't hide the busy state.
+      aria-busy={loading ? true : ariaBusy}
     >
       {loading && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
       {children}
