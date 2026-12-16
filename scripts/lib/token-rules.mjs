@@ -4,15 +4,26 @@
  */
 
 const ALLOWED_SPACING = new Set(['0', '1', '2', '3', '4', '5', '6', '8', 'px', 'auto', 'shell']);
-const SPACING_PREFIX = /^-?(p|px|py|pt|pb|ps|pe|m|mx|my|mt|mb|ms|me|gap|gap-x|gap-y|space-x|space-y)-(.+)$/;
+// Longer prefixes first so `gap-x-4` is read as `gap-x` + `4`, not `gap` + `x-4`.
+const SPACING_PREFIX = /^-?(gap-x|gap-y|space-x|space-y|gap|px|py|pt|pb|ps|pe|p|mx|my|mt|mb|ms|me|m)-(.+)$/;
 const PHYSICAL =
   /^-?(ml|mr|pl|pr|left|right|inset-x|rounded-l|rounded-r|rounded-tl|rounded-tr|rounded-bl|rounded-br|border-l|border-r|scroll-ml|scroll-mr|scroll-pl|scroll-pr)(-|$)|^(text-left|text-right|float-left|float-right|clear-left|clear-right)$/;
 const ARBITRARY = /^[a-z-]+-\[.+\]$|^\[.+\]$/;
 
-/** Strips variants (`hover:`, `md:`, `dark:`) and the important marker. */
+/**
+ * Strips variants (`hover:`, `md:`, `dark:`) and the important marker. Colons inside
+ * brackets (`bg-[url(https://…)]`, `[mask:none]`) belong to the value, not to a variant.
+ */
 function baseUtility(token) {
-  const parts = token.split(':');
-  return (parts[parts.length - 1] ?? '').replace(/^!/, '').replace(/!$/, '');
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < token.length; i += 1) {
+    const char = token[i];
+    if (char === '[' || char === '(') depth += 1;
+    else if ((char === ']' || char === ')') && depth > 0) depth -= 1;
+    else if (char === ':' && depth === 0) start = i + 1;
+  }
+  return token.slice(start).replace(/^!/, '').replace(/!$/, '');
 }
 
 /** Problems for one class-like token, or [] when fine. */
@@ -29,7 +40,8 @@ export function checkClassToken(token) {
 }
 
 const RAW_VALUE_PATTERNS = [
-  [/#[0-9a-fA-F]{3,8}\b/, 'raw hex colour'],
+  // A hex colour ends at a non-word, non-hyphen char, so CSS ids like `#bad-form` don't match.
+  [/#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/, 'raw hex colour'],
   [/\b(rgb|rgba|hsl|hsla|oklch|oklab)\(/, 'raw colour function'],
   [/\b\d+(\.\d+)?px\b/, 'raw px value'],
 ];

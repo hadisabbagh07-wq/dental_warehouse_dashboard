@@ -15,6 +15,10 @@ describe('check-tokens rules', () => {
     'rounded-card',
     '-mt-1',
     'px-shell',
+    'gap-x-4',
+    'gap-y-2',
+    'space-y-3',
+    'md:hover:gap-x-6',
   ])('accepts %s', (token) => {
     expect(checkClassToken(token)).toEqual([]);
   });
@@ -31,6 +35,9 @@ describe('check-tokens rules', () => {
     ['p-7', 'scale'],
     ['gap-10', 'scale'],
     ['mt-0.5', 'scale'],
+    ['gap-x-7', 'scale'],
+    ['bg-[url(https://x.test/a.png)]', 'arbitrary with a colon'],
+    ['hover:[mask-type:luminance]', 'arbitrary property'],
   ])('rejects %s (%s)', (token) => {
     expect(checkClassToken(token)).not.toEqual([]);
   });
@@ -39,6 +46,16 @@ describe('check-tokens rules', () => {
     const source = `const a = 'text-ink';\nconst b = '#111827';\n<div style={{ width: 10 }} />\nconst c = 'width: 13px';\nconst d = 'rgb(0 0 0)';`;
     const problems = checkSource('src/features/x/a.tsx', source, stringLiterals(source));
     expect(problems).toHaveLength(4);
+  });
+
+  it('does not mistake CSS id selectors for hex colours', () => {
+    const css = '#bad-form { display: grid; }\n#cafe_1 { gap: 0; }\n.x { color: #abc; }';
+    expect(checkSource('src/features/x/a.css', css, [])).toEqual(['src/features/x/a.css:3 raw hex colour']);
+  });
+
+  it('reads template literals with line continuations', () => {
+    const source = 'const a = `p-4 \\\n ml-2`;\nconst b = `text-ink`;';
+    expect(stringLiterals(source).map((l) => l.value)).toEqual(['p-4 \\\n ml-2', 'text-ink']);
   });
 
   it('flags physical properties and raw values in CSS', () => {

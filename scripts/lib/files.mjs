@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
-export const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
+// import.meta.dirname is a decoded file path (spaces / non-ASCII safe). Under Vitest's jsdom it is
+// undefined; tests only use the pure helpers, and the scripts always run from the repo root.
+export const ROOT = import.meta.dirname ? resolve(import.meta.dirname, '../..') : process.cwd();
 
 /** Recursively lists files under `dir` whose name matches `pattern`. */
 export function listFiles(dir, pattern) {
@@ -31,7 +33,8 @@ export function read(path) {
 /** String and template-literal contents of a source file, with their line numbers. */
 export function stringLiterals(source) {
   const out = [];
-  const re = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
+  // `\\[\s\S]` also accepts an escaped newline (line continuation) inside any literal.
+  const re = /'((?:[^'\\\n]|\\[\s\S])*)'|"((?:[^"\\\n]|\\[\s\S])*)"|`((?:[^`\\]|\\[\s\S])*)`/g;
   let match;
   while ((match = re.exec(source)) !== null) {
     const value = match[1] ?? match[2] ?? match[3] ?? '';

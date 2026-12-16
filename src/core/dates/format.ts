@@ -62,6 +62,17 @@ export function parseServerTimestamp(input: string): Date {
     throw new InvalidTimestampError(input);
   }
   if (Number.isNaN(date.getTime())) throw new InvalidTimestampError(input);
+  // Reject impossible calendar dates (2026-02-30) instead of letting an engine roll them over.
+  const [year = '', month = '', day = ''] = input.slice(0, 10).split('-');
+  const roundTrip = new Date(
+    Date.UTC(Number.parseInt(year, 10), Number.parseInt(month, 10) - 1, Number.parseInt(day, 10)),
+  );
+  if (
+    roundTrip.getUTCDate() !== Number.parseInt(day, 10) ||
+    roundTrip.getUTCMonth() + 1 !== Number.parseInt(month, 10)
+  ) {
+    throw new InvalidTimestampError(input);
+  }
   return date;
 }
 

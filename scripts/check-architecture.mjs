@@ -23,13 +23,13 @@ function resolve(from, spec) {
 
 for (const { path, source } of files) {
   const isTest = /\.test\.tsx?$/.test(path);
+  const ownFeature = /^src\/features\/([^/]+)\//.exec(path)?.[1];
   const imports = [
     ...source.matchAll(/(?:import|export)[^'"]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g),
   ];
   for (const match of imports) {
     const spec = match[1] ?? match[2] ?? '';
     const target = resolve(path, spec);
-    const ownFeature = /^src\/features\/([^/]+)\//.exec(path)?.[1];
 
     if (PURE.some((dir) => path.startsWith(dir)) && /^(react|react-dom)(\/|$)/.test(spec)) {
       problems.push(`${path}: pure core module imports React ("${spec}")`);

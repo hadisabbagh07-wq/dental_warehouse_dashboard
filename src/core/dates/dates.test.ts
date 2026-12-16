@@ -53,7 +53,15 @@ describe('parseServerTimestamp', () => {
     expect(toIsoDate(parseServerTimestamp('2026-12-31'))).toBe('2026-12-31');
   });
 
-  it.each(['', '16/12/2026', '2026-13-45T00:00:00Z', 'yesterday'])('rejects %j', (input) => {
+  it.each([
+    '',
+    '16/12/2026',
+    '2026-13-45T00:00:00Z',
+    '2026-02-30',
+    '2026-02-30T10:00:00+00:00',
+    '2026-04-31 10:00:00',
+    'yesterday',
+  ])('rejects %j', (input) => {
     expect(() => parseServerTimestamp(input)).toThrow();
   });
 });

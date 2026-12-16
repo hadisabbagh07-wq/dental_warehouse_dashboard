@@ -5,21 +5,42 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-/** Money must never become a JS number. Applies to everything except the fake backend. */
+/**
+ * Money must never become a JS number. Applies to all TypeScript in the repo except the fake backend
+ * (src/fake may compute with bigint). Lint can't see types, so the float-producing calls are banned
+ * outright; the rare non-money integer parse uses Number.parseInt / Number.isInteger.
+ */
 const moneySafety = [
   {
     selector: "CallExpression[callee.name='parseFloat']",
     message: 'No parseFloat: money is a Decimal string (core/money).',
   },
   {
-    selector: "CallExpression[callee.object.name='Number'][callee.property.name='parseFloat']",
-    message: 'No Number.parseFloat: money is a Decimal string (core/money).',
+    selector:
+      "CallExpression[callee.property.name='parseFloat'], CallExpression[callee.property.value='parseFloat']",
+    message: 'No *.parseFloat: money is a Decimal string (core/money).',
   },
   {
-    selector: "CallExpression[callee.property.name='toFixed']",
+    selector: "CallExpression[callee.name='Number'], NewExpression[callee.name='Number']",
+    message:
+      'No Number(x): money is a Decimal string (core/money). Use Number.parseInt for non-money integers.',
+  },
+  {
+    selector: "UnaryExpression[operator='+']",
+    message: 'No unary + conversion: money is a Decimal string (core/money).',
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='toFixed'], CallExpression[callee.property.value='toFixed']",
     message: 'No toFixed: format through core/money.',
   },
 ];
+
+const storageBan = ['window', 'globalThis', 'self'].map((object) => ({
+  object,
+  property: 'localStorage',
+  message: 'Never use localStorage (tokens: memory + sessionStorage only).',
+}));
 
 export default tseslint.config(
   {
@@ -43,10 +64,7 @@ export default tseslint.config(
         'error',
         { name: 'localStorage', message: 'Never use localStorage (tokens: memory + sessionStorage only).' },
       ],
-      'no-restricted-properties': [
-        'error',
-        { object: 'window', property: 'localStorage', message: 'Never use localStorage.' },
-      ],
+      'no-restricted-properties': ['error', ...storageBan],
       'no-restricted-syntax': ['error', ...moneySafety],
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
