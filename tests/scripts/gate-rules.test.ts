@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { checkImports } from '../../scripts/lib/architecture-rules.mjs';
 import { listFiles, stringLiterals } from '../../scripts/lib/files.mjs';
 import { checkTestCount } from '../../scripts/lib/test-count-rules.mjs';
-import { checkSource, cssDeclarations } from '../../scripts/lib/token-rules.mjs';
+import {
+  checkClassToken,
+  checkSource,
+  classTokens,
+  cssDeclarations,
+} from '../../scripts/lib/token-rules.mjs';
 
 describe('check-architecture rules', () => {
   it.each([
@@ -72,6 +77,26 @@ describe('stringLiterals scanner', () => {
   it('checks class names inside substitutions', () => {
     const source = 'const a = `p-4 ${cond ? `ml-2` : ``}`;';
     expect(checkSource('src/features/x/a.tsx', source, stringLiterals(source))).toHaveLength(1);
+  });
+});
+
+describe('review round 8', () => {
+  it('ignores braces inside strings in a template expression', () => {
+    expect(classTokens("${open ? '{' : ''} ml-4 p-4")).toEqual(['ml-4', 'p-4']);
+  });
+
+  it('does not flag the bare words left/right, only the utilities', () => {
+    expect(checkClassToken('right')).toEqual([]);
+    expect(checkClassToken('left-0')).not.toEqual([]);
+    expect(checkClassToken('-right-2')).not.toEqual([]);
+  });
+
+  it('skips whole-line // comments in SCSS', () => {
+    const scss = '.a {\n  // note\n  margin-left: 0;\n}\n// note\n@media (min-width: 1px) {}';
+    expect(checkSource('src/features/x/a.scss', scss, [])).toEqual([
+      'src/features/x/a.scss:3 physical CSS property "margin-left"',
+      'src/features/x/a.scss:6 raw px breakpoint (use the tablet/desktop breakpoint tokens)',
+    ]);
   });
 });
 

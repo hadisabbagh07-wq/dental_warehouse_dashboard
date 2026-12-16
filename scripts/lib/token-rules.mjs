@@ -7,8 +7,9 @@ const ALLOWED_SPACING = new Set(['0', '1', '2', '3', '4', '5', '6', '8', 'px', '
 // Longer prefixes first so `gap-x-4` is read as `gap-x` + `4`, not `gap` + `x-4`.
 const SPACING_PREFIX =
   /^-?(?:scroll-)?(gap-x|gap-y|space-x|space-y|gap|px|py|pt|pb|ps|pe|p|mx|my|mt|mb|ms|me|m)-(.+)$/;
+// `left`/`right` only as utilities (`left-0`, `-right-2`), not the bare words.
 const PHYSICAL =
-  /^-?(ml|mr|pl|pr|left|right|inset-x|rounded-l|rounded-r|rounded-tl|rounded-tr|rounded-bl|rounded-br|border-l|border-r|scroll-ml|scroll-mr|scroll-pl|scroll-pr)(-|$)|^(text-left|text-right|float-left|float-right|clear-left|clear-right)$/;
+  /^-?(left|right)-|^-?(ml|mr|pl|pr|inset-x|rounded-l|rounded-r|rounded-tl|rounded-tr|rounded-bl|rounded-br|border-l|border-r|scroll-ml|scroll-mr|scroll-pl|scroll-pr)(-|$)|^(text-left|text-right|float-left|float-right|clear-left|clear-right)$/;
 const ARBITRARY = /^[a-z-]+-\[.+\]$|^\[.+\]$/;
 
 /**
@@ -61,8 +62,14 @@ function isPhysicalCss(prop, value) {
  * `&:focus {`) and at-rule preludes (`@media (min-width: …) {`) end in `{` and are skipped;
  * values may span several lines. Comments are ignored.
  */
+/** Blanks `/* … */ ` and whole-line `; // …` (SCSS) comments, keeping newlines for line numbers. */
+function blankComments(source) {
+  const blank = (comment) => comment.replace(/[^\n]/g, ' ');
+  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/^[ \t]*\/\/[^\n]*/gm, blank);
+}
+
 export function cssDeclarations(source) {
-  const text = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const text = blankComments(source);
   const out = [];
   let depth = 0;
   let start = 0;
@@ -90,7 +97,7 @@ export function cssDeclarations(source) {
 
 /** At-rule preludes (`@media (min-width: 768px)`, `@apply ms-2`) with their line, comments removed. */
 export function cssAtRules(source) {
-  const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+  const text = blankComments(source);
   const out = [];
   let line = 1;
   let scanned = 0;
@@ -121,16 +128,27 @@ export function classTokens(value) {
 function withoutExpressions(value) {
   let out = '';
   let depth = 0;
+  let quote = '';
   for (let i = 0; i < value.length; i += 1) {
-    if (depth === 0 && value[i] === '$' && value[i + 1] === '{') {
-      depth = 1;
-      i += 1;
-      out += '\u0000';
-    } else if (depth > 0) {
-      if (value[i] === '{') depth += 1;
-      else if (value[i] === '}') depth -= 1;
-    } else {
-      out += value[i];
+    const char = value[i];
+    if (depth === 0) {
+      if (char === '$' && value[i + 1] === '{') {
+        depth = 1;
+        i += 1;
+        out += '\u0000';
+      } else {
+        out += char;
+      }
+    } else if (quote !== '') {
+      // Braces inside a string in the expression (`${open ? '{' : ''}`) don't count.
+      if (char === '\\') i += 1;
+      else if (char === quote) quote = '';
+    } else if (char === "'" || char === '"' || char === '`') {
+      quote = char;
+    } else if (char === '{') {
+      depth += 1;
+    } else if (char === '}') {
+      depth -= 1;
     }
   }
   return out;

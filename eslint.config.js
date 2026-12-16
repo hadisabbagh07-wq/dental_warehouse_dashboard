@@ -27,7 +27,7 @@ const moneySafety = [
     // `Number(x)`, `new Number(x)` and `.map(Number)`; `Number.parseInt` / `Number.isInteger` stay allowed.
     // `window.Number(x)` / `globalThis['Number']` too, but not unrelated data like `row.Number`.
     selector:
-      "Identifier[name='Number']:not(MemberExpression > .object, MemberExpression > .property, Property > .key, TSPropertySignature > .key, PropertyDefinition > .key, MethodDefinition > .key), MemberExpression[object.name=/^(window|globalThis|self|top|parent|frames)$/][property.name='Number'], MemberExpression[object.name=/^(window|globalThis|self|top|parent|frames)$/][property.value='Number']",
+      "Identifier[name='Number']:not(MemberExpression > .object, MemberExpression > .property, Property > .key, TSPropertySignature > .key, PropertyDefinition > .key, MethodDefinition > .key, TSTypeReference > .typeName), MemberExpression[object.name=/^(window|globalThis|self|top|parent|frames)$/][property.name='Number'], MemberExpression[object.name=/^(window|globalThis|self|top|parent|frames)$/][property.value='Number']",
     message:
       'No Number(x) or Number as a function: money is a Decimal string (core/money). Use Number.parseInt for non-money integers.',
   },

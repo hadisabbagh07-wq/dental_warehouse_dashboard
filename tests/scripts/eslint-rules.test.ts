@@ -44,6 +44,10 @@ describe('ESLint money and storage rules', { timeout: LINT_TIMEOUT }, () => {
     expect(await ruleHits(code)).toEqual([]);
   });
 
+  it('allows Number as a type', async () => {
+    expect(await ruleHits('export const f = (x: Number): string => String(x);')).toEqual([]);
+  });
+
   it('allows unrelated properties named Number', async () => {
     expect(await ruleHits('export const n = (row: { Number: string }) => row.Number;')).toEqual([]);
   });
