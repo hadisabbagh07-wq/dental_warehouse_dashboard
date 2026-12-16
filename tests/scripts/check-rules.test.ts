@@ -5,6 +5,7 @@ import {
   checkClassToken,
   checkSource,
   classTokens,
+  cssAtRules,
   cssDeclarations,
 } from '../../scripts/lib/token-rules.mjs';
 
@@ -102,6 +103,38 @@ describe('check-tokens template literals and multi-line CSS', () => {
       'src/features/x/a.css:2 raw hex colour',
       'src/features/x/a.css:2 raw px value',
       'src/features/x/a.css:7 physical CSS property "margin-right"',
+    ]);
+  });
+});
+
+describe('check-tokens edge cases (review round 4)', () => {
+  it('reads @media conditions as breakpoints, not as declarations', () => {
+    const css = '@media (min-width: 768px) {\n  .a { gap: 0; }\n}';
+    expect(cssDeclarations(css).map((d) => d.prop)).toEqual(['gap']);
+    expect(cssAtRules(css)).toEqual([{ prelude: '@media (min-width: 768px) ', line: 1 }]);
+    expect(checkSource('src/features/x/a.css', css, [])).toEqual([
+      'src/features/x/a.css:1 raw px breakpoint (use the tablet/desktop breakpoint tokens)',
+    ]);
+  });
+
+  it('checks classes in @apply', () => {
+    const css = '.a {\n  @apply ms-2 ml-2 p-7;\n}';
+    expect(checkSource('src/features/x/a.css', css, [])).toHaveLength(2);
+  });
+
+  it.each(['scroll-m-7', 'scroll-pt-10', 'scroll-mx-0.5'])('rejects off-scale %s', (token) => {
+    expect(checkClassToken(token)).not.toEqual([]);
+  });
+
+  it('accepts on-scale scroll spacing', () => {
+    expect(checkClassToken('scroll-mt-4')).toEqual([]);
+  });
+
+  it('skips comments when reading string literals', () => {
+    const source = "// don't 'p-4\nconst a = 'ml-2'; /* it's */ const b = \"x\";";
+    expect(stringLiterals(source)).toEqual([
+      { value: 'ml-2', line: 2 },
+      { value: 'x', line: 2 },
     ]);
   });
 });

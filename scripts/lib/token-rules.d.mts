@@ -6,3 +6,4 @@ export function checkSource(
 ): string[];
 export function classTokens(value: string): string[];
 export function cssDeclarations(source: string): { prop: string; value: string; line: number }[];
+export function cssAtRules(source: string): { prelude: string; line: number }[];

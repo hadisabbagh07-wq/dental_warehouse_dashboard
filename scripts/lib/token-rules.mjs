@@ -5,7 +5,8 @@
 
 const ALLOWED_SPACING = new Set(['0', '1', '2', '3', '4', '5', '6', '8', 'px', 'auto', 'shell', 'reverse']);
 // Longer prefixes first so `gap-x-4` is read as `gap-x` + `4`, not `gap` + `x-4`.
-const SPACING_PREFIX = /^-?(gap-x|gap-y|space-x|space-y|gap|px|py|pt|pb|ps|pe|p|mx|my|mt|mb|ms|me|m)-(.+)$/;
+const SPACING_PREFIX =
+  /^-?(?:scroll-)?(gap-x|gap-y|space-x|space-y|gap|px|py|pt|pb|ps|pe|p|mx|my|mt|mb|ms|me|m)-(.+)$/;
 const PHYSICAL =
   /^-?(ml|mr|pl|pr|left|right|inset-x|rounded-l|rounded-r|rounded-tl|rounded-tr|rounded-bl|rounded-br|border-l|border-r|scroll-ml|scroll-mr|scroll-pl|scroll-pr)(-|$)|^(text-left|text-right|float-left|float-right|clear-left|clear-right)$/;
 const ARBITRARY = /^[a-z-]+-\[.+\]$|^\[.+\]$/;
@@ -56,16 +57,35 @@ function isPhysicalCss(prop, value) {
 
 /**
  * `prop: value` pairs of a stylesheet, including values that span several lines, with the line
- * the declaration starts on. Comments are blanked first (newlines kept, so line numbers hold).
+ * the declaration starts on. Comments and at-rule preludes (`@media (min-width: …)`) are blanked
+ * first (newlines kept, so line numbers hold); preludes are checked by cssAtRules instead.
  */
 export function cssDeclarations(source) {
-  const text = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const blank = (chunk) => chunk.replace(/[^\n]/g, ' ');
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/@[^{;]*/g, blank);
   const out = [];
   const re = /([\w-]+)\s*:([^;{}]*)/g;
   let match;
+  let line = 1;
+  let scanned = 0;
   while ((match = re.exec(text)) !== null) {
-    const line = text.slice(0, match.index).split('\n').length;
+    for (let i = scanned; i < match.index; i += 1) if (text.charCodeAt(i) === 10) line += 1;
+    scanned = match.index;
     out.push({ prop: (match[1] ?? '').toLowerCase(), value: match[2] ?? '', line });
+  }
+  return out;
+}
+
+/** At-rule preludes (`@media (min-width: 768px)`, `@apply ms-2`) with their line, comments removed. */
+export function cssAtRules(source) {
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+  const out = [];
+  let line = 1;
+  let scanned = 0;
+  for (const match of text.matchAll(/@[^{;]*/g)) {
+    for (let i = scanned; i < match.index; i += 1) if (text.charCodeAt(i) === 10) line += 1;
+    scanned = match.index;
+    out.push({ prelude: match[0], line });
   }
   return out;
 }
@@ -97,6 +117,15 @@ export function checkSource(path, source, literals) {
         if (re.test(value)) problems.push(`${path}:${line} ${label}`);
       }
       if (isPhysicalCss(prop, value)) problems.push(`${path}:${line} physical CSS property "${prop}"`);
+    }
+    for (const { prelude, line } of cssAtRules(source)) {
+      if (prelude.startsWith('@apply')) {
+        for (const token of prelude.slice('@apply'.length).trim().split(/\s+/)) {
+          for (const problem of checkClassToken(token)) problems.push(`${path}:${line} ${problem}`);
+        }
+      } else if (/\b\d+(\.\d+)?px\b/.test(prelude)) {
+        problems.push(`${path}:${line} raw px breakpoint (use the tablet/desktop breakpoint tokens)`);
+      }
     }
     return problems;
   }

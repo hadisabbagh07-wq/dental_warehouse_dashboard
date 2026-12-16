@@ -18,7 +18,9 @@ const moneySafety = [
   },
   {
     // `Number(x)`, `new Number(x)` and `.map(Number)`; `Number.parseInt` / `Number.isInteger` stay allowed.
-    selector: ":not(MemberExpression) > Identifier[name='Number']",
+    // `window.Number(x)` / `globalThis['Number']` too.
+    selector:
+      ":not(MemberExpression) > Identifier[name='Number'], MemberExpression[property.name='Number'], MemberExpression[property.value='Number']",
     message:
       'No Number(x) or Number as a function: money is a Decimal string (core/money). Use Number.parseInt for non-money integers.',
   },
