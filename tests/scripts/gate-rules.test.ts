@@ -1,0 +1,76 @@
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { checkImports } from '../../scripts/lib/architecture-rules.mjs';
+import { listFiles, stringLiterals } from '../../scripts/lib/files.mjs';
+import { checkTestCount } from '../../scripts/lib/test-count-rules.mjs';
+import { checkSource, cssDeclarations } from '../../scripts/lib/token-rules.mjs';
+
+describe('check-architecture rules', () => {
+  it.each([
+    ["import { x } from '@/app';", 'core must not import src/app'],
+    ["import '@/gallery';", 'core must not import src/gallery'],
+    ["import { db } from '@/fake';", 'imports the fake API directly'],
+  ])('flags a bare directory import from core: %s', (source, message) => {
+    expect(checkImports('src/core/ui/x.ts', source).join('\n')).toContain(message);
+  });
+
+  it('lets app/ compose feature pages but keeps features apart', () => {
+    const source = "import { P } from '@/features/a/pages/p';";
+    expect(checkImports('src/app/router.tsx', source)).toEqual([]);
+    expect(checkImports('src/features/b/x.ts', source)).toHaveLength(1);
+  });
+});
+
+describe('check-test-count rules', () => {
+  it('fails when the results have no passed-test count', () => {
+    expect(checkTestCount({}, 10).problems).toEqual(['results has no numPassedTests count']);
+  });
+
+  it('passes at or above the floor and notes a raise', () => {
+    expect(checkTestCount({ numPassedTests: 10 }, 10).problems).toEqual([]);
+    expect(checkTestCount({ numPassedTests: 11 }, 10).notes).toHaveLength(1);
+    expect(checkTestCount({ numPassedTests: 9 }, 10).problems).toHaveLength(1);
+    expect(checkTestCount({ numPassedTests: 10, numTodoTests: 1 }, 10).problems).toHaveLength(1);
+  });
+});
+
+describe('listFiles', () => {
+  it('walks a symlink cycle once', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dw-list-'));
+    mkdirSync(join(root, 'a'));
+    writeFileSync(join(root, 'a', 'x.ts'), '');
+    symlinkSync(root, join(root, 'a', 'loop'));
+    expect(listFiles(root, /\.ts$/)).toEqual([join(root, 'a', 'x.ts')]);
+  });
+});
+
+describe('stringLiterals scanner', () => {
+  it('reads nested template literals and keeps later strings in sync', () => {
+    const source = "const a = `p-4 ${cond ? `ml-2` : 'gap-2'} z`;\nconst b = 'text-ink'; // it's";
+    expect(stringLiterals(source)).toEqual([
+      { value: 'ml-2', line: 1 },
+      { value: 'gap-2', line: 1 },
+      { value: "p-4 ${cond ? `ml-2` : 'gap-2'} z", line: 1 },
+      { value: 'text-ink', line: 2 },
+    ]);
+  });
+
+  it('checks class names inside substitutions', () => {
+    const source = 'const a = `p-4 ${cond ? `ml-2` : ``}`;';
+    expect(checkSource('src/features/x/a.tsx', source, stringLiterals(source))).toHaveLength(1);
+  });
+});
+
+describe('CSS declarations need a block', () => {
+  it('does not read selectors with pseudo-classes as declarations', () => {
+    const css = '.right:hover { color: red; }\n.left:focus,\n.right:active {\n  gap: 0;\n}';
+    expect(cssDeclarations(css).map((d) => d.prop)).toEqual(['color', 'gap']);
+    expect(checkSource('src/features/x/a.css', css, [])).toEqual([]);
+  });
+
+  it('checks .scss files as CSS', () => {
+    expect(checkSource('src/features/x/a.scss', '.a { margin-left: 0; }', [])).toHaveLength(1);
+  });
+});

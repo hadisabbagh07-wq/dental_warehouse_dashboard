@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { read, report, ROOT } from './lib/files.mjs';
+import { checkTestCount } from './lib/test-count-rules.mjs';
 
 const resultsPath = process.argv[2] ?? join(ROOT, 'coverage/vitest-results.json');
 if (!existsSync(resultsPath)) {
@@ -11,15 +12,7 @@ if (!existsSync(resultsPath)) {
 }
 const results = JSON.parse(read(resultsPath));
 const floor = Number.parseInt(read(join(ROOT, 'tests/test-count-floor.txt')).trim(), 10);
-const passed = results.numPassedTests;
-const skipped = (results.numPendingTests ?? 0) + (results.numTodoTests ?? 0);
-
-const problems = [];
-if (!Number.isInteger(floor)) problems.push('tests/test-count-floor.txt is not a number');
-if (passed < floor)
-  problems.push(`${passed} passing tests, below the floor of ${floor} (a test was removed?)`);
-if (skipped > 0) problems.push(`${skipped} skipped/todo test(s): never skip tests to get green`);
-if (passed > floor)
-  console.log(`  note: ${passed} > floor ${floor}; raise tests/test-count-floor.txt in this PR`);
+const { passed, problems, notes } = checkTestCount(results, floor, resultsPath);
+for (const note of notes) console.log(`  note: ${note}`);
 
 process.exit(report('test count', problems, `${passed} passing tests (floor ${floor})`));

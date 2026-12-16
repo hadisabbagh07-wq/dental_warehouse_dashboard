@@ -1,15 +1,21 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 // import.meta.dirname is a decoded file path (spaces / non-ASCII safe). Under Vitest's jsdom it is
 // undefined; tests only use the pure helpers, and the scripts always run from the repo root.
 export const ROOT = import.meta.dirname ? resolve(import.meta.dirname, '../..') : process.cwd();
 
-/** Recursively lists files under `dir` whose name matches `pattern`. */
-export function listFiles(dir, pattern) {
+/**
+ * Recursively lists files under `dir` whose name matches `pattern`. Each real directory is
+ * walked once, so a symlink back to an ancestor neither loops nor duplicates paths.
+ */
+export function listFiles(dir, pattern, visited = new Set()) {
   let out = [];
   let entries;
   try {
+    const real = realpathSync(dir);
+    if (visited.has(real)) return out;
+    visited.add(real);
     entries = readdirSync(dir);
   } catch {
     return out;
@@ -22,7 +28,7 @@ export function listFiles(dir, pattern) {
     } catch {
       continue; // broken symlink or file removed while scanning
     }
-    if (stats.isDirectory()) out = out.concat(listFiles(full, pattern));
+    if (stats.isDirectory()) out = out.concat(listFiles(full, pattern, visited));
     else if (pattern.test(name)) out.push(full);
   }
   return out;
@@ -36,24 +42,92 @@ export function read(path) {
   return readFileSync(path, 'utf8');
 }
 
-/** String and template-literal contents of a source file, with their line numbers. */
+/**
+ * String and template-literal contents of a source file, with the line each starts on.
+ * A small scanner, not a regex: comments are skipped, escapes (incl. line continuations) are
+ * kept, and template literals track `${…}` nesting, so a backtick or string inside a
+ * substitution is read as its own literal and the scan never goes out of sync.
+ * A template literal's value keeps its `${…}` text (classTokens cuts it out).
+ * Regular-expression literals are not recognised (none hold class names).
+ */
 export function stringLiterals(source) {
   const out = [];
-  // `\\[\s\S]` also accepts an escaped newline (line continuation) inside any literal.
-  // Comments are matched first and skipped, so an apostrophe in `// don't` opens no string.
-  const re =
-    /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'((?:[^'\\\n]|\\[\s\S])*)'|"((?:[^"\\\n]|\\[\s\S])*)"|`((?:[^`\\]|\\[\s\S])*)`/g;
-  let match;
+  let i = 0;
   let line = 1;
-  let scanned = 0;
-  while ((match = re.exec(source)) !== null) {
-    if (match[1] === undefined && match[2] === undefined && match[3] === undefined) continue; // comment
-    const value = match[1] ?? match[2] ?? match[3] ?? '';
-    // Count newlines incrementally (linear in file size).
-    for (let i = scanned; i < match.index; i += 1) if (source.charCodeAt(i) === 10) line += 1;
-    scanned = match.index;
-    out.push({ value, line });
-  }
+
+  const advance = () => {
+    if (source.charCodeAt(i) === 10) line += 1;
+    i += 1;
+  };
+
+  /** Reads a '…' or "…" literal starting at the quote. */
+  const readQuoted = (quote) => {
+    const startLine = line;
+    advance();
+    const start = i;
+    while (i < source.length && source[i] !== quote && source[i] !== '\n') {
+      if (source[i] === '\\') advance();
+      advance();
+    }
+    out.push({ value: source.slice(start, i), line: startLine });
+    advance();
+  };
+
+  /** Reads a template literal starting at the backtick; substitutions are scanned as code. */
+  const readTemplate = () => {
+    const startLine = line;
+    advance();
+    const start = i;
+    while (i < source.length && source[i] !== '`') {
+      if (source[i] === '\\') {
+        advance();
+        advance();
+      } else if (source[i] === '$' && source[i + 1] === '{') {
+        advance();
+        advance();
+        scanCode(true);
+        advance(); // the closing }
+      } else {
+        advance();
+      }
+    }
+    out.push({ value: source.slice(start, i), line: startLine });
+    advance();
+  };
+
+  /** Scans code until the end, or until the `}` closing a substitution when `inSubstitution`. */
+  const scanCode = (inSubstitution) => {
+    let depth = 0;
+    while (i < source.length) {
+      const char = source[i];
+      const next = source[i + 1];
+      if (char === '/' && next === '/') {
+        while (i < source.length && source[i] !== '\n') advance();
+      } else if (char === '/' && next === '*') {
+        advance();
+        advance();
+        while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) advance();
+        advance();
+        advance();
+      } else if (char === "'" || char === '"') {
+        readQuoted(char);
+      } else if (char === '`') {
+        readTemplate();
+      } else if (char === '{') {
+        depth += 1;
+        advance();
+      } else if (char === '}') {
+        if (inSubstitution && depth === 0) return;
+        depth -= 1;
+        advance();
+      } else {
+        advance();
+      }
+    }
+  };
+
+  scanCode(false);
+  out.sort((a, b) => a.line - b.line);
   return out;
 }
 

@@ -17,6 +17,11 @@ const moneySafety = [
     message: 'No parseFloat: money is a Decimal string (core/money).',
   },
   {
+    // Bare `parseInt` too; `Number.parseInt` is the one sanctioned form, for non-money integers.
+    selector: ":not(MemberExpression) > Identifier[name='parseInt']",
+    message: 'No bare parseInt: use Number.parseInt, and only for non-money integers.',
+  },
+  {
     // `Number(x)`, `new Number(x)` and `.map(Number)`; `Number.parseInt` / `Number.isInteger` stay allowed.
     // `window.Number(x)` / `globalThis['Number']` too.
     selector:
@@ -79,9 +84,15 @@ export default tseslint.config(
     extends: [reactRefresh.configs.vite, jsxA11y.flatConfigs.strict],
   },
   {
-    // The fake backend may compute (bigint minor units).
+    // The fake backend may compute (bigint minor units), which needs Number/unary +/parseInt for
+    // ids and counts. The float bans (parseFloat, toFixed) still apply there.
     files: ['src/fake/**'],
-    rules: { 'no-restricted-syntax': 'off' },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...moneySafety.filter((rule) => /parseFloat|toFixed/.test(rule.selector)),
+      ],
+    },
   },
   {
     files: ['vite.config.ts', 'vitest.config.ts', 'playwright.config.ts', 'e2e/**', 'scripts/**'],

@@ -5,8 +5,8 @@ import { listFiles, read, rel, report, ROOT, stringLiterals } from './lib/files.
 import { checkSource } from './lib/token-rules.mjs';
 
 const EXEMPT = new Set(['src/core/tokens/tokens.css', 'src/index.css']);
-const files = listFiles(join(ROOT, 'src'), /\.(tsx?|css)$/).filter(
-  (file) => !EXEMPT.has(rel(file)) && !/\.test\.tsx?$/.test(file),
+const files = listFiles(join(ROOT, 'src'), /\.([cm]?jsx?|tsx?|s?css)$/).filter(
+  (file) => !EXEMPT.has(rel(file)) && !/\.test\.[jt]sx?$/.test(file),
 );
 
 const problems = files.flatMap((file) => {

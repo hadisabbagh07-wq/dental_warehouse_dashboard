@@ -56,22 +56,34 @@ function isPhysicalCss(prop, value) {
 }
 
 /**
- * `prop: value` pairs of a stylesheet, including values that span several lines, with the line
- * the declaration starts on. Comments and at-rule preludes (`@media (min-width: …)`) are blanked
- * first (newlines kept, so line numbers hold); preludes are checked by cssAtRules instead.
+ * `prop: value` pairs of a stylesheet, with the line each declaration starts on. Only text
+ * inside a block that ends in `;` or `}` is a declaration: selectors (`.right:hover {`,
+ * `&:focus {`) and at-rule preludes (`@media (min-width: …) {`) end in `{` and are skipped;
+ * values may span several lines. Comments are ignored.
  */
 export function cssDeclarations(source) {
-  const blank = (chunk) => chunk.replace(/[^\n]/g, ' ');
-  const text = source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/@[^{;]*/g, blank);
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
   const out = [];
-  const re = /([\w-]+)\s*:([^;{}]*)/g;
-  let match;
+  let depth = 0;
+  let start = 0;
   let line = 1;
-  let scanned = 0;
-  while ((match = re.exec(text)) !== null) {
-    for (let i = scanned; i < match.index; i += 1) if (text.charCodeAt(i) === 10) line += 1;
-    scanned = match.index;
-    out.push({ prop: (match[1] ?? '').toLowerCase(), value: match[2] ?? '', line });
+  let startLine = 1;
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (char === '{' || char === ';' || char === '}') {
+      const segment = text.slice(start, i);
+      const match = /^\s*([\w-]+)\s*:([\s\S]*)$/.exec(segment);
+      if (char !== '{' && depth > 0 && match) {
+        const lead = /^\s*/.exec(segment)?.[0] ?? '';
+        const declLine = startLine + (lead.match(/\n/g)?.length ?? 0);
+        out.push({ prop: (match[1] ?? '').toLowerCase(), value: match[2] ?? '', line: declLine });
+      }
+      if (char === '{') depth += 1;
+      if (char === '}') depth = Math.max(0, depth - 1);
+      start = i + 1;
+      startLine = line;
+    }
+    if (char === '\n') line += 1;
   }
   return out;
 }
@@ -124,7 +136,7 @@ function withoutExpressions(value) {
 /** Problems for one source file (path is repo-relative). */
 export function checkSource(path, source, literals) {
   const problems = [];
-  const isCss = path.endsWith('.css');
+  const isCss = /\.s?css$/.test(path);
 
   if (isCss) {
     for (const { prop, value, line } of cssDeclarations(source)) {

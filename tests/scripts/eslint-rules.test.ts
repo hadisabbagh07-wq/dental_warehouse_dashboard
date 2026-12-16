@@ -4,8 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 // Lints real snippets with the repo config, as if they lived in a feature (money + storage rules).
 const eslint = new ESLint(); // cwd = repo root (vitest runs there);
 
-async function ruleHits(code: string): Promise<string[]> {
-  const [result] = await eslint.lintText(code, { filePath: 'src/core/utils/use-online-status.ts' });
+async function ruleHits(code: string, filePath = 'src/core/utils/use-online-status.ts'): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath });
   const messages = result?.messages ?? [];
   const fatal = messages.find((m) => m.fatal === true);
   if (fatal) throw new Error(`snippet does not parse: ${fatal.message}`);
@@ -29,6 +29,7 @@ describe('ESLint money and storage rules', { timeout: LINT_TIMEOUT }, () => {
     ["export const a = ['1'].map(parseFloat);", 'parseFloat as a reference'],
     ["export const a = Number.parseFloat('1');", 'Number.parseFloat'],
     ['export const a = (1).toFixed(2);', 'toFixed'],
+    ["export const a = parseInt('1', 10);", 'bare parseInt'],
     ['export const a = top?.localStorage;', 'top.localStorage'],
     ['export const a = document.defaultView?.localStorage;', 'defaultView.localStorage'],
     ['const { localStorage: a } = window;\nexport { a };', 'destructured localStorage'],
@@ -39,5 +40,12 @@ describe('ESLint money and storage rules', { timeout: LINT_TIMEOUT }, () => {
   it('allows Number.parseInt and sessionStorage', async () => {
     const code = "export const a = Number.parseInt('1', 10);\nexport const b = window.sessionStorage;";
     expect(await ruleHits(code)).toEqual([]);
+  });
+
+  it('lets the fake backend use Number but not floats', async () => {
+    const fake = 'src/fake/handlers/index.ts';
+    expect(await ruleHits("export const a = Number('1');", fake)).toEqual([]);
+    expect(await ruleHits("export const a = parseFloat('1');", fake)).not.toEqual([]);
+    expect(await ruleHits('export const a = (1).toFixed(2);', fake)).not.toEqual([]);
   });
 });
