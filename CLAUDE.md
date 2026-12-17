@@ -41,14 +41,17 @@ Super Admin web dashboard of a medical & dental supplies warehouse. Same Laravel
 - Display rounding is **half-up on the decimal string**, display only. Never sum rounded (or unrounded) values in the UI: every total shown comes from the server.
 - Exchange rate = `usd_to_syp`; edited via `POST /exchange-rates`.
 - Prices typed in forms are sent as the exact decimal string typed (`price_currency` = `usd` | `syp`); the server converts.
-- Cost (wholesale) price is visible only here (super admin) — never copy it into anything the mobile app reads.
+- Cost price (**"سعر التكلفة"**, `prices.cost`) is visible only here (super admin) — never copy it into anything the mobile app reads. Never call it "جملة" (that is the lab group's first price).
+- SYP unit prices are rounded to the nearest 10 **by the server** (decision D7). The UI never rounds or recomputes them.
 - Fakes may compute (bigint minor units in `src/fake/money.ts`); real code never does.
 
 ## Business rules
 
-- Price groups: main category `dental` (and all its subcategories) uses **student + doctor** prices; `pharmacy` uses **pharmacist + public**. Main categories carry `price_group` when the backend sends it (BF-03). Logic lives in `core/pricing` (pure, tested).
-- Products, categories, stock adjustments and purchase invoices are created **only** in this dashboard.
-- Customers: name, role `student | doctor | pharmacist | public`, shop name, phone, address, notes. No credit limit.
+- **Four fixed main categories**, each with a `price_group`: أسنان `dental`, صيدلية `pharmacy`, بشري `human`, مخابر `lab`. Rename only: never offer "add main category" or delete on a main category. Subcategories are full CRUD (D1).
+- **Two selling prices** per product: `prices.first`, `prices.second` (+ `prices.cost`). Their labels depend on the main category's price group and are defined **only** in `core/pricing` (pure, tested): dental طالب / طبيب · pharmacy صيدلي / عموم · human طبيب / عموم · lab جملة / مفرق (D2). Invoice lines carry `price_tier: first | second` (D4).
+- Products, categories and stock adjustments are created **only** in this dashboard. Purchase invoices use the shared `/purchase-invoices` endpoint (the admin mobile app uses it too); saving sets the product cost to the last purchase cost on the server (D6).
+- Customers: name, role `student | doctor | pharmacist | public | lab` ("مخبر"), shop name, phone, address, notes. No credit limit.
+- Invoice corrections (super admin): void, revise (server preview first; issues a new invoice, old one replaced), payment correction. Each needs a reason, is never auto-retried, and the void confirmation names the invoice and its effect (D5).
 - Profit per invoice line = selling price − cost stored on that line at sale time. Always read from the server.
 
 ## Architecture
