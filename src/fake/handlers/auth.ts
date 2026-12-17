@@ -1,8 +1,7 @@
 import { delay, http, type HttpHandler } from 'msw';
 import { authDb, FAKE_PASSWORD, SLOW_LOGIN_EMAIL } from '../db/users';
 import { API, bearerToken, fail, ok } from './envelope';
-
-const UNAUTHENTICATED = 'انتهت الجلسة، سجّل الدخول مجدداً.';
+import { UNAUTHENTICATED } from './session';
 
 export const authHandlers: HttpHandler[] = [
   http.post(`${API}/auth/login`, async ({ request }) => {

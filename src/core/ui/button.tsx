@@ -14,6 +14,7 @@ const buttonVariants = cva(
         ghost: 'text-primary-strong hover:bg-sky-tint',
         danger: 'bg-danger-text text-on-primary hover:bg-danger',
         onRate: 'bg-surface text-primary-strong hover:bg-sky-tint',
+        onDark: 'text-sidebar-ink hover:bg-sidebar',
       },
       size: {
         md: 'h-10 px-5 text-sm',

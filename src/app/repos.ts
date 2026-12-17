@@ -1,4 +1,5 @@
 import { HttpAuthRepo } from '@/features/auth/repo/HttpAuthRepo';
+import { HttpDebtsRepo } from '@/features/debts/repo/HttpDebtsRepo';
 import { apiClient } from './api';
 
 /**
@@ -7,4 +8,5 @@ import { apiClient } from './api';
  */
 export const repos = {
   auth: new HttpAuthRepo(apiClient),
+  debts: new HttpDebtsRepo(apiClient),
 };
