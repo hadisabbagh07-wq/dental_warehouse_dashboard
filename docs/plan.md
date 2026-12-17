@@ -1,6 +1,6 @@
 # Delivery plan — Super Admin dashboard
 
-Status: **approved by Saleh on 2026-12-16** (answers recorded under *Decisions*).
+Status: **approved by Saleh on 2026-12-16** (answers recorded under _Decisions_).
 
 Each phase is one or more small **vertical** PRs (UI + hook + repo + fake + tests for one slice), Conventional Commits, branch `feat/<phase>-<slice>`.
 Every PR: `scripts/check.sh` green, summary pasted, screenshots of new/changed screens, new backend follow-ups listed.
@@ -9,6 +9,7 @@ Endpoints and gaps per page: `docs/api_contract.md`. Follow-ups are referred to 
 ## Phase 0 — Foundation (3 PRs)
 
 **0a `chore: scaffold, tokens and quality gate`**
+
 - Vite + React + TS strict, ESLint (0 warnings), Prettier, Vitest, Playwright (Docker), MSW wiring, `.env.example`.
 - `core/tokens/tokens.css` (light + dark variables) + Tailwind `@theme`; self-hosted IBM Plex Sans Arabic; `dir="rtl"`.
 - `core/money` (exact-decimal JSON parsing + formatters), `core/dates` (Asia/Damascus, Arabic months) with table tests ≥ 90 %.
@@ -16,11 +17,13 @@ Endpoints and gaps per page: `docs/api_contract.md`. Follow-ups are referred to 
 - `/gallery` (dev only) with first primitives: Button, Card, Badge/Pill, Input, Skeleton, EmptyState, ErrorState, OfflineBanner.
 
 **0b `feat(auth): login and super-admin guard`**
+
 - axios client (envelope, `ApiError`, 401 handling, GET-only retry), `AuthTransport` (bearer now, ADR-0003).
 - Login page (email + password, server errors on fields), session restore via `GET /auth/me`, non-super-admin → logout + "هذه اللوحة مخصصة للمدير العام فقط".
 - Tests: unit (envelope/errors), MSW integration (all login outcomes incl. 429), e2e login, visual: login page.
 
 **0c `feat(shell): layout shell`**
+
 - Floating dark sidebar (right), nav items, active pill, debts badge (`GET /debts`), user card + logout; page header (title, date, search slot, actions slot); route stubs for every page with empty states.
 - Visual: shell at 1280 and 1024.
 
@@ -79,23 +82,23 @@ Theme toggle + dark tokens (already defined in 0a), visual snapshots for both th
 
 ## Decisions (Saleh, 2026-12-16)
 
-| # | Topic | Decision |
-|---|---|---|
-| Q1 | Auth | **Bearer token** now: the API runs on Railway (`*.up.railway.app` cannot share cookies between subdomains). Move to Sanctum cookie auth when we have our own domain (`api.<domain>` + `admin.<domain>`). `AuthTransport` stays swappable (ADR-0003). |
-| Q2 | Purchase invoices | Supplier (name, phone; pick a saved supplier or add a new one), supplier invoice number, date, currency (`usd`\|`syp`), lines (product, quantity, unit cost), notes. Saving increases stock and sets the product's cost to the **last** purchase cost (server side). Past sales keep their stored cost, so old profit never changes. Built on fakes (BF-02); the single-product stock adjustment stays for real data meanwhile. |
-| Q3 | Display rounding | Round **half-up for display only**, on the decimal string (no floats). Never sum rounded values in the UI; every total shown comes from the server. BF-01 is **P1**. |
-| Q4 | Week start | Saturday, Asia/Damascus. |
-| Q5 | Header range | KPI cards fixed (today / this week / this month); the range drives the chart, product widgets and workers' table; default = this month. |
-| Q6 | Prices before BF-03 | All 5 prices required (API rule); the category's 2 group prices shown first and highlighted; the UI never fills prices. |
-| Q7 | Payments | Void payment (super admin) + record a payment on a customer's account. Returns / settle / reissue stay in the mobile app. |
-| Q8 | Users | Only `admin` and `worker` can be created; deactivate instead of delete. |
-| Q9 | Debts badge | Overdue invoices (`/debts.summary.overdue_invoices`). |
-| Q10 | Digits | Latin. |
-| Q11 | Hosting | Static files under `admin.<domain>` (Nginx) once the domain exists; Cloudflare Pages as alternative. |
-| Q12 | Reports export | Print-friendly pages in Phase 9; Excel later if needed. |
-| Q13 | Inactive products | Shown with a "غير نشط" pill + active filter (BF-11). |
-| Q14 | Header search | 3 parallel searches (products, invoices, customers), grouped; exact invoice number opens it. |
-| Q15 | Backend follow-ups | Kept in `docs/api_contract.md`; Saleh forwards them to the backend owner. |
+| #   | Topic               | Decision                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Auth                | **Bearer token** now: the API runs on Railway (`*.up.railway.app` cannot share cookies between subdomains). Move to Sanctum cookie auth when we have our own domain (`api.<domain>` + `admin.<domain>`). `AuthTransport` stays swappable (ADR-0003).                                                                                                                                                                            |
+| Q2  | Purchase invoices   | Supplier (name, phone; pick a saved supplier or add a new one), supplier invoice number, date, currency (`usd`\|`syp`), lines (product, quantity, unit cost), notes. Saving increases stock and sets the product's cost to the **last** purchase cost (server side). Past sales keep their stored cost, so old profit never changes. Built on fakes (BF-02); the single-product stock adjustment stays for real data meanwhile. |
+| Q3  | Display rounding    | Round **half-up for display only**, on the decimal string (no floats). Never sum rounded values in the UI; every total shown comes from the server. BF-01 is **P1**.                                                                                                                                                                                                                                                            |
+| Q4  | Week start          | Saturday, Asia/Damascus.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Q5  | Header range        | KPI cards fixed (today / this week / this month); the range drives the chart, product widgets and workers' table; default = this month.                                                                                                                                                                                                                                                                                         |
+| Q6  | Prices before BF-03 | All 5 prices required (API rule); the category's 2 group prices shown first and highlighted; the UI never fills prices.                                                                                                                                                                                                                                                                                                         |
+| Q7  | Payments            | Void payment (super admin) + record a payment on a customer's account. Returns / settle / reissue stay in the mobile app.                                                                                                                                                                                                                                                                                                       |
+| Q8  | Users               | Only `admin` and `worker` can be created; deactivate instead of delete.                                                                                                                                                                                                                                                                                                                                                         |
+| Q9  | Debts badge         | Overdue invoices (`/debts.summary.overdue_invoices`).                                                                                                                                                                                                                                                                                                                                                                           |
+| Q10 | Digits              | Latin.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Q11 | Hosting             | Static files under `admin.<domain>` (Nginx) once the domain exists; Cloudflare Pages as alternative.                                                                                                                                                                                                                                                                                                                            |
+| Q12 | Reports export      | Print-friendly pages in Phase 9; Excel later if needed.                                                                                                                                                                                                                                                                                                                                                                         |
+| Q13 | Inactive products   | Shown with a "غير نشط" pill + active filter (BF-11).                                                                                                                                                                                                                                                                                                                                                                            |
+| Q14 | Header search       | 3 parallel searches (products, invoices, customers), grouped; exact invoice number opens it.                                                                                                                                                                                                                                                                                                                                    |
+| Q15 | Backend follow-ups  | Kept in `docs/api_contract.md`; Saleh forwards them to the backend owner.                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Notes
 

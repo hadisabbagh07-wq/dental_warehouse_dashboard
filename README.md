@@ -3,7 +3,7 @@
 Super Admin web dashboard (Arabic, RTL) for the medical & dental supplies warehouse.
 React + TypeScript + Vite, on the same Laravel API as the Flutter mobile app. Only `super_admin` accounts can sign in.
 
-> Status: **planning**. The scaffold arrives in Phase 0 (see `docs/plan.md`). Commands below describe the target setup.
+> Status: Phase 0a (scaffold, tokens, quality gate). Pages arrive phase by phase, see `docs/plan.md`.
 
 ## Docs
 
@@ -28,11 +28,11 @@ npm run dev            # http://localhost:5173
 
 ## Environment variables
 
-| Variable | Example | Meaning |
-|---|---|---|
-| `VITE_API_BASE_URL` | `http://127.0.0.1:8000/api/v1` | Laravel API base URL (required unless fake data is on) |
-| `VITE_USE_FAKE_DATA` | `true` / `false` | `true`: MSW serves realistic Arabic fake data, no backend needed |
-| `VITE_AUTH_MODE` | `bearer` / `cookie` | Sanctum token (default) or SPA cookie auth (ADR-0003) |
+| Variable             | Example                        | Meaning                                                          |
+| -------------------- | ------------------------------ | ---------------------------------------------------------------- |
+| `VITE_API_BASE_URL`  | `http://127.0.0.1:8000/api/v1` | Laravel API base URL (required unless fake data is on)           |
+| `VITE_USE_FAKE_DATA` | `true` / `false`               | `true`: MSW serves realistic Arabic fake data, no backend needed |
+| `VITE_AUTH_MODE`     | `bearer` / `cookie`            | Sanctum token (default) or SPA cookie auth (ADR-0003)            |
 
 Only `VITE_*` variables reach the browser; never put secrets in them.
 
@@ -40,19 +40,19 @@ Fake-data login: `superadmin@example.com` / `password` (also `admin@example.com`
 
 ## Scripts
 
-| Script | Does |
-|---|---|
-| `npm run dev` | Vite dev server |
-| `npm run build` | Type check + production build to `dist/` |
-| `npm run preview` | Serve `dist/` |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | ESLint, fails on any warning |
-| `npm run format` / `format:check` | Prettier write / check |
-| `npm test` | Vitest (unit + integration with MSW) |
-| `npm run test:coverage` | Vitest with coverage thresholds |
-| `npm run e2e` | Playwright e2e + accessibility + visual tests (Docker) |
-| `npm run e2e:update` | Regenerate snapshots — only after Saleh approves the before/after images |
-| `npm run check` | `scripts/check.sh`: the full quality gate (same as CI) |
+| Script                            | Does                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| `npm run dev`                     | Vite dev server                                                          |
+| `npm run build`                   | Type check + production build to `dist/`                                 |
+| `npm run preview`                 | Serve `dist/`                                                            |
+| `npm run typecheck`               | `tsc --noEmit`                                                           |
+| `npm run lint`                    | ESLint, fails on any warning                                             |
+| `npm run format` / `format:check` | Prettier write / check                                                   |
+| `npm test`                        | Vitest (unit + integration with MSW)                                     |
+| `npm run test:coverage`           | Vitest with coverage thresholds                                          |
+| `npm run e2e`                     | Playwright e2e + accessibility + visual tests (Docker)                   |
+| `npm run e2e:update`              | Regenerate snapshots — only after Saleh approves the before/after images |
+| `npm run check`                   | `scripts/check.sh`: the full quality gate (same as CI)                   |
 
 ## Dev-only routes
 

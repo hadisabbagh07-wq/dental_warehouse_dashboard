@@ -68,7 +68,7 @@ src/
 ```
 
 - Data flow: **Page → hook → repo interface → http client → API.** Pages never call axios or fetch.
-- A feature never imports another feature's `components/` or `pages/`. Shared things move to `core/` (enforced by ESLint `no-restricted-imports`).
+- A feature never imports another feature's `components/` or `pages/`. Shared things move to `core/` (enforced by `scripts/check-architecture.mjs`).
 - `core/money`, `core/pricing`, `core/permissions`, `core/dates` are framework-free (no React imports) with **≥ 90 % coverage**.
 - `VITE_USE_FAKE_DATA=true` → MSW answers the Http repos in the browser. Fake code and `/gallery` must not reach the production bundle (enforced).
 
@@ -104,7 +104,7 @@ Plain Arabic. Buttons say exactly what happens: "حفظ المنتج"، "تسج�
 5. Test-count floor (`tests/test-count-floor.txt`; the count may only go up — raise the floor in the same PR that adds tests)
 6. Coverage ≥ 90 % for `core/money`, `core/pricing`, `core/permissions`, `core/dates`
 7. Production build
-8. No raw design values / physical directions in `src/features` (`check-tokens.mjs`)
+8. No raw design values / physical directions / off-scale spacing anywhere in `src` outside the token files (`check-tokens.mjs`); import boundaries (`check-architecture.mjs`)
 9. No gallery, MSW or fake code in `dist/` (`check-bundle.mjs`)
 10. Every endpoint path in code is in `docs/api_contract.md` (`check-endpoints.mjs`)
 11. Playwright e2e + axe + visual screenshots match the committed snapshots (Docker image, fixed clock)
