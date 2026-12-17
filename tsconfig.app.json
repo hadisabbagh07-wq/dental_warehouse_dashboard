@@ -23,5 +23,5 @@
     "noPropertyAccessFromIndexSignature": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "tests/setup.ts"]
+  "include": ["src", "tests/setup.ts", "tests/unit"]
 }

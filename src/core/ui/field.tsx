@@ -1,15 +1,17 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useId } from 'react';
 import { cn } from './cn';
 
-interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+interface TextFieldProps extends Omit<ComponentProps<'input'>, 'id'> {
   label: ReactNode;
   hint?: ReactNode;
   /** Field error (e.g. from a 422 `errors` map); shown under the input and announced. */
   error?: string | undefined;
+  /** A small control (Button size "iconSm") inside the input's end side, e.g. show password. */
+  trailing?: ReactNode;
 }
 
 /** Labelled input: every input has a visible label (CLAUDE.md, accessibility). */
-export function TextField({ label, hint, error, className, ...props }: TextFieldProps) {
+export function TextField({ label, hint, error, trailing, className, ...props }: TextFieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -17,22 +19,34 @@ export function TextField({ label, hint, error, className, ...props }: TextField
     .filter(Boolean)
     .join(' ');
 
+  const input = (
+    <input
+      id={id}
+      className={cn(
+        'h-10 w-full rounded-control border bg-surface px-3 text-md text-ink placeholder:text-muted',
+        trailing !== undefined && 'pe-8',
+        'disabled:cursor-not-allowed disabled:bg-surface-alt',
+        error === undefined ? 'border-border' : 'border-danger',
+      )}
+      aria-invalid={error !== undefined || undefined}
+      aria-describedby={describedBy === '' ? undefined : describedBy}
+      {...props}
+    />
+  );
+
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       <label htmlFor={id} className="text-sm font-semibold text-ink">
         {label}
       </label>
-      <input
-        id={id}
-        className={cn(
-          'h-10 rounded-control border bg-surface px-3 text-md text-ink placeholder:text-muted',
-          'disabled:cursor-not-allowed disabled:bg-surface-alt',
-          error === undefined ? 'border-border' : 'border-danger',
-        )}
-        aria-invalid={error !== undefined || undefined}
-        aria-describedby={describedBy === '' ? undefined : describedBy}
-        {...props}
-      />
+      {trailing === undefined ? (
+        input
+      ) : (
+        <div className="relative">
+          {input}
+          <div className="absolute inset-y-0 end-1 flex items-center">{trailing}</div>
+        </div>
+      )}
       {hint !== undefined && (
         <p id={hintId} className="text-sm text-muted">
           {hint}

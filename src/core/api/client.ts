@@ -1,0 +1,163 @@
+import axios, { type AxiosResponse, type Method } from 'axios';
+import type { z } from 'zod';
+import { ar } from '@/core/i18n/ar';
+import type { AuthTransport } from './auth-transport';
+import { errorEnvelopeSchema, successEnvelopeSchema } from './envelope';
+import { ApiError } from './errors';
+import { parseJsonExact } from './exact-json';
+
+export interface ApiClientOptions {
+  /** `VITE_API_BASE_URL`; never hardcoded. */
+  baseURL: string;
+  transport: AuthTransport;
+  /** Called on any 401 (except requests that opt out): the session is already cleared. */
+  onUnauthorized: () => void;
+  /** Waits before each GET retry; its length is the retry count (max 2, CLAUDE.md). */
+  retryDelaysMs?: readonly number[];
+  timeoutMs?: number;
+}
+
+export interface RequestOptions<T extends z.ZodType> {
+  /** Schema of `data` in a success envelope. */
+  schema: T;
+  params?: Record<string, string | number | boolean | undefined>;
+  body?: unknown;
+  signal?: AbortSignal;
+  /** Bearer token for this request only (e.g. logging out a rejected login). */
+  token?: string;
+  /** The login form handles its own 401 (`invalid_credentials`). */
+  skipUnauthorizedHandler?: boolean;
+}
+
+export interface ApiClient {
+  get<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
+  post<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
+  put<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
+  delete<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
+}
+
+const DEFAULT_RETRY_DELAYS_MS = [500, 1500] as const;
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (ms <= 0) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason as Error);
+      },
+      { once: true },
+    );
+  });
+}
+
+function invalidResponse(status: number | null, cause?: unknown): ApiError {
+  return new ApiError({ kind: 'invalid_response', status, message: ar.api.invalidResponse, cause });
+}
+
+function parseBody(response: AxiosResponse<string>): unknown {
+  return parseJsonExact(typeof response.data === 'string' ? response.data : '');
+}
+
+/**
+ * The one HTTP client (CLAUDE.md, API rules): exact-decimal JSON, envelope + zod on every response,
+ * `ApiError` for every failure, 401 → session cleared, GET-only retry on network errors and 5xx.
+ */
+export function createApiClient(options: ApiClientOptions): ApiClient {
+  const { transport, onUnauthorized } = options;
+  const retryDelays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
+
+  const http = axios.create({
+    baseURL: options.baseURL,
+    timeout: options.timeoutMs ?? 15_000,
+    headers: { Accept: 'application/json', 'Accept-Language': 'ar' },
+    // Raw text in, exact parsing by us: numbers must never pass through JSON.parse's floats.
+    responseType: 'text',
+    transformResponse: [(data: unknown) => data],
+    validateStatus: () => true,
+  });
+  http.interceptors.request.use((config) => {
+    transport.applyTo(config);
+    return config;
+  });
+
+  function toResult<T extends z.ZodType>(
+    response: AxiosResponse<string>,
+    request: RequestOptions<T>,
+  ): z.output<T> {
+    let body: unknown;
+    try {
+      body = parseBody(response);
+    } catch (error) {
+      throw invalidResponse(response.status, error);
+    }
+
+    if (response.status >= 200 && response.status < 300) {
+      const envelope = successEnvelopeSchema.safeParse(body);
+      if (!envelope.success) throw invalidResponse(response.status, envelope.error);
+      const data = request.schema.safeParse(envelope.data.data);
+      if (!data.success) throw invalidResponse(response.status, data.error);
+      return data.data;
+    }
+
+    if (response.status === 401 && request.skipUnauthorizedHandler !== true) {
+      transport.clear();
+      onUnauthorized();
+    }
+    const parsed = errorEnvelopeSchema.safeParse(body);
+    if (!parsed.success || parsed.data.data === null) throw invalidResponse(response.status, parsed.error);
+    throw new ApiError({
+      kind: 'http',
+      status: response.status,
+      errorCode: parsed.data.data.error_code,
+      message: parsed.data.message,
+      fieldErrors: parsed.data.data.errors ?? {},
+    });
+  }
+
+  async function request<T extends z.ZodType>(
+    method: Method,
+    path: string,
+    request: RequestOptions<T>,
+  ): Promise<z.output<T>> {
+    // Never auto-retry writes: there is no Idempotency-Key yet (BF-25).
+    const maxRetries = method === 'GET' ? retryDelays.length : 0;
+    for (let attempt = 0; ; attempt += 1) {
+      let response: AxiosResponse<string>;
+      try {
+        response = await http.request<string>({
+          method,
+          url: path,
+          params: request.params,
+          data: request.body,
+          ...(request.signal === undefined ? {} : { signal: request.signal }),
+          ...(request.token === undefined ? {} : { headers: { Authorization: `Bearer ${request.token}` } }),
+        });
+      } catch (error) {
+        if (axios.isCancel(error)) throw error;
+        if (attempt < maxRetries) {
+          await sleep(retryDelays[attempt] ?? 0, request.signal);
+          continue;
+        }
+        throw new ApiError({ kind: 'network', message: ar.api.network, cause: error });
+      }
+      if (response.status >= 500 && attempt < maxRetries) {
+        await sleep(retryDelays[attempt] ?? 0, request.signal);
+        continue;
+      }
+      return toResult(response, request);
+    }
+  }
+
+  return {
+    get: (path, o) => request('GET', path, o),
+    post: (path, o) => request('POST', path, o),
+    put: (path, o) => request('PUT', path, o),
+    delete: (path, o) => request('DELETE', path, o),
+  };
+}

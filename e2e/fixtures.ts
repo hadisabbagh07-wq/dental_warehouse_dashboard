@@ -35,3 +35,15 @@ export async function expectNoA11yViolations(page: Page): Promise<void> {
 }
 
 export { expect };
+
+/** Fake super admin (src/fake/db/users.ts); the fake password is not a secret. */
+export const SUPER_ADMIN = { email: 'superadmin@example.com', password: 'password' } as const;
+
+/** Signs in through the real login form and waits for the gate to let the user in. */
+export async function signIn(page: Page, user: { email: string; password: string } = SUPER_ADMIN) {
+  await page.goto('/login');
+  await page.getByLabel('البريد الإلكتروني').fill(user.email);
+  await page.getByLabel('كلمة المرور', { exact: true }).fill(user.password);
+  await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+  await page.waitForURL((url) => url.pathname !== '/login');
+}

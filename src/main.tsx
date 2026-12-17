@@ -1,3 +1,4 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
@@ -15,10 +16,15 @@ void boot(createRoot(container), async () => {
     const { startFakeApi } = await import('@/fake/browser');
     await startFakeApi();
   }
-  const { router } = await import('@/app/router');
+  const [{ router }, { queryClient }] = await Promise.all([
+    import('@/app/router'),
+    import('@/app/query-client'),
+  ]);
   return (
     <StrictMode>
-      <RouterProvider router={router} />
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
     </StrictMode>
   );
 });
