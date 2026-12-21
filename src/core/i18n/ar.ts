@@ -33,6 +33,10 @@ export const ar = {
     notFoundHint: 'تأكد من الرابط، أو ارجع إلى نظرة عامة.',
     backToOverview: 'الذهاب إلى نظرة عامة',
   },
+  common: {
+    close: 'إغلاق',
+    cancel: 'إلغاء',
+  },
   states: {
     loading: 'جاري التحميل',
     retry: 'إعادة المحاولة',

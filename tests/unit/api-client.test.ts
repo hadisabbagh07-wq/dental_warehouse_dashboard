@@ -70,6 +70,15 @@ describe('createApiClient', () => {
     expect(seen[1]?.[2]).toBe('Bearer explicit');
   });
 
+  it('postWithMessage returns the data and the server message', async () => {
+    server.use(http.post(`${BASE}/save`, () => HttpResponse.json({ ...okBody(1), message: 'تم الحفظ.' })));
+    const { client } = setup();
+    await expect(client.postWithMessage('/save', { schema: z.unknown() })).resolves.toEqual({
+      data: expect.anything() as unknown,
+      message: 'تم الحفظ.',
+    });
+  });
+
   it('turns an error envelope into an http ApiError with field errors', async () => {
     server.use(
       http.post(`${BASE}/form`, () =>

@@ -29,8 +29,19 @@ export interface RequestOptions<T extends z.ZodType> {
   skipUnauthorizedHandler?: boolean;
 }
 
+/** A success response's data together with the server's Arabic message (for success toasts). */
+export interface WithMessage<T> {
+  data: T;
+  message: string;
+}
+
 export interface ApiClient {
   get<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
+  /** Like `post`, but also returns the server's `message`. */
+  postWithMessage<T extends z.ZodType>(
+    path: string,
+    options: RequestOptions<T>,
+  ): Promise<WithMessage<z.output<T>>>;
   post<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
   put<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
   delete<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
@@ -89,7 +100,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   function toResult<T extends z.ZodType>(
     response: AxiosResponse<string>,
     request: RequestOptions<T>,
-  ): z.output<T> {
+  ): WithMessage<z.output<T>> {
     let body: unknown;
     try {
       body = parseBody(response);
@@ -102,7 +113,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (!envelope.success) throw invalidResponse(response.status, envelope.error);
       const data = request.schema.safeParse(envelope.data.data);
       if (!data.success) throw invalidResponse(response.status, data.error);
-      return data.data;
+      return { data: data.data, message: envelope.data.message };
     }
 
     if (response.status === 401 && request.skipUnauthorizedHandler !== true) {
@@ -124,7 +135,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     method: Method,
     path: string,
     request: RequestOptions<T>,
-  ): Promise<z.output<T>> {
+  ): Promise<WithMessage<z.output<T>>> {
     // Never auto-retry writes: there is no Idempotency-Key yet (BF-25).
     const maxRetries = method === 'GET' ? retryDelays.length : 0;
     for (let attempt = 0; ; attempt += 1) {
@@ -155,9 +166,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   return {
-    get: (path, o) => request('GET', path, o),
-    post: (path, o) => request('POST', path, o),
-    put: (path, o) => request('PUT', path, o),
-    delete: (path, o) => request('DELETE', path, o),
+    get: async (path, o) => (await request('GET', path, o)).data,
+    post: async (path, o) => (await request('POST', path, o)).data,
+    postWithMessage: (path, o) => request('POST', path, o),
+    put: async (path, o) => (await request('PUT', path, o)).data,
+    delete: async (path, o) => (await request('DELETE', path, o)).data,
   };
 }

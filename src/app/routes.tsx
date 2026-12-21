@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { AuthGate } from '@/features/auth/components/auth-gate';
 import { LoginPage } from '@/features/auth/pages/login-page';
+import { OverviewPage } from '@/features/overview/pages/overview-page';
 import { AppShell } from './layout/app-shell';
 import { navItems } from './layout/nav-items';
 import { NotFoundPage } from './not-found-page';
@@ -10,7 +11,7 @@ import { StubPage } from './stub-page';
 const pageRoutes: RouteObject[] = [
   ...navItems.map((item): RouteObject =>
     item.path === '/'
-      ? { index: true, element: <StubPage title={item.label} /> }
+      ? { index: true, element: <OverviewPage /> }
       : { path: item.path.slice(1), element: <StubPage title={item.label} /> },
   ),
   { path: '*', element: <NotFoundPage /> },

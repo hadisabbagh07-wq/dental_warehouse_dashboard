@@ -4,14 +4,22 @@ import { expect, test as base, type Page } from '@playwright/test';
 /** Wed 16 Dec 2026, 10:00 Damascus: every page sees the same "now". */
 export const FIXED_NOW = new Date('2026-12-16T07:00:00Z');
 
-export const test = base.extend<{ consoleErrors: string[] }>({
+export const test = base.extend<{ fixedClock: undefined; consoleErrors: string[] }>({
+  // Auto: every test sees the same "now", so dates and date-based fake data never drift.
+  fixedClock: [
+    async ({ page }, use) => {
+      await page.clock.setFixedTime(FIXED_NOW);
+      await use(undefined);
+    },
+    { auto: true },
+  ],
+  // Opt-in: tests that expect no failed request fail on any console error.
   consoleErrors: async ({ page }, use) => {
     const errors: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
     });
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.clock.setFixedTime(FIXED_NOW);
     await use(errors);
     expect(errors, 'console errors').toEqual([]);
   },

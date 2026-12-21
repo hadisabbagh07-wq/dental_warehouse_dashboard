@@ -90,7 +90,7 @@ test.describe('session (Phase 0b)', () => {
 
   test('the token lives in sessionStorage only and survives a reload', async ({ page, consoleErrors }) => {
     await signIn(page);
-    await expect(page.getByText('هذه الصفحة قيد الإنشاء')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'نظرة عامة' })).toBeVisible();
     const stored = await page.evaluate(() => ({
       session: Object.keys(window.sessionStorage),
       // eslint-disable-next-line no-restricted-properties -- asserts that nothing is ever stored there
@@ -98,7 +98,7 @@ test.describe('session (Phase 0b)', () => {
     }));
     expect(stored).toEqual({ session: ['dw.session'], local: 0 });
     await page.reload();
-    await expect(page.getByText('هذه الصفحة قيد الإنشاء')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'نظرة عامة' })).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
     expect(consoleErrors).toEqual([]);
   });

@@ -28,3 +28,9 @@ Charts needed: grouped bars (sales + profit, daily/weekly/monthly, USD/SYP toggl
 
 - Charts are testable in jsdom (SVG in the DOM) and deterministic in Playwright (animations off in tests via `isAnimationActive={false}` when `navigator.webdriver`).
 - If we later need zooming/brushing over years of data, revisit ECharts for the Reports page only.
+
+## Addendum (2026-12-21, Phase 1a): bar heights are the only number
+
+Recharts scales bars from JS numbers. `core/charts/plot.ts → plotValue(decimal)` is the **single** place a server amount becomes a `number`, and that number is used only for bar geometry (pixels). It is never shown, summed, rounded, compared or sent: every label, footer, tooltip and the screen-reader table formats the original `Decimal` through `core/money` (`<Money>`). A float error there moves a bar by far less than a pixel. The ESLint `Number()` ban stays on everywhere else.
+
+Other chart defaults: `XAxis reversed` (oldest on the right), no numeric axes, colours from token classes (`fill-primary-soft`, `fill-success`) through a custom bar shape because SVG presentation attributes can't read CSS variables, Recharts' `accessibilityLayer` off with the SVG `aria-hidden` and an equivalent `sr-only` table, animations off under `navigator.webdriver` and `prefers-reduced-motion`.

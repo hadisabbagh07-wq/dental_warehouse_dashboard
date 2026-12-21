@@ -1,0 +1,5 @@
+/** The only place report paths are written (docs/api_contract.md §8). */
+export const reportEndpoints = {
+  dashboard: '/reports/dashboard',
+  salesSeries: '/reports/sales-series',
+} as const;

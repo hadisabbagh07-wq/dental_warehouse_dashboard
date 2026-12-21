@@ -21,10 +21,8 @@ test.describe('layout shell (Phase 0c)', () => {
     await expect(nav.getByRole('link', { name: 'الديون 12 فاتورة متأخرة' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'نظرة عامة' })).toBeVisible();
     await expect(page).toHaveTitle('نظرة عامة · مستودع الأسنان');
-    await waitForFonts(page);
-    await page.mouse.move(0, 0);
     await expectNoA11yViolations(page);
-    await expect(page).toHaveScreenshot('shell-overview.png', { fullPage: true });
+    // The overview's pixels are checked by overview.spec.ts (overview.png) since Phase 1a.
     expect(consoleErrors).toEqual([]);
   });
 

@@ -1,0 +1,58 @@
+import type { Page } from '@playwright/test';
+import { expect, expectNoA11yViolations, signIn, test, waitForFonts } from './fixtures';
+
+async function openOverview(page: Page) {
+  await signIn(page);
+  await expect(page.getByTestId('sales-chart')).toBeVisible();
+  await expect(page.getByText('13,000 ل.س')).toBeVisible();
+  await waitForFonts(page);
+  await page.mouse.move(0, 0);
+}
+
+test.describe('overview (Phase 1a)', () => {
+  test('KPI row and sales chart', async ({ page, consoleErrors }) => {
+    await openOverview(page);
+    await expect(page.getByRole('heading', { level: 2, name: 'مبيعات اليوم' })).toBeVisible();
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('overview.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('chart: daily in dollars', async ({ page }) => {
+    await openOverview(page);
+    await page.getByRole('button', { name: 'يومي' }).click();
+    await page.getByRole('button', { name: 'بالدولار' }).click();
+    await expect(page.getByText(/^اليوم: \$/)).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page.getByTestId('sales-chart').locator('..')).toHaveScreenshot('sales-chart-daily-usd.png');
+  });
+
+  test('exchange rate: edit, validate, save', async ({ page, consoleErrors }) => {
+    await openOverview(page);
+    await page.getByRole('button', { name: 'تعديل السعر' }).click();
+    const dialog = page.getByRole('dialog', { name: 'تعديل سعر الدولار' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('سعر الدولار الجديد (ل.س)')).toBeFocused();
+    await dialog.getByRole('button', { name: 'حفظ سعر الدولار' }).click();
+    await expect(dialog.getByText('أدخل سعر الدولار.')).toBeVisible();
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('rate-dialog-error.png');
+
+    await dialog.getByLabel('سعر الدولار الجديد (ل.س)').fill('13250');
+    await dialog.getByRole('button', { name: 'حفظ سعر الدولار' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('status').getByText('تم تحديث سعر الصرف')).toBeVisible();
+    await expect(page.getByText('13,250 ل.س')).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('exchange rate dialog closes with Escape and returns focus', async ({ page }) => {
+    await openOverview(page);
+    const open = page.getByRole('button', { name: 'تعديل السعر' });
+    await open.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(open).toBeFocused();
+  });
+});
