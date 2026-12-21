@@ -1,21 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { setUnauthorizedHandler } from '@/app/api';
 import { AuthGate } from '../components/auth-gate';
 import { LoginPage } from '../pages/login-page';
 import { ProtectedProbe } from './protected-probe';
 
-/** The real /login + gate routes in memory, wired like src/app/router.tsx. */
-export function renderAuth(path = '/') {
+const probeRoutes: RouteObject[] = [
+  { path: '/login', element: <LoginPage /> },
+  { element: <AuthGate />, children: [{ path: '*', element: <ProtectedProbe /> }] },
+];
+
+/** Routes in memory, wired like src/app/router.tsx. Defaults to /login + gate + a probe page. */
+export function renderAuth(path = '/', routes: RouteObject[] = probeRoutes) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter(
-    [
-      { path: '/login', element: <LoginPage /> },
-      { element: <AuthGate />, children: [{ path: '*', element: <ProtectedProbe /> }] },
-    ],
-    { initialEntries: [path] },
-  );
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
   setUnauthorizedHandler(() => {
     queryClient.clear();
     if (router.state.location.pathname !== '/login') {
