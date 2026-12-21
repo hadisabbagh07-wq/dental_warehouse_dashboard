@@ -1,4 +1,4 @@
-import { expect, expectNoA11yViolations, test, waitForFonts } from './fixtures';
+import { expect, expectNoA11yViolations, signIn, test, waitForFonts } from './fixtures';
 
 test.describe('foundation (Phase 0a)', () => {
   test('page is Arabic, right-to-left and uses the self-hosted font', async ({ page, consoleErrors }) => {
@@ -20,7 +20,7 @@ test.describe('foundation (Phase 0a)', () => {
   });
 
   test('placeholder home page', async ({ page, consoleErrors }) => {
-    await page.goto('/');
+    await signIn(page);
     await expect(page.getByText('هذه الصفحة قيد الإنشاء')).toBeVisible();
     await waitForFonts(page);
     await expectNoA11yViolations(page);

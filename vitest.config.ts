@@ -5,6 +5,8 @@ export default defineConfig((env) =>
   mergeConfig(viteConfig({ ...env, mode: 'test' }), {
     test: {
       environment: 'jsdom',
+      // Same origin as VITE_API_BASE_URL in .env.test, so jsdom's XHR sends no CORS preflight.
+      environmentOptions: { jsdom: { url: 'http://localhost/' } },
       setupFiles: ['./tests/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
       restoreMocks: true,
