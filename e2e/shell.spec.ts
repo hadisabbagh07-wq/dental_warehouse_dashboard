@@ -50,6 +50,10 @@ test.describe('layout shell (Phase 0c)', () => {
 
   test('keyboard: skip link, then the sidebar links in order', async ({ page }) => {
     await signIn(page);
+    // A fresh load starts keyboard focus at the top of the document. Right after the login
+    // form the browser keeps its focus starting point where the submit button was.
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'نظرة عامة' })).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'الانتقال إلى المحتوى' })).toBeFocused();
     await page.keyboard.press('Tab');
