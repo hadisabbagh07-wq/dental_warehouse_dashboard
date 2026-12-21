@@ -375,6 +375,10 @@ Query `from, to, group`. Only `group=day` is documented; weekly/monthly need `we
 Query `from, to, sort (profit|quantity), limit`. `data: Array<ReportRow & { product_id, product_name }>`.
 The design also shows a category/group label and a unit ("علبة / قطعة") — BF-16, BF-18.
 
+### `GET /reports/stagnant-products` [fake-only] — Overview "منتجات راكدة" (BF-21)
+
+Query `days` (default 60), `limit`. `data: Array<{ product: Product, stock_quantity, last_sold_at: string|null }>`, oldest sale first; `null` = never sold.
+
 ### `GET /reports/sellers` [real] — Overview "أداء العمال هذا الشهر", Reports page
 
 `data: Array<ReportRow & { seller_id, seller_name }>`. Missing: share of sales (BF-05), price-edit count (BF-06).

@@ -5,4 +5,5 @@
  */
 export const FAKE_ONLY_FOLLOW_UPS: readonly string[] = [
   'BF-07', // GET /reports/sales-series?group=week|month (overview chart toggle)
+  'BF-21', // GET /reports/stagnant-products (overview "منتجات راكدة")
 ];

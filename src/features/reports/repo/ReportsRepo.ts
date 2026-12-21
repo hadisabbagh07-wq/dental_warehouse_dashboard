@@ -1,8 +1,23 @@
 import type { DateRange } from '@/core/dates';
-import type { Dashboard, SalesSeries, SeriesGroup } from '../api/schemas';
+import type {
+  Dashboard,
+  SalesSeries,
+  SeriesGroup,
+  StagnantProducts,
+  TopProducts,
+  TopProductsSort,
+} from '../api/schemas';
 
 export interface ReportsRepo {
   dashboard(range: DateRange, signal?: AbortSignal): Promise<Dashboard>;
   /** `group=week|month` is fake-only until BF-07. */
   salesSeries(range: DateRange, group: SeriesGroup, signal?: AbortSignal): Promise<SalesSeries>;
+  topProducts(
+    range: DateRange,
+    sort: TopProductsSort,
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<TopProducts>;
+  /** Fake-only until BF-21. */
+  stagnantProducts(days: number, limit: number, signal?: AbortSignal): Promise<StagnantProducts>;
 }

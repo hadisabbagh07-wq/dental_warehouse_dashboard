@@ -1,8 +1,10 @@
 import { http, type HttpHandler } from 'msw';
 import { toIsoDate } from '@/core/dates';
 import { exchangeRatesDb } from '../db/exchange-rates';
+import { fakeProducts } from '../db/products';
 import { reportsDb, type SeriesGroup } from '../db/reports';
-import { raw } from '../money';
+import { cents, raw } from '../money';
+import { productJson } from './products';
 import { API, fail, ok } from './envelope';
 import { requireUser } from './session';
 
@@ -48,5 +50,50 @@ export const reportsHandlers: HttpHandler[] = [
       });
     }
     return ok(reportsDb.series(period.from, period.to, group, today));
+  }),
+
+  http.get(`${API}/reports/top-products`, ({ request }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const params = new URL(request.url).searchParams;
+    const today = toIsoDate(new Date());
+    const period = range(params, today);
+    if (!period) return badRange();
+    const sort = params.get('sort') === 'quantity' ? 'quantity' : 'profit';
+    const limit = Number.parseInt(params.get('limit') ?? '10', 10);
+    const products = fakeProducts.map((p) => ({
+      id: p.id,
+      name: p.name,
+      firstUsdCents: cents(p.prices.first),
+      costUsdCents: cents(p.prices.cost),
+    }));
+    return ok(reportsDb.topProducts(products, { ...period, today }, sort, limit));
+  }),
+
+  // Fake-only until BF-21.
+  http.get(`${API}/reports/stagnant-products`, ({ request }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const params = new URL(request.url).searchParams;
+    const days = Number.parseInt(params.get('days') ?? '60', 10);
+    const limit = Number.parseInt(params.get('limit') ?? '10', 10);
+    const cutoff = Date.now() - days * 86_400_000;
+    const stagnant = fakeProducts
+      .filter((p) => p.last_sold_at === null || Date.parse(p.last_sold_at) < cutoff)
+      .sort((a, b) =>
+        // Oldest sale first; never-sold products last (Option B order).
+        a.last_sold_at === null
+          ? 1
+          : b.last_sold_at === null
+            ? -1
+            : a.last_sold_at.localeCompare(b.last_sold_at),
+      )
+      .slice(0, limit)
+      .map((p) => ({
+        product: productJson(p),
+        stock_quantity: p.stock_quantity,
+        last_sold_at: p.last_sold_at,
+      }));
+    return ok(stagnant);
   }),
 ];

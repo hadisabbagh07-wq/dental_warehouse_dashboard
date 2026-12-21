@@ -24,8 +24,8 @@ interface DayFigures {
   cost: MoneyPairMinor;
 }
 
-/** FNV-1a over the date text → a small deterministic generator. */
-function seeded(text: string): () => number {
+/** FNV-1a over a text → a small deterministic generator. */
+export function seeded(text: string): () => number {
   let h = 0x811c9dc5;
   for (const char of text) {
     h ^= char.charCodeAt(0);
@@ -112,6 +112,39 @@ function reportRow(t: Totals) {
   };
 }
 
+/** Days in an inclusive range up to today (0 when the range is in the future). */
+function openDays(from: string, to: string, today: string): number {
+  let n = 0;
+  for (const day of daysBetween(from, to < today ? to : today)) if (dayFigures(day)) n += 1;
+  return n;
+}
+
+export interface ProductSales {
+  product_id: number;
+  product_name: string;
+}
+
+/**
+ * Per-product totals for a range: each product sells a steady, seeded amount per open day at
+ * its `first` price, with its cost price. Enough for "الأكثر مبيعاً" / "الأكثر ربحاً".
+ */
+function productTotals(
+  product: { id: number; name: string; firstUsdCents: bigint; costUsdCents: bigint },
+  days: number,
+): Totals {
+  const next = seeded(`product-${String(product.id)}`);
+  const perDay = 1 + Math.floor(next() * 30);
+  const units = perDay * days;
+  const revenue = product.firstUsdCents * BigInt(units);
+  return {
+    invoices: Math.ceil(units / 4),
+    units,
+    revenue: pairOf(revenue),
+    listRevenue: pairOf(revenue),
+    cost: pairOf(product.costUsdCents * BigInt(units)),
+  };
+}
+
 export type SeriesGroup = 'day' | 'week' | 'month';
 
 /** First day of the period holding `isoDate` (weeks start on Saturday, decision Q4). */
@@ -125,6 +158,32 @@ function periodStart(isoDate: string, group: SeriesGroup): string {
 }
 
 export const reportsDb = {
+  topProducts(
+    products: readonly { id: number; name: string; firstUsdCents: bigint; costUsdCents: bigint }[],
+    range: { from: string; to: string; today: string },
+    sort: 'quantity' | 'profit',
+    limit: number,
+  ) {
+    const days = openDays(range.from, range.to, range.today);
+    const totals = products
+      .map((product) => ({ product, totals: productTotals(product, days) }))
+      .filter(({ totals }) => totals.units > 0);
+    const profitOf = (t: Totals) => t.revenue.usd - t.cost.usd;
+    totals.sort((a, b) =>
+      sort === 'quantity'
+        ? b.totals.units - a.totals.units
+        : profitOf(b.totals) > profitOf(a.totals)
+          ? 1
+          : profitOf(b.totals) < profitOf(a.totals)
+            ? -1
+            : 0,
+    );
+    return totals.slice(0, limit).map(({ product, totals: t }) => ({
+      ...reportRow(t),
+      product_id: product.id,
+      product_name: product.name,
+    }));
+  },
   /** Totals over an inclusive range, as a ReportRow. Days after `today` have no sales yet. */
   row(from: string, to: string, today: string) {
     let totals = emptyTotals();

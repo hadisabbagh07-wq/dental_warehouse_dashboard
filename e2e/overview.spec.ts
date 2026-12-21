@@ -18,6 +18,21 @@ test.describe('overview (Phase 1a)', () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  test('product lists and stock alerts (Phase 1b)', async ({ page, consoleErrors }) => {
+    await openOverview(page);
+    await expect(page.getByRole('list', { name: 'الأكثر مبيعاً' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'الأكثر ربحاً' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'منتجات راكدة' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'تنبيهات المخزون' })).toBeVisible();
+    await expect(page.getByTestId('overview-products')).toHaveScreenshot('overview-products.png');
+    await expect(
+      page.getByRole('heading', { name: 'تنبيهات المخزون' }).locator('xpath=ancestor::section[1]'),
+    ).toHaveScreenshot('low-stock.png');
+    await page.getByRole('link', { name: 'فاتورة شراء' }).click();
+    await expect(page).toHaveURL(/\/stock$/);
+    expect(consoleErrors).toEqual([]);
+  });
+
   test('chart: daily in dollars', async ({ page }) => {
     await openOverview(page);
     await page.getByRole('button', { name: 'يومي' }).click();
