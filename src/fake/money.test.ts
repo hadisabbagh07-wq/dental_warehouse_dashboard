@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { cents, marginPercent, raw, stringifyWithRawNumbers, toAmount, usdToSyp } from './money';
+import {
+  cents,
+  marginPercent,
+  raw,
+  stringifyWithRawNumbers,
+  toAmount,
+  usdToSyp,
+  minorHalfUp,
+  sypToUsdCents,
+} from './money';
 
 describe('fake money (bigint minor units)', () => {
   it('parses and prints amounts exactly', () => {
@@ -24,5 +33,13 @@ describe('fake money (bigint minor units)', () => {
     expect(stringifyWithRawNumbers({ usd: raw('0.10'), n: [raw('-12.50')] })).toBe(
       '{"usd":0.10,"n":[-12.50]}',
     );
+  });
+
+  it('rounds typed prices half-up to cents and converts SYP back to USD', () => {
+    expect(minorHalfUp('9.1234')).toBe(912n);
+    expect(minorHalfUp('9.125')).toBe(913n);
+    expect(minorHalfUp('12')).toBe(1200n);
+    expect(sypToUsdCents(minorHalfUp('130000'), 13_000n)).toBe(1000n);
+    expect(sypToUsdCents(minorHalfUp('186'), 13_000n)).toBe(1n);
   });
 });

@@ -40,7 +40,7 @@ Endpoints and gaps per page: `docs/api_contract.md`. Follow-ups shared with the 
 
 ## Phase 2 — Products & prices (2 PRs)
 
-- **2a** Products table: server pagination, search, category/manufacturer/low-stock filters (sort + active filter after BF-11), "سعر التكلفة" column (BF-12), the two selling prices `first` / `second` with the price names of the product's main category key (D2, `core/pricing`).
+- **2a** Products table: server pagination, search, main category key / subcategory / manufacturer / status (fake-only, BF-11) / low-stock filters kept in the URL (sort after BF-11), "سعر التكلفة" column (BF-12), the two selling prices `first` / `second` with the price names of the product's main category key (D2, `core/pricing`).
 - **2b** Product form (create/edit/delete): asks for the two prices named for its main category + "سعر التكلفة" (D2; `first_price`, `second_price`, `cost_price` as in v12), image upload (edit image after BF-14), prices in USD or SYP (`price_currency`), server field errors, "حفظ المنتج".
 
 ## Phase 3 — Categories (1 PR)

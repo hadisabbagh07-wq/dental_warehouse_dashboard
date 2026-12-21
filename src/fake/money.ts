@@ -71,3 +71,17 @@ export const raw = (text: string) => new RawNumber(text);
 export function stringifyWithRawNumbers(value: unknown): string {
   return JSON.stringify(value).replace(/"__RAW__(-?\d+(?:\.\d+)?)__RAW__"/g, '$1');
 }
+
+/** A typed decimal with up to 4 places → minor units (2 dp), half-up. Fake server only. */
+export function minorHalfUp(text: string): bigint {
+  const match = /^(\d+)(?:\.(\d{1,4}))?$/.exec(text);
+  if (!match) throw new Error(`fake money: bad amount ${text}`);
+  const [, int = '0', frac = ''] = match;
+  const scaled = BigInt(int) * 10_000n + BigInt(frac.padEnd(4, '0')); // × 10^4
+  return (scaled + 50n) / 100n;
+}
+
+/** SYP minor units → USD cents at a whole-pound rate, half-up (fake server's conversion). */
+export function sypToUsdCents(sypMinor: bigint, rate: bigint): bigint {
+  return (sypMinor + rate / 2n) / rate;
+}

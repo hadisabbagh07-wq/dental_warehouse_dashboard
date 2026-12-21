@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { intSchema } from '@/core/api';
+import { moneyPairSchema } from '@/core/money';
 
 export const paginationSchema = z.object({
   current_page: intSchema,
@@ -23,3 +24,55 @@ export const lowStockPageSchema = z.object({
 });
 
 export type LowStockPage = z.infer<typeof lowStockPageSchema>;
+
+/** `Product.category` (v12): a subcategory has `key: null` and its main category in `parent`. */
+export const productCategorySchema = z.object({
+  id: intSchema,
+  key: z.string().nullable(),
+  name: z.string(),
+  parent: z.object({ id: intSchema, key: z.string().nullable(), name: z.string() }).nullable(),
+});
+
+/** `Product` (docs/api_contract.md §4). `prices.cost` is sent to the super admin only (BF-12 for lists). */
+export const productSchema = z.object({
+  id: intSchema,
+  name: z.string(),
+  product_code: z.string(),
+  manufacturer: z.string(),
+  barcode: z.string().nullable(),
+  description: z.string().nullable(),
+  image_url: z.string().nullable(),
+  category: productCategorySchema,
+  prices: z.object({
+    first: moneyPairSchema,
+    second: moneyPairSchema,
+    cost: moneyPairSchema.optional(),
+  }),
+  stock_quantity: intSchema,
+  min_stock_alert: intSchema,
+  is_low_stock: z.boolean(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+});
+
+export const productPageSchema = z.object({
+  items: z.array(productSchema),
+  pagination: paginationSchema,
+});
+
+export type ProductCategory = z.infer<typeof productCategorySchema>;
+export type Product = z.infer<typeof productSchema>;
+export type ProductPage = z.infer<typeof productPageSchema>;
+
+/** Products page filters (URL search params). `active` is fake-only until BF-11. */
+export interface ProductFilters {
+  page: number;
+  search: string;
+  /** Main category key, or '' for all. */
+  categoryKey: string;
+  /** A subcategory id, or null. */
+  subcategoryId: number | null;
+  manufacturer: string;
+  lowStock: boolean;
+  active: 'all' | 'active' | 'inactive';
+}

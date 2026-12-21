@@ -185,7 +185,7 @@ Never show "السعر الأول/الثاني" (v12's `tier_label`). `prices.co
 ### `GET /products` [real] — Products page table, low-stock widget, purchase product picker
 
 Query `page, per_page, search` (name / product_code / barcode / manufacturer, Arabic-normalized), `category_id` (main includes subs) or `category_key`, `manufacturer`, `low_stock` (0/1), `price_tier` (adds `price`). Paged `Product[]`.
-Missing: `sort`/`direction`, `is_active` filter — BF-11. Whether list items carry `prices.cost` for the super admin is not shown in v12 — BF-12.
+Missing: `sort`/`direction`, `is_active` filter — BF-11 (the products page sends `is_active=1|0`, answered by the fake API only). Whether list items carry `prices.cost` for the super admin is not shown in v12 — BF-12.
 
 ```ts
 Product = {

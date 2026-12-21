@@ -1,0 +1,38 @@
+/** Arabic copy of the products pages (Phase 2). Price names come from core/pricing only. */
+export const productsCopy = {
+  list: {
+    title: 'المنتجات والأسعار',
+    add: 'إضافة منتج',
+    tableCaption: 'المنتجات',
+    product: 'المنتج',
+    category: 'الفئة',
+    sellingPrices: 'سعرا البيع',
+    stock: 'المخزون',
+    status: 'الحالة',
+    actions: 'إجراءات',
+    edit: (name: string) => `تعديل ${name}`,
+    editShort: 'تعديل',
+    lowStock: 'منخفض',
+    lowStockOf: (min: number) => `حد التنبيه ${String(min)}`,
+    emptyTitle: 'لا توجد منتجات بعد',
+    emptyBody: 'أضف أول منتج مع سعري البيع وسعر التكلفة ليظهر هنا.',
+    noMatchTitle: 'لا توجد منتجات تطابق البحث',
+    noMatchBody: 'غيّر كلمة البحث أو عوامل التصفية، أو امسحها لعرض كل المنتجات.',
+    clearFilters: 'مسح عوامل التصفية',
+  },
+  filters: {
+    label: 'تصفية المنتجات',
+    search: 'بحث',
+    searchHint: 'الاسم أو الرمز',
+    mainCategory: 'الفئة الرئيسية',
+    subcategory: 'الفئة الفرعية',
+    allSubcategories: 'الكل',
+    manufacturer: 'الشركة المصنعة',
+    status: 'الحالة',
+    lowStock: 'مخزون منخفض',
+  },
+  status: {
+    active: 'نشط',
+    inactive: 'غير نشط',
+  },
+} as const;

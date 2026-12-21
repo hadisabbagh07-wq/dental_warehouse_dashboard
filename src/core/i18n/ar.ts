@@ -36,6 +36,15 @@ export const ar = {
   common: {
     close: 'إغلاق',
     cancel: 'إلغاء',
+    all: 'الكل',
+    none: '—',
+  },
+  pagination: {
+    label: (what: string) => `صفحات ${what}`,
+    status: (page: number, last: number, total: number) =>
+      `صفحة ${String(page)} من ${String(last)} · ${String(total)} نتيجة`,
+    previous: 'السابقة',
+    next: 'التالية',
   },
   states: {
     loading: 'جاري التحميل',

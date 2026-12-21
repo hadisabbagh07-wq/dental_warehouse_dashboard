@@ -1,4 +1,5 @@
 import { HttpAuthRepo } from '@/features/auth/repo/HttpAuthRepo';
+import { HttpCategoriesRepo } from '@/features/categories/repo/HttpCategoriesRepo';
 import { HttpDebtsRepo } from '@/features/debts/repo/HttpDebtsRepo';
 import { HttpExchangeRatesRepo } from '@/features/exchange-rates/repo/HttpExchangeRatesRepo';
 import { HttpProductsRepo } from '@/features/products/repo/HttpProductsRepo';
@@ -11,6 +12,7 @@ import { apiClient } from './api';
  */
 export const repos = {
   auth: new HttpAuthRepo(apiClient),
+  categories: new HttpCategoriesRepo(apiClient),
   debts: new HttpDebtsRepo(apiClient),
   exchangeRates: new HttpExchangeRatesRepo(apiClient),
   products: new HttpProductsRepo(apiClient),

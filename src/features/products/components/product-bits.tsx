@@ -1,0 +1,77 @@
+import { Package } from 'lucide-react';
+import { ar } from '@/core/i18n/ar';
+import { mainCategoryKey, priceNames } from '@/core/pricing';
+import { Money } from '@/core/ui/money';
+import { Pill } from '@/core/ui/pill';
+import { cn } from '@/core/ui/cn';
+import type { Product } from '../api/schemas';
+import { productsCopy } from '../copy';
+
+/** Product photo, or a package icon when there is none. Decorative: the name is next to it. */
+export function ProductThumb({ product, size = 'sm' }: { product: Product; size?: 'sm' | 'lg' }) {
+  const box = size === 'sm' ? 'size-10 rounded-control' : 'size-32 rounded-tile';
+  return product.image_url === null ? (
+    <span className={cn('flex shrink-0 items-center justify-center bg-sky-tint text-primary-strong', box)}>
+      <Package className={size === 'sm' ? 'size-5' : 'size-10'} aria-hidden="true" />
+    </span>
+  ) : (
+    <img src={product.image_url} alt="" className={cn('shrink-0 border border-border object-cover', box)} />
+  );
+}
+
+/** The two selling prices, named by the product's main category key (core/pricing), USD + SYP. */
+export function SellingPrices({ product }: { product: Product }) {
+  const names = priceNames(mainCategoryKey(product.category));
+  return (
+    <dl className="flex flex-col gap-1">
+      {(['first', 'second'] as const).map((tier) => (
+        <div key={tier} className="flex items-baseline gap-2">
+          <dt className="w-12 shrink-0 text-muted">{names[tier]}</dt>
+          <dd className="font-bold whitespace-nowrap text-ink">
+            <Money value={product.prices[tier].usd} currency="usd" />
+          </dd>
+          {/* SYP from desktop width up; at 1024 the table keeps USD only (details page has both). */}
+          <dd className="hidden whitespace-nowrap text-muted desktop:block">
+            <Money value={product.prices[tier].syp} currency="syp" />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** "سعر التكلفة" (super admin only). Missing in a list response → "—" (BF-12). */
+export function CostPrice({ product }: { product: Product }) {
+  const cost = product.prices.cost;
+  if (!cost) return <span className="text-muted">{ar.common.none}</span>;
+  return (
+    <span className="flex flex-col whitespace-nowrap">
+      <span className="font-bold text-ink">
+        <Money value={cost.usd} currency="usd" />
+      </span>
+      <span className="hidden text-muted desktop:inline">
+        <Money value={cost.syp} currency="syp" />
+      </span>
+    </span>
+  );
+}
+
+export function ActivePill({ active }: { active: boolean }) {
+  return (
+    <Pill tone={active ? 'success' : 'neutral'}>
+      {active ? productsCopy.status.active : productsCopy.status.inactive}
+    </Pill>
+  );
+}
+
+export function StockCell({ product }: { product: Product }) {
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <span className="flex items-center gap-2">
+        <span className="font-bold text-ink tabular-nums">{product.stock_quantity}</span>
+        {product.is_low_stock && <Pill tone="warning">{productsCopy.list.lowStock}</Pill>}
+      </span>
+      <span className="text-muted">{productsCopy.list.lowStockOf(product.min_stock_alert)}</span>
+    </span>
+  );
+}

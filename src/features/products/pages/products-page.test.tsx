@@ -1,0 +1,134 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { transport } from '@/app/api';
+import { appRoutes } from '@/app/routes';
+import { authDb, fakeUsers } from '@/fake/db/users';
+import { fail } from '@/fake/handlers/envelope';
+import { server } from '@/fake/node';
+import { renderAuth } from '@/features/auth/test/render-auth';
+import { productsCopy as copy } from '../copy';
+
+/** Signs the fake super admin in and renders the app at `path`. */
+function renderAsSuperAdmin(path: string) {
+  const superAdmin = fakeUsers[0];
+  if (!superAdmin) throw new Error('no fake super admin');
+  transport.startSession(authDb.issueToken(superAdmin));
+  return renderAuth(path, appRoutes());
+}
+
+const table = () => screen.findByRole('table', { name: copy.list.tableCaption });
+const rowOf = async (name: string) => {
+  const link = await screen.findByRole('link', { name });
+  const row = link.closest('tr');
+  if (!row) throw new Error(`no row for ${name}`);
+  return row;
+};
+
+describe('ProductsPage (Phase 2a)', () => {
+  it('lists the first page with each product named prices, cost and stock', async () => {
+    renderAsSuperAdmin('/products');
+    const rows = within(await table()).getAllByRole('row');
+    expect(rows).toHaveLength(16); // header + 15 per page
+    expect(screen.getByText('صفحة 1 من 2 · 18 نتيجة')).toBeInTheDocument();
+
+    const dental = await rowOf('إبر تخدير 27G');
+    expect(dental).toHaveTextContent('طبيب');
+    expect(dental).toHaveTextContent('طالب');
+    expect(dental).toHaveTextContent('$9.50');
+    expect(dental).toHaveTextContent('$11.00');
+    expect(dental).toHaveTextContent('$7.20'); // سعر التكلفة
+    expect(dental).toHaveTextContent(copy.list.lowStock);
+
+    const labs = await rowOf('أنابيب جمع الدم EDTA');
+    expect(labs).toHaveTextContent('جملة');
+    expect(labs).toHaveTextContent('مفرق');
+    expect(labs).not.toHaveTextContent(copy.list.lowStock);
+    expect(screen.queryByText(/السعر الأول|السعر الثاني/)).not.toBeInTheDocument();
+  });
+
+  it('goes to the next page and keeps it in the URL', async () => {
+    const user = userEvent.setup();
+    const { router } = renderAsSuperAdmin('/products');
+    await table();
+    await user.click(screen.getByRole('button', { name: 'التالية' }));
+    expect(await screen.findByText('صفحة 2 من 2 · 18 نتيجة')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?page=2');
+    expect(within(await table()).getAllByRole('row')).toHaveLength(4);
+  });
+
+  it('filters by main category key, then by subcategory', async () => {
+    const user = userEvent.setup();
+    const { router } = renderAsSuperAdmin('/products');
+    await table();
+    const sub = screen.getByLabelText(copy.filters.subcategory);
+    expect(sub).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText(copy.filters.mainCategory), 'أسنان');
+    expect(await screen.findByText('صفحة 1 من 1 · 7 نتيجة')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?key=dental');
+    expect(sub).toBeEnabled();
+    await user.selectOptions(sub, 'حشوات');
+    expect(await screen.findByText('صفحة 1 من 1 · 3 نتيجة')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?key=dental&sub=11');
+  });
+
+  it('filters by status (fake-only until BF-11) and low stock', async () => {
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/products');
+    await table();
+    await user.selectOptions(screen.getByLabelText(copy.filters.status), copy.status.inactive);
+    const inactive = await rowOf('خيوط جراحية 3-0');
+    expect(inactive).toHaveTextContent(copy.status.inactive);
+    expect(await screen.findByText('صفحة 1 من 1 · 1 نتيجة')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(copy.filters.status), 'الكل');
+    await user.click(screen.getByLabelText(copy.filters.lowStock));
+    expect(await screen.findByText('صفحة 1 من 1 · 5 نتيجة')).toBeInTheDocument();
+  });
+
+  it('searches after a pause and offers to clear filters when nothing matches', async () => {
+    const user = userEvent.setup();
+    const { router } = renderAsSuperAdmin('/products');
+    await table();
+    await user.type(screen.getByLabelText(copy.filters.search), 'كومبوزيت');
+    expect(await screen.findByText('صفحة 1 من 1 · 2 نتيجة')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(copy.filters.manufacturer), 'غير موجود');
+    expect(await screen.findByText(copy.list.noMatchTitle)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: copy.list.clearFilters }));
+    expect(await screen.findByText('صفحة 1 من 2 · 18 نتيجة')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+    expect(screen.getByLabelText(copy.filters.search)).toHaveValue('');
+  });
+
+  it('shows the server error with a retry', async () => {
+    let fails = true;
+    server.use(
+      http.get('*/products', () => (fails ? fail(500, 'server_error', 'تعذّر جلب المنتجات.') : undefined)),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/products');
+    expect(await screen.findByText('تعذّر جلب المنتجات.')).toBeInTheDocument();
+    fails = false;
+    await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }));
+    await waitFor(async () => {
+      expect(await table()).toBeInTheDocument();
+    });
+  });
+
+  it('says what to do when there are no products at all', async () => {
+    server.use(
+      http.get('*/products', () =>
+        Response.json({
+          success: true,
+          code: 200,
+          message: 'ok',
+          data: { items: [], pagination: { current_page: 1, last_page: 1, per_page: 15, total: 0 } },
+        }),
+      ),
+    );
+    renderAsSuperAdmin('/products');
+    expect(await screen.findByText(copy.list.emptyTitle)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: copy.list.add }).length).toBeGreaterThan(0);
+  });
+});
