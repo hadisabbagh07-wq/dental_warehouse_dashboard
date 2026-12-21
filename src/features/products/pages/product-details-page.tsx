@@ -1,0 +1,256 @@
+import { ArrowRight, Pencil, Power, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { isApiError } from '@/core/api';
+import { formatDate } from '@/core/dates';
+import { ar } from '@/core/i18n/ar';
+import { COST_PRICE_NAME, mainCategoryKey, priceNames } from '@/core/pricing';
+import { Alert } from '@/core/ui/alert';
+import { Button } from '@/core/ui/button';
+import { buttonVariants } from '@/core/ui/button-variants';
+import { Card, CardHeader, Tile } from '@/core/ui/card';
+import { Dialog } from '@/core/ui/dialog';
+import { Money } from '@/core/ui/money';
+import { PageHeader } from '@/core/ui/page-header';
+import { Pill } from '@/core/ui/pill';
+import { Skeleton } from '@/core/ui/skeleton';
+import { ErrorState } from '@/core/ui/states';
+import { useToast } from '@/core/ui/use-toast';
+import type { Product } from '../api/schemas';
+import { categoryPath } from '../components/category-path';
+import { ActivePill, ProductThumb } from '../components/product-bits';
+import { activeToggleRequest } from '../components/product-form-schema';
+import { ProductNotFound } from '../components/product-not-found';
+import { productsCopy } from '../copy';
+import { useDeleteProduct, useProduct, useUpdateProduct } from '../hooks/use-products';
+
+const copy = productsCopy.details;
+
+function PriceTile({ name, value }: { name: string; value: Product['prices']['first'] | undefined }) {
+  return (
+    <Tile className="flex flex-col gap-1">
+      <p className="text-sm font-semibold text-muted">{name}</p>
+      {value ? (
+        <>
+          <p className="text-2xl font-bold text-ink">
+            <Money value={value.usd} currency="usd" />
+          </p>
+          <p className="text-sm text-muted">
+            <Money value={value.syp} currency="syp" />
+          </p>
+        </>
+      ) : (
+        <p className="text-2xl font-bold text-muted">{ar.common.none}</p>
+      )}
+    </Tile>
+  );
+}
+
+function Info({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="text-md font-semibold text-ink">{children}</dd>
+    </div>
+  );
+}
+
+function ProductDetails({ product }: { product: Product }) {
+  const names = priceNames(mainCategoryKey(product.category));
+  return (
+    <div className="grid grid-cols-1 gap-4 desktop:grid-cols-3">
+      <Card className="desktop:col-span-2">
+        <CardHeader title={copy.prices} />
+        <div className="grid grid-cols-3 gap-4">
+          <PriceTile name={names.first} value={product.prices.first} />
+          <PriceTile name={names.second} value={product.prices.second} />
+          <PriceTile name={COST_PRICE_NAME} value={product.prices.cost} />
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title={copy.stock} />
+        <dl className="grid grid-cols-2 gap-4">
+          <Info label={copy.quantity}>
+            <span className="flex items-center gap-2">
+              <span className="text-2xl font-bold tabular-nums">{product.stock_quantity}</span>
+              {product.is_low_stock && <Pill tone="warning">{productsCopy.list.lowStock}</Pill>}
+            </span>
+          </Info>
+          <Info label={copy.minAlert}>
+            <span className="text-2xl font-bold tabular-nums">{product.min_stock_alert}</span>
+          </Info>
+        </dl>
+      </Card>
+      <Card className="desktop:col-span-2">
+        <CardHeader title={copy.info} />
+        <dl className="grid grid-cols-2 gap-4 desktop:grid-cols-3">
+          <Info label={copy.code}>
+            <bdi dir="ltr">{product.product_code}</bdi>
+          </Info>
+          <Info label={copy.manufacturer}>{product.manufacturer}</Info>
+          <Info label={copy.category}>{categoryPath(product.category)}</Info>
+          <Info label={copy.barcode}>
+            {product.barcode === null ? ar.common.none : <bdi dir="ltr">{product.barcode}</bdi>}
+          </Info>
+          <Info label={copy.createdAt}>{formatDate(product.created_at)}</Info>
+          <Info label={copy.description}>{product.description ?? ar.common.none}</Info>
+        </dl>
+      </Card>
+      <Card>
+        <CardHeader title={copy.image} />
+        <div className="flex flex-col items-center gap-3 text-center">
+          <ProductThumb product={product} size="lg" />
+          {product.image_url === null && <p className="text-sm text-muted">{copy.noImage}</p>}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/** Product page (Phase 2b): prices with their names, stock, info; activate / deactivate / delete. */
+export function ProductDetailsPage() {
+  const id = Number.parseInt(useParams()['id'] ?? '', 10);
+  const product = useProduct(id);
+  const update = useUpdateProduct(id);
+  const remove = useDeleteProduct(id);
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const back = (
+    <Link to="/products" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+      <ArrowRight className="size-4" aria-hidden="true" />
+      {copy.back}
+    </Link>
+  );
+
+  if (!Number.isSafeInteger(id) || (product.isError && isApiError(product.error) && product.error.is(404))) {
+    return (
+      <>
+        <PageHeader title={copy.notFoundTitle} actions={back} />
+        <ProductNotFound />
+      </>
+    );
+  }
+  if (product.isPending) {
+    return (
+      <>
+        <PageHeader title={productsCopy.list.title} actions={back} />
+        <div role="status" aria-label={ar.states.loading} className="flex flex-col gap-4">
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      </>
+    );
+  }
+  if (product.isError) {
+    return (
+      <>
+        <PageHeader title={productsCopy.list.title} actions={back} />
+        <Card>
+          <ErrorState
+            message={isApiError(product.error) ? product.error.message : ar.api.invalidResponse}
+            onRetry={() => void product.refetch()}
+            retrying={product.isFetching}
+          />
+        </Card>
+      </>
+    );
+  }
+
+  const p = product.data;
+  const toggleActive = async () => {
+    setActionError(null);
+    const request = activeToggleRequest(p, !p.is_active);
+    if (!request) {
+      setActionError(ar.api.invalidResponse);
+      return;
+    }
+    try {
+      const { message } = await update.mutateAsync({ request, image: null });
+      toast.success(message);
+    } catch (error) {
+      setActionError(isApiError(error) ? error.message : ar.api.invalidResponse);
+    }
+  };
+  const confirmRemove = async () => {
+    setDeleteError(null);
+    try {
+      const { message } = await remove.mutateAsync();
+      toast.success(message);
+      void navigate('/products', { replace: true });
+    } catch (error) {
+      setDeleteError(isApiError(error) ? error.message : ar.api.invalidResponse);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title={p.name}
+        description={
+          <span className="flex items-center gap-2">
+            <bdi dir="ltr">{p.product_code}</bdi>
+            <span aria-hidden="true">·</span>
+            {categoryPath(p.category)}
+            <ActivePill active={p.is_active} />
+          </span>
+        }
+        actions={
+          <>
+            {back}
+            <Button
+              variant="danger"
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmDelete(true);
+              }}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              {copy.remove}
+            </Button>
+            <Button variant="secondary" loading={update.isPending} onClick={() => void toggleActive()}>
+              {!update.isPending && <Power className="size-4" aria-hidden="true" />}
+              {p.is_active ? copy.deactivate : copy.activate}
+            </Button>
+            <Link to={`/products/${String(p.id)}/edit`} className={buttonVariants()}>
+              <Pencil className="size-4" aria-hidden="true" />
+              {copy.edit}
+            </Link>
+          </>
+        }
+      />
+      {actionError !== null && <Alert tone="danger">{actionError}</Alert>}
+      <ProductDetails product={p} />
+      <Dialog
+        open={confirmDelete}
+        onClose={() => {
+          if (!remove.isPending) setConfirmDelete(false);
+        }}
+        title={copy.deleteTitle(p.name)}
+        description={copy.deleteBody}
+        closeLabel={ar.common.close}
+      >
+        <div className="flex flex-col gap-4">
+          {deleteError !== null && <Alert tone="danger">{deleteError}</Alert>}
+          <div className="flex justify-end gap-3">
+            <Button
+              variant="secondary"
+              disabled={remove.isPending}
+              onClick={() => {
+                setConfirmDelete(false);
+              }}
+            >
+              {ar.common.cancel}
+            </Button>
+            <Button variant="danger" loading={remove.isPending} onClick={() => void confirmRemove()}>
+              {copy.deleteConfirm(p.name)}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </>
+  );
+}
