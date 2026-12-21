@@ -136,7 +136,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     path: string,
     request: RequestOptions<T>,
   ): Promise<WithMessage<z.output<T>>> {
-    // Never auto-retry writes: there is no Idempotency-Key yet (BF-25).
+    // Never auto-retry writes: there is no Idempotency-Key yet (handoff "Also open": Idempotency-Key).
     const maxRetries = method === 'GET' ? retryDelays.length : 0;
     for (let attempt = 0; ; attempt += 1) {
       let response: AxiosResponse<string>;

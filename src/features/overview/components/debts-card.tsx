@@ -123,7 +123,7 @@ function DebtsBody({ summary, debtors }: { summary: DebtsSummary; debtors: Debto
               {copy.customer}
             </th>
             <th scope="col" className="py-2 text-start font-medium">
-              {copy.role}
+              {copy.type}
             </th>
             <th scope="col" className="py-2 text-start font-medium">
               {copy.debt}
@@ -141,7 +141,7 @@ function DebtsBody({ summary, debtors }: { summary: DebtsSummary; debtors: Debto
                 <th scope="row" className="py-3 text-start font-semibold text-ink">
                   {d.customer.name}
                 </th>
-                <td className="py-3 text-muted">{d.customer.role_label ?? '—'}</td>
+                <td className="py-3 text-muted">{d.customer.type_label ?? '—'}</td>
                 <td className="py-3 font-bold text-ink">
                   <Money value={d.remaining.usd} currency="usd" />
                 </td>
