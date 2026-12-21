@@ -3,7 +3,7 @@ import { toIsoDate } from '@/core/dates';
 import { exchangeRatesDb } from '../db/exchange-rates';
 import { fakeProducts } from '../db/products';
 import { reportsDb, type SeriesGroup } from '../db/reports';
-import { cents, raw } from '../money';
+import { cents, raw, toAmount } from '../money';
 import { productJson } from './products';
 import { API, fail, ok } from './envelope';
 import { requireUser } from './session';
@@ -27,8 +27,15 @@ export const reportsHandlers: HttpHandler[] = [
     const period = range(new URL(request.url).searchParams, today);
     if (!period) return badRange();
     const rate = exchangeRatesDb.current();
+    const atStart = exchangeRatesDb.at(`${period.from}T00:00:00+03:00`);
     return ok({
-      exchange_rate: { usd_to_syp: raw(rate.usd_to_syp), set_at: rate.created_at, set_by: rate.set_by },
+      exchange_rate: {
+        usd_to_syp: raw(rate.usd_to_syp),
+        set_at: rate.created_at,
+        set_by: rate.set_by,
+        // Fake-only until BF-09: change since the start of the period.
+        change: atStart ? raw(toAmount(cents(rate.usd_to_syp) - cents(atStart.usd_to_syp))) : null,
+      },
       today: reportsDb.row(today, today, today),
       period: { ...reportsDb.row(period.from, period.to, today), ...period },
       low_stock: [],
@@ -68,6 +75,16 @@ export const reportsHandlers: HttpHandler[] = [
       costUsdCents: cents(p.prices.cost),
     }));
     return ok(reportsDb.topProducts(products, { ...period, today }, sort, limit));
+  }),
+
+  // `share_percent` (BF-05) and `price_edits_count` (BF-06) are fake-only.
+  http.get(`${API}/reports/sellers`, ({ request }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const today = toIsoDate(new Date());
+    const period = range(new URL(request.url).searchParams, today);
+    if (!period) return badRange();
+    return ok(reportsDb.sellers(period.from, period.to, today));
   }),
 
   // Fake-only until BF-21.

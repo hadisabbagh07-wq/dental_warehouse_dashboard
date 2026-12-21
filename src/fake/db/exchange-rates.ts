@@ -24,6 +24,11 @@ const state = { rates: [...seed] };
 export const exchangeRatesDb = {
   /** Newest first, like the API. */
   list: (): FakeExchangeRate[] => [...state.rates].reverse(),
+  /** The rate in effect at a moment (the latest set at or before it), or null. */
+  at(timestamp: string): FakeExchangeRate | null {
+    const t = Date.parse(timestamp);
+    return [...state.rates].reverse().find((r) => Date.parse(r.created_at) <= t) ?? null;
+  },
   current(): FakeExchangeRate {
     const latest = state.rates.at(-1);
     if (!latest) throw new Error('fake: no exchange rate');

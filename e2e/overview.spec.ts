@@ -4,12 +4,12 @@ import { expect, expectNoA11yViolations, signIn, test, waitForFonts } from './fi
 async function openOverview(page: Page) {
   await signIn(page);
   await expect(page.getByTestId('sales-chart')).toBeVisible();
-  await expect(page.getByText('13,000 ل.س')).toBeVisible();
+  await expect(page.getByText('13,000 ل.س').first()).toBeVisible();
   await waitForFonts(page);
   await page.mouse.move(0, 0);
 }
 
-test.describe('overview (Phase 1a)', () => {
+test.describe('overview (Phase 1)', () => {
   test('KPI row and sales chart', async ({ page, consoleErrors }) => {
     await openOverview(page);
     await expect(page.getByRole('heading', { level: 2, name: 'مبيعات اليوم' })).toBeVisible();
@@ -30,6 +30,23 @@ test.describe('overview (Phase 1a)', () => {
     ).toHaveScreenshot('low-stock.png');
     await page.getByRole('link', { name: 'فاتورة شراء' }).click();
     await expect(page).toHaveURL(/\/stock$/);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('debts, workers and rate history (Phase 1c)', async ({ page, consoleErrors }) => {
+    await openOverview(page);
+    const debts = page
+      .getByRole('heading', { level: 2, name: 'الديون' })
+      .locator('xpath=ancestor::section[1]');
+    await expect(debts.getByRole('table', { name: 'أكبر المدينين' })).toBeVisible();
+    await expect(debts).toHaveScreenshot('debts.png');
+    const workers = page.getByRole('table', { name: 'أداء العمال هذا الشهر' });
+    await expect(workers).toBeVisible();
+    await expect(workers.locator('xpath=ancestor::section[1]')).toHaveScreenshot('workers.png');
+    const rates = page.getByRole('list', { name: 'آخر التغييرات' });
+    await expect(rates).toBeVisible();
+    await expect(page.getByTestId('rate-chart')).toBeVisible();
+    await expect(rates.locator('xpath=ancestor::section[1]')).toHaveScreenshot('rate-history.png');
     expect(consoleErrors).toEqual([]);
   });
 
@@ -57,7 +74,7 @@ test.describe('overview (Phase 1a)', () => {
     await dialog.getByRole('button', { name: 'حفظ سعر الدولار' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('status').getByText('تم تحديث سعر الصرف')).toBeVisible();
-    await expect(page.getByText('13,250 ل.س')).toBeVisible();
+    await expect(page.getByText('13,250 ل.س').first()).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });
 

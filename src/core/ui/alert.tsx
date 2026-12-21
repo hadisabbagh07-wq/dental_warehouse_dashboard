@@ -7,7 +7,7 @@ type Tone = 'danger' | 'warning' | 'info';
 const tones: Record<Tone, { box: string; icon: LucideIcon }> = {
   danger: { box: 'bg-danger-tint text-danger-text', icon: CircleAlert },
   warning: { box: 'bg-warning-tint text-warning-text', icon: TriangleAlert },
-  info: { box: 'bg-sky-tint text-primary-strong', icon: Info },
+  info: { box: 'bg-sky-tint text-primary-text', icon: Info },
 };
 
 interface AlertProps {

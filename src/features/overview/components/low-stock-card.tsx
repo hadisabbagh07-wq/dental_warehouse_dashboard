@@ -44,7 +44,7 @@ export function LowStockCard({ className }: { className?: string }) {
       ) : page.items.length === 0 ? (
         <EmptyState icon={PackageCheck} title={copy.title} description={copy.empty} />
       ) : (
-        <ul className="flex flex-col gap-3" aria-label={copy.title}>
+        <ul className="grid grid-cols-2 gap-3 desktop:flex desktop:flex-col" aria-label={copy.title}>
           {page.items.map((item) => (
             <li
               key={item.id}

@@ -1,6 +1,6 @@
 import type { ApiClient } from '@/core/api';
 import { debtsEndpoints } from '../api/endpoints';
-import { debtsResponseSchema } from '../api/schemas';
+import { debtorsPageSchema, debtsResponseSchema } from '../api/schemas';
 import type { DebtsRepo } from './DebtsRepo';
 
 export class HttpDebtsRepo implements DebtsRepo {
@@ -18,5 +18,13 @@ export class HttpDebtsRepo implements DebtsRepo {
       ...(signal ? { signal } : {}),
     });
     return data.summary;
+  }
+
+  topDebtors(limit: number, signal?: AbortSignal) {
+    return this.#client.get(debtsEndpoints.debtors, {
+      schema: debtorsPageSchema,
+      params: { per_page: limit },
+      ...(signal ? { signal } : {}),
+    });
   }
 }

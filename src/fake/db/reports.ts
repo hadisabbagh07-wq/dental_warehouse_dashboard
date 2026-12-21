@@ -157,7 +157,59 @@ function periodStart(isoDate: string, group: SeriesGroup): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Fake workers: share of the month in percent (weights) and price edits (BF-06). */
+const SELLERS = [
+  { id: 2, name: 'سامر الخطيب', weight: 43, priceEdits: 6 },
+  { id: 3, name: 'لين حداد', weight: 34, priceEdits: 21 },
+  { id: 4, name: 'محمد العلي', weight: 16, priceEdits: 2 },
+  { id: 5, name: 'رنا يوسف', weight: 7, priceEdits: 0 },
+] as const;
+
+function part(t: Totals, weight: number, rest: Totals | null): Totals {
+  const w = BigInt(weight);
+  const scale = (p: MoneyPairMinor) => ({ usd: (p.usd * w) / 100n, syp: (p.syp * w) / 100n });
+  return {
+    invoices: Math.floor((t.invoices * weight) / 100),
+    units: Math.floor((t.units * weight) / 100),
+    revenue: rest ? subPair(t.revenue, rest.revenue) : scale(t.revenue),
+    listRevenue: rest ? subPair(t.listRevenue, rest.listRevenue) : scale(t.listRevenue),
+    cost: rest ? subPair(t.cost, rest.cost) : scale(t.cost),
+  };
+}
+
 export const reportsDb = {
+  /**
+   * `GET /reports/sellers` rows: the range's totals split between four workers, so their sales
+   * add up to the period's. `share_percent` (BF-05) and `price_edits_count` (BF-06) are fake-only.
+   */
+  sellers(from: string, to: string, today: string) {
+    let totals = emptyTotals();
+    for (const day of daysBetween(from, to < today ? to : today)) {
+      const figures = dayFigures(day);
+      if (figures) totals = add(totals, figures);
+    }
+    let others = emptyTotals();
+    return SELLERS.map((seller, index) => {
+      const last = index === SELLERS.length - 1;
+      const t = part(totals, seller.weight, last ? others : null);
+      if (!last) {
+        others = {
+          ...others,
+          revenue: addPair(others.revenue, t.revenue),
+          listRevenue: addPair(others.listRevenue, t.listRevenue),
+          cost: addPair(others.cost, t.cost),
+        };
+      }
+      const share = marginPercent(t.revenue.usd, totals.revenue.usd);
+      return {
+        ...reportRow(t),
+        seller_id: seller.id,
+        seller_name: seller.name,
+        share_percent: share === null ? null : raw(share),
+        price_edits_count: seller.priceEdits,
+      };
+    });
+  },
   topProducts(
     products: readonly { id: number; name: string; firstUsdCents: bigint; costUsdCents: bigint }[],
     range: { from: string; to: string; today: string },

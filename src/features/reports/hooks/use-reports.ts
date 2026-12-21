@@ -29,6 +29,14 @@ export function useTopProducts(range: DateRange, sort: TopProductsSort, limit: n
   });
 }
 
+/** Workers' sales in a range (`GET /reports/sellers`). */
+export function useSellers(range: DateRange) {
+  return useQuery({
+    queryKey: reportKeys.sellers(range),
+    queryFn: ({ signal }) => repos.reports.sellers(range, signal),
+  });
+}
+
 /** Products without a sale for `days` days (fake-only until BF-21). */
 export function useStagnantProducts(days: number, limit: number) {
   return useQuery({

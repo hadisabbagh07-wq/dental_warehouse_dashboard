@@ -4,6 +4,7 @@ import { reportEndpoints } from '../api/endpoints';
 import {
   dashboardSchema,
   salesSeriesSchema,
+  sellersSchema,
   type SeriesGroup,
   stagnantProductsSchema,
   topProductsSchema,
@@ -38,6 +39,14 @@ export class HttpReportsRepo implements ReportsRepo {
     return this.#client.get(reportEndpoints.topProducts, {
       schema: topProductsSchema,
       params: { from: range.from, to: range.to, sort, limit },
+      ...(signal ? { signal } : {}),
+    });
+  }
+
+  sellers(range: DateRange, signal?: AbortSignal) {
+    return this.#client.get(reportEndpoints.sellers, {
+      schema: sellersSchema,
+      params: { from: range.from, to: range.to },
       ...(signal ? { signal } : {}),
     });
   }

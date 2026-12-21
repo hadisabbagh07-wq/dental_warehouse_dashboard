@@ -35,6 +35,7 @@
   --color-violet: var(--dw-violet);
   --color-violet-tint: var(--dw-violet-tint);
   --color-sky-tint: var(--dw-sky-tint);
+  --color-primary-text: var(--dw-primary-text);
   --color-sidebar: var(--dw-sidebar);
   --color-sidebar-ink: var(--dw-sidebar-ink);
   --color-sidebar-muted: var(--dw-sidebar-muted);

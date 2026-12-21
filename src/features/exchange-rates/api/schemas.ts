@@ -14,6 +14,11 @@ export const exchangeRateSchema = z.object({
 /** Request: the rate exactly as typed (decimal string); the server validates and converts. */
 export const setRateRequestSchema = z.object({ usd_to_syp: z.string().regex(/^\d+(\.\d+)?$/) });
 
+export const exchangeRatePageSchema = z.object({
+  items: z.array(exchangeRateSchema),
+  pagination: z.object({ current_page: intSchema, last_page: intSchema }),
+});
+
 export type CurrentRate = z.infer<typeof currentRateSchema>;
 export type ExchangeRate = z.infer<typeof exchangeRateSchema>;
 export type SetRateRequest = z.infer<typeof setRateRequestSchema>;

@@ -22,6 +22,13 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** `GET /reports/dashboard`: only the parts the overview reads. */
 export const dashboardSchema = z.object({
+  exchange_rate: z
+    .object({
+      usd_to_syp: decimalSchema,
+      /** Fake-only until BF-09: rate change since the start of the period. */
+      change: decimalSchema.nullable().optional(),
+    })
+    .optional(),
   today: reportRowSchema,
   period: reportRowSchema.extend({ from: isoDate, to: isoDate }),
 });
@@ -30,6 +37,16 @@ export const salesSeriesSchema = z.array(reportRowSchema.extend({ period: isoDat
 
 export const topProductsSchema = z.array(
   reportRowSchema.extend({ product_id: intSchema, product_name: z.string() }),
+);
+
+/** `GET /reports/sellers`. `share_percent` (BF-05) and `price_edits_count` (BF-06) are fake-only. */
+export const sellersSchema = z.array(
+  reportRowSchema.extend({
+    seller_id: intSchema,
+    seller_name: z.string(),
+    share_percent: decimalSchema.nullable().optional(),
+    price_edits_count: intSchema.optional(),
+  }),
 );
 
 /** BF-21 (fake-only): products without a sale for N days. */
@@ -41,6 +58,7 @@ export const stagnantProductsSchema = z.array(
   }),
 );
 
+export type Sellers = z.infer<typeof sellersSchema>;
 export type TopProducts = z.infer<typeof topProductsSchema>;
 export type StagnantProducts = z.infer<typeof stagnantProductsSchema>;
 export type TopProductsSort = 'quantity' | 'profit';

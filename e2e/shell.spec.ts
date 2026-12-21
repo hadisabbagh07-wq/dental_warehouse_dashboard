@@ -28,7 +28,11 @@ test.describe('layout shell (Phase 0c)', () => {
 
   test('another page is active after navigating', async ({ page, consoleErrors }) => {
     await signIn(page);
-    await page.getByRole('link', { name: /الديون/ }).click();
+    // The sidebar link (the overview also links to /debts from its debts card).
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: /الديون/ })
+      .click();
     await expect(page).toHaveURL(/\/debts$/);
     await expect(page.getByRole('heading', { level: 1, name: 'الديون' })).toBeVisible();
     await waitForFonts(page);
