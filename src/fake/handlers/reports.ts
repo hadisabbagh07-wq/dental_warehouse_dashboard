@@ -32,7 +32,7 @@ export const reportsHandlers: HttpHandler[] = [
       exchange_rate: {
         usd_to_syp: raw(rate.usd_to_syp),
         set_at: rate.created_at,
-        set_by: rate.set_by,
+        set_by: rate.set_by.name, // v12: the name only
         // Fake-only until BF-09: change since the start of the period.
         change: atStart ? raw(toAmount(cents(rate.usd_to_syp) - cents(atStart.usd_to_syp))) : null,
       },

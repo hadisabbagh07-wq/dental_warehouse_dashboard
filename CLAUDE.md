@@ -14,7 +14,7 @@ Super Admin web dashboard of a medical & dental supplies warehouse. Same Laravel
 2. **No app code without an approved plan.** Work in small vertical PRs (one slice each), Conventional Commits.
 3. **`scripts/check.sh` must pass** before saying "done". Paste its summary in the PR.
 4. **Never** delete, skip (`.skip`, `.only`, `test.fixme`) or weaken a failing test to get green. **Never** update visual snapshots silently: show before/after images to Saleh first and wait.
-5. **Never invent API endpoints or fields.** If `docs/api_contract.md` doesn't have it, build it on the fake API and add it to "Backend follow-ups".
+5. **Never invent API endpoints or fields.** The source of truth is the Postman collection v12 (never committed: it may hold tokens). If `docs/api_contract.md` doesn't have it, build it on the fake API and add it to "Backend follow-ups".
 6. **Never invent package APIs.** Check the installed version's docs/types. No new package without saying why in the PR (and in ADR-0001 if it stays).
 
 ## Auth & roles
@@ -41,17 +41,18 @@ Super Admin web dashboard of a medical & dental supplies warehouse. Same Laravel
 - Display rounding is **half-up on the decimal string**, display only. Never sum rounded (or unrounded) values in the UI: every total shown comes from the server.
 - Exchange rate = `usd_to_syp`; edited via `POST /exchange-rates`.
 - Prices typed in forms are sent as the exact decimal string typed (`price_currency` = `usd` | `syp`); the server converts.
-- Cost price (**"سعر التكلفة"**, `prices.cost`) is visible only here (super admin) — never copy it into anything the mobile app reads. Never call it "جملة" (that is the lab group's first price).
-- SYP unit prices are rounded to the nearest 10 **by the server** (decision D7). The UI never rounds or recomputes them.
+- Cost price (**"سعر التكلفة"**, `prices.cost`) is visible only here (super admin) — never copy it into anything the mobile app reads. Never call it "جملة" (that is the `labs` first price name).
+- SYP unit prices are rounded to the nearest 10 **by the server** (D7, handoff [5]). The UI never rounds or recomputes them.
 - Fakes may compute (bigint minor units in `src/fake/money.ts`); real code never does.
 
 ## Business rules
 
-- **Four fixed main categories**, each with a `price_group`: أسنان `dental`, صيدلية `pharmacy`, بشري `human`, مخابر `lab`. Rename only: never offer "add main category" or delete on a main category. Subcategories are full CRUD (D1).
-- **Two selling prices** per product: `prices.first`, `prices.second` (+ `prices.cost`). Their labels depend on the main category's price group and are defined **only** in `core/pricing` (pure, tested): dental طالب / طبيب · pharmacy صيدلي / عموم · human طبيب / عموم · lab جملة / مفرق (D2). Invoice lines carry `price_tier: first | second` (D4).
-- Products, categories and stock adjustments are created **only** in this dashboard. Purchase invoices use the shared `/purchase-invoices` endpoint (the admin mobile app uses it too); saving sets the product cost to the last purchase cost on the server (D6).
-- Customers: name, role `student | doctor | pharmacist | public | lab` ("مخبر"), shop name, phone, address, notes. No credit limit.
-- Invoice corrections (super admin): void, revise (server preview first; issues a new invoice, old one replaced), payment correction. Each needs a reason, is never auto-retried, and the void confirmation names the invoice and its effect (D5).
+- **Six fixed main categories** with a `key`: `human` بشري, `labs` مخابر, `dental` أسنان, `pharmacists` صيادلة, `braces` مشدات, `medical_devices` أجهزة طبية. Rename only: never offer "add main category" or delete on a main category. Subcategories have `key: null` (their main key is `parent.key`) and are full CRUD (D1).
+- **Two selling prices** per product: `prices.first`, `prices.second` (+ `prices.cost`). Their names depend on the main category key and are defined **only** in `core/pricing` (pure, tested): human طبيب / عموم · dental طبيب / طالب · labs جملة / مفرق · pharmacists, braces, medical_devices صيدلي / عموم. Never show "السعر الأول/الثاني"; an unknown key shows "سعر 1" / "سعر 2" (D2).
+- Products, categories and stock adjustments are created **only** in this dashboard. Purchase invoices use `/purchases` (shared with the admin mobile app; cancel is super admin only). `update_cost_price` (default true) sets the product cost to the last purchase cost on the server (D6).
+- Customers: name, type `student | doctor | pharmacist | public | lab` ("مخبر"), shop name, phone, address, notes. No credit limit. `type` and per-line `price_tier` on invoice lines are **targets**, fake-only until handoff [10] (D3, D4).
+- **No partial payment** anywhere (sale, correction, UI). Payment status is `paid | unpaid` only (D9, [3]).
+- Invoice actions (super admin): payment status (`PATCH /invoices/{id}/payment-status`), cancel (`POST /invoices/{id}/cancel`, blocked while the invoice has payments or returns: void the payments first), line edits on final invoices (items, prices, customer, notes). Never auto-retried; confirmations name the invoice and its effect (D5).
 - Profit per invoice line = selling price − cost stored on that line at sale time. Always read from the server.
 
 ## Architecture

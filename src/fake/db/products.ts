@@ -1,6 +1,8 @@
+import { type FakeProductCategory, MAIN_CATEGORIES, subcategory } from './categories';
+
 /**
  * Fake products (dev, e2e and tests). Names and stock follow the Option B design. Prices use
- * the decided D2 shape (`first`/`second`/`cost`, fake-only until BF-29), in USD with SYP at 13,000.
+ * the v12 shape (`first`/`second`/`cost`), in USD with SYP at 13,000.
  */
 export interface FakeProduct {
   id: number;
@@ -8,7 +10,8 @@ export interface FakeProduct {
   product_code: string;
   manufacturer: string;
   barcode: string | null;
-  category: { id: number; name: string; parent: { id: number; name: string } | null };
+  /** v12 shape: `key` is null on subcategories; the main key is on `parent`. */
+  category: FakeProductCategory;
   /** USD text; SYP is derived at 13,000 when serialised. */
   prices: { first: string; second: string; cost: string };
   stock_quantity: number;
@@ -19,10 +22,10 @@ export interface FakeProduct {
   last_sold_at: string | null;
 }
 
-const DENTAL = { id: 1, name: 'أسنان', parent: null };
-const PHARMACY = { id: 2, name: 'صيدلية', parent: null };
-const HUMAN = { id: 3, name: 'بشري', parent: null };
-const sub = (id: number, name: string, parent: { id: number; name: string }) => ({ id, name, parent });
+const DENTAL = MAIN_CATEGORIES.dental;
+const PHARMACY = MAIN_CATEGORIES.pharmacists;
+const HUMAN = MAIN_CATEGORIES.human;
+const sub = subcategory;
 
 const rows: [
   string,

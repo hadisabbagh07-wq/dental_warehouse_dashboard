@@ -6,7 +6,7 @@ import { requireUser } from './session';
 
 const pair = (usd: string) => pairJson({ usd: cents(usd), syp: usdToSyp(cents(usd), 13_000n) });
 
-/** `Product` (docs/api_contract.md §4), D2 price shape; super admin sees `prices.cost`. */
+/** `Product` (docs/api_contract.md §4, Postman v12); the super admin sees `prices.cost`. */
 export function productJson(p: FakeProduct) {
   return {
     id: p.id,

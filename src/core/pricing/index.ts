@@ -1,0 +1,60 @@
+/**
+ * Price names (Postman v12 + Saleh's Phase 0d rules). The ONE table of selling-price labels:
+ * every page that names `prices.first` / `prices.second` (or an invoice line's `price_tier`)
+ * asks this module. Framework-free; the server stays the authority for every amount.
+ */
+
+/** The six fixed main categories (`category.key`); subcategories have `key: null`. */
+export const MAIN_CATEGORY_KEYS = [
+  'human',
+  'labs',
+  'dental',
+  'pharmacists',
+  'braces',
+  'medical_devices',
+] as const;
+
+export type MainCategoryKey = (typeof MAIN_CATEGORY_KEYS)[number];
+export type PriceTier = 'first' | 'second';
+
+export interface PriceNames {
+  first: string;
+  second: string;
+}
+
+const NAMES: Record<MainCategoryKey, PriceNames> = {
+  human: { first: 'طبيب', second: 'عموم' },
+  dental: { first: 'طبيب', second: 'طالب' },
+  labs: { first: 'جملة', second: 'مفرق' },
+  pharmacists: { first: 'صيدلي', second: 'عموم' },
+  braces: { first: 'صيدلي', second: 'عموم' },
+  medical_devices: { first: 'صيدلي', second: 'عموم' },
+};
+
+/** For a missing or unknown key. Never "السعر الأول/الثاني". */
+export const GENERIC_PRICE_NAMES: PriceNames = { first: 'سعر 1', second: 'سعر 2' };
+
+/** `prices.cost`: always this name, never "جملة" (that is the labs first price). */
+export const COST_PRICE_NAME = 'سعر التكلفة';
+
+export function isMainCategoryKey(key: unknown): key is MainCategoryKey {
+  return typeof key === 'string' && (MAIN_CATEGORY_KEYS as readonly string[]).includes(key);
+}
+
+/** Names of the two selling prices for a main category key (a subcategory uses its parent's key). */
+export function priceNames(key: string | null | undefined): PriceNames {
+  return isMainCategoryKey(key) ? NAMES[key] : GENERIC_PRICE_NAMES;
+}
+
+/** Name of one tier, e.g. `priceName('dental', 'second')` → "طالب". */
+export function priceName(key: string | null | undefined, tier: PriceTier): string {
+  return priceNames(key)[tier];
+}
+
+/** The main key of a category as the API sends it: its own key, or its parent's for a subcategory. */
+export function mainCategoryKey(category: {
+  key?: string | null;
+  parent?: { key?: string | null } | null;
+}): string | null {
+  return category.key ?? category.parent?.key ?? null;
+}

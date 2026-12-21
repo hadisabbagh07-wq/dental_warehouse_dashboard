@@ -35,8 +35,9 @@ export const fakeDebtsSummary = {
   aging,
 };
 
-type Role = 'student' | 'doctor' | 'pharmacist' | 'public' | 'lab';
-const ROLE_LABELS: Record<Role, string> = {
+/** Target customer type (handoff [10]); v12 customers still have `price_tier` only. */
+type CustomerType = 'student' | 'doctor' | 'pharmacist' | 'public' | 'lab';
+const TYPE_LABELS: Record<CustomerType, string> = {
   student: 'طالب',
   doctor: 'طبيب',
   pharmacist: 'صيدلي',
@@ -45,7 +46,7 @@ const ROLE_LABELS: Record<Role, string> = {
 };
 
 /** Debtors, largest debt first. `oldest_invoice_at` is zone-less like the real API (BF-13). */
-const debtorRows: [string, string, Role, string, number, string][] = [
+const debtorRows: [string, string, CustomerType, string, number, string][] = [
   ['صيدلية الحياة', '0933 111 222', 'pharmacist', '420.00', 3, '2026-10-03 09:15:00'],
   ['د. ليلى حداد', '0944 222 333', 'doctor', '312.50', 2, '2026-11-05 11:40:00'],
   ['مركز الابتسامة', '0955 333 444', 'doctor', '280.00', 4, '2026-11-28 08:05:00'],
@@ -60,9 +61,9 @@ const debtorRows: [string, string, Role, string, number, string][] = [
   ['د. باسل حمدان', '0966 232 323', 'doctor', '73.00', 4, '2026-12-13 09:45:00'],
 ];
 
-export const fakeDebtors = debtorRows.map(([name, phone, role, usd, invoices, oldest], index) => ({
-  // role + role_label are fake-only until BF-16.
-  customer: { id: 100 + index, name, shop_name: null, phone, role, role_label: ROLE_LABELS[role] },
+export const fakeDebtors = debtorRows.map(([name, phone, type, usd, invoices, oldest], index) => ({
+  // type + type_label are fake-only until handoff [10] and BF-16.
+  customer: { id: 100 + index, name, shop_name: null, phone, type, type_label: TYPE_LABELS[type] },
   open_invoices: invoices,
   unpaid_invoices: invoices,
   partial_invoices: 0,
