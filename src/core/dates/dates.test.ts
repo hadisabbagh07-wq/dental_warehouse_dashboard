@@ -4,7 +4,9 @@ import {
   formatDate,
   formatDateTime,
   formatMonthDay,
+  formatMonthName,
   lastNDays,
+  recentPeriods,
   parseServerTimestamp,
   thisMonth,
   thisWeek,
@@ -97,5 +99,35 @@ describe('report ranges', () => {
   it('days since a server timestamp', () => {
     expect(daysSince('2026-11-16 11:15:00', NOW)).toBe(30);
     expect(daysSince('2026-12-16T00:30:00+00:00', NOW)).toBe(0);
+  });
+});
+
+describe('recent periods (chart axes)', () => {
+  it('days: the last N days, oldest first', () => {
+    const { range, starts } = recentPeriods('day', 3, NOW);
+    expect(starts).toEqual(['2026-12-14', '2026-12-15', '2026-12-16']);
+    expect(range).toEqual({ from: '2026-12-14', to: '2026-12-16' });
+  });
+
+  it('weeks start on Saturday', () => {
+    // 16 Dec 2026 is a Wednesday; its week started Saturday 12 Dec.
+    const { range, starts } = recentPeriods('week', 3, NOW);
+    expect(starts).toEqual(['2026-11-28', '2026-12-05', '2026-12-12']);
+    expect(range).toEqual({ from: '2026-11-28', to: '2026-12-16' });
+  });
+
+  it('months start on the 1st, across a year boundary', () => {
+    const { starts } = recentPeriods('month', 13, NOW);
+    expect(starts[0]).toBe('2025-12-01');
+    expect(starts.at(-1)).toBe('2026-12-01');
+    expect(starts).toHaveLength(13);
+  });
+
+  it('rejects a bad count', () => {
+    expect(() => recentPeriods('day', 0, NOW)).toThrow(RangeError);
+  });
+
+  it('month names', () => {
+    expect(formatMonthName('2026-12-01')).toBe('كانون الأول');
   });
 });

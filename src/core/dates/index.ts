@@ -3,7 +3,17 @@ export {
   formatDate,
   formatDateTime,
   formatMonthDay,
+  formatMonthName,
   parseServerTimestamp,
   toIsoDate,
 } from './format';
-export { daysSince, lastNDays, thisMonth, thisWeek, today, type DateRange } from './ranges';
+export {
+  daysSince,
+  lastNDays,
+  type PeriodGroup,
+  recentPeriods,
+  thisMonth,
+  thisWeek,
+  today,
+  type DateRange,
+} from './ranges';

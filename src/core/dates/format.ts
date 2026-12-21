@@ -17,6 +17,7 @@ const withWeekday = new Intl.DateTimeFormat(LOCALE, {
   year: 'numeric',
 });
 const monthDay = new Intl.DateTimeFormat(LOCALE, { ...base, day: 'numeric', month: 'long' });
+const monthName = new Intl.DateTimeFormat(LOCALE, { ...base, month: 'long' });
 const dateTime = new Intl.DateTimeFormat(LOCALE, {
   ...base,
   day: 'numeric',
@@ -88,6 +89,11 @@ export function formatDate(value: Date | string, options: { weekday?: boolean } 
 /** "16 كانون الأول" (chart labels, rate history). */
 export function formatMonthDay(value: Date | string): string {
   return monthDay.format(toDate(value));
+}
+
+/** "كانون الأول" (monthly chart labels). */
+export function formatMonthName(value: Date | string): string {
+  return monthName.format(toDate(value));
 }
 
 /** "11 كانون الأول 2026 في 10:59 م" style, Damascus time. */

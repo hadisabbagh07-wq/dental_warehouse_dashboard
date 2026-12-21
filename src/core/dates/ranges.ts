@@ -1,5 +1,5 @@
 import { TZDate } from '@date-fns/tz';
-import { addDays, differenceInCalendarDays, startOfMonth, startOfWeek } from 'date-fns';
+import { addDays, addMonths, addWeeks, differenceInCalendarDays, startOfMonth, startOfWeek } from 'date-fns';
 import { DAMASCUS_TZ, parseServerTimestamp, toIsoDate } from './format';
 
 /** Inclusive calendar range in Damascus, as sent to report endpoints (`from`, `to`). */
@@ -40,4 +40,29 @@ export function lastNDays(days: number, now: Date): DateRange {
 /** Whole calendar days (Damascus) from a server timestamp to `now`, e.g. debt age "74 يوماً". */
 export function daysSince(timestamp: string, now: Date): number {
   return differenceInCalendarDays(inDamascus(now), inDamascus(parseServerTimestamp(timestamp)));
+}
+
+export type PeriodGroup = 'day' | 'week' | 'month';
+
+/**
+ * The last `count` periods up to today, oldest first: their first days (`starts`) and the
+ * report range that covers them (`from` = first start, `to` = today). Used to place the
+ * server's series on a fixed axis; days without sales simply have no bar.
+ */
+export function recentPeriods(
+  group: PeriodGroup,
+  count: number,
+  now: Date,
+): { range: DateRange; starts: string[] } {
+  if (!Number.isInteger(count) || count < 1) throw new RangeError('count must be a whole number ≥ 1');
+  const zoned = inDamascus(now);
+  const current =
+    group === 'day'
+      ? zoned
+      : group === 'week'
+        ? startOfWeek(zoned, { weekStartsOn: WEEK_STARTS_ON })
+        : startOfMonth(zoned);
+  const step = group === 'day' ? addDays : group === 'week' ? addWeeks : addMonths;
+  const starts = Array.from({ length: count }, (_, i) => toIsoDate(step(current, i - (count - 1))));
+  return { range: { from: starts[0] ?? toIsoDate(now), to: toIsoDate(now) }, starts };
 }

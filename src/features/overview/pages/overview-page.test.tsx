@@ -1,0 +1,201 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { transport } from '@/app/api';
+import { repos } from '@/app/repos';
+import { appRoutes } from '@/app/routes';
+import { thisMonth, thisWeek } from '@/core/dates';
+import { ar } from '@/core/i18n/ar';
+import { formatSyp, formatUsd } from '@/core/money';
+import { authDb, fakeUsers } from '@/fake/db/users';
+import { fail } from '@/fake/handlers/envelope';
+import { server } from '@/fake/node';
+import { renderAuth } from '@/features/auth/test/render-auth';
+import { overviewCopy as copy } from '../copy';
+
+function signIn() {
+  const superAdmin = fakeUsers[0];
+  if (!superAdmin) throw new Error('no fake super admin');
+  transport.startSession(authDb.issueToken(superAdmin));
+}
+
+const renderOverview = () => renderAuth('/', appRoutes());
+
+function kpi(title: string) {
+  const heading = screen.getByRole('heading', { level: 2, name: title });
+  const card = heading.closest('section');
+  if (!card) throw new Error(`no card for ${title}`);
+  return card;
+}
+
+describe('OverviewPage – KPI row', () => {
+  it('shows the server totals for today, the week and the month, formatted only', async () => {
+    signIn();
+    const now = new Date();
+    const [week, month] = await Promise.all([
+      repos.reports.dashboard(thisWeek(now)),
+      repos.reports.dashboard(thisMonth(now)),
+    ]);
+    renderOverview();
+
+    await waitFor(() => {
+      expect(kpi(copy.kpi.month)).toHaveTextContent(formatUsd(month.period.revenue.usd));
+    });
+    expect(kpi(copy.kpi.today)).toHaveTextContent(formatUsd(month.today.revenue.usd));
+    expect(kpi(copy.kpi.today)).toHaveTextContent(copy.kpi.invoices(month.today.invoices_count));
+    expect(kpi(copy.kpi.week)).toHaveTextContent(formatUsd(week.period.revenue.usd));
+    expect(kpi(copy.kpi.week)).toHaveTextContent(formatSyp(week.period.revenue.syp));
+    expect(kpi(copy.kpi.profit)).toHaveTextContent(formatUsd(month.period.profit.total.usd));
+    expect(kpi(copy.kpi.profit)).toHaveTextContent(/هامش \d+%/);
+  });
+
+  it('shows one error with retry when the dashboard report fails, then recovers', async () => {
+    signIn();
+    let fails = true;
+    server.use(
+      http.get('*/reports/dashboard', () =>
+        fails ? fail(500, 'server_error', 'تعذّر حساب التقرير.') : undefined,
+      ),
+    );
+    renderOverview();
+    expect(await screen.findByText('تعذّر حساب التقرير.')).toBeInTheDocument();
+    fails = false;
+    await userEvent.setup().click(screen.getByRole('button', { name: ar.states.retry }));
+    await waitFor(() => {
+      expect(kpi(copy.kpi.month)).toHaveTextContent('$');
+    });
+  });
+});
+
+describe('OverviewPage – exchange rate', () => {
+  async function openDialog() {
+    signIn();
+    renderOverview();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: copy.rate.edit }));
+    const dialog = await screen.findByRole('dialog', { name: copy.rate.dialogTitle });
+    return { user, dialog };
+  }
+
+  it('shows the current rate from the server', async () => {
+    signIn();
+    renderOverview();
+    expect(await screen.findByText('13,000 ل.س')).toBeInTheDocument();
+  });
+
+  it('validates the new rate before sending', async () => {
+    const { user, dialog } = await openDialog();
+    const save = within(dialog).getByRole('button', { name: copy.rate.save });
+    await user.click(save);
+    expect(await within(dialog).findByText(copy.rate.required)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText(copy.rate.field), '0');
+    await user.click(save);
+    expect(await within(dialog).findByText(copy.rate.invalid)).toBeInTheDocument();
+  });
+
+  it('sends the rate exactly as typed (Arabic digits and separators normalised), then shows the server message', async () => {
+    const bodies: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/exchange-rates')) {
+        void request
+          .clone()
+          .text()
+          .then((body) => bodies.push(body));
+      }
+    });
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByLabelText(copy.rate.field), '١٣٬٢٠٠٫٥٠');
+    await user.click(within(dialog).getByRole('button', { name: copy.rate.save }));
+
+    expect(
+      await screen.findByText('تم تحديث سعر الصرف وأعيد تسعير المنتجات والمسودات المفتوحة.'),
+    ).toBeInTheDocument();
+    expect(bodies).toEqual(['{"usd_to_syp":"13200.50"}']);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(await screen.findByText('13,200.5 ل.س')).toBeInTheDocument();
+    server.events.removeAllListeners();
+  });
+
+  it('puts a server 422 on the field', async () => {
+    server.use(
+      http.post('*/exchange-rates', () =>
+        fail(422, 'validation_failed', 'خطأ.', { usd_to_syp: ['السعر خارج الحدود المسموحة.'] }),
+      ),
+    );
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByLabelText(copy.rate.field), '999999');
+    await user.click(within(dialog).getByRole('button', { name: copy.rate.save }));
+    expect(await within(dialog).findByText('السعر خارج الحدود المسموحة.')).toBeInTheDocument();
+  });
+
+  it('never retries the POST on a server error and keeps the dialog open', async () => {
+    let calls = 0;
+    server.use(
+      http.post('*/exchange-rates', () => {
+        calls += 1;
+        return fail(503, 'unavailable', 'الخادم غير متاح حالياً.');
+      }),
+    );
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByLabelText(copy.rate.field), '13100');
+    await user.click(within(dialog).getByRole('button', { name: copy.rate.save }));
+    expect(await within(dialog).findByText('الخادم غير متاح حالياً.')).toBeInTheDocument();
+    expect(calls).toBe(1);
+  });
+});
+
+describe('OverviewPage – sales chart', () => {
+  function table() {
+    return screen.getByRole('table', { name: copy.chart.tableCaption, hidden: true });
+  }
+
+  it('shows 12 weeks by default in SYP, and switches period and currency', async () => {
+    const groups: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith('/reports/sales-series')) groups.push(url.searchParams.get('group') ?? '');
+    });
+    signIn();
+    renderOverview();
+    await waitFor(() => {
+      expect(within(table()).getAllByRole('row', { hidden: true })).toHaveLength(13);
+    });
+    expect(table()).toHaveTextContent('ل.س');
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: copy.chart.day }));
+    await waitFor(() => {
+      expect(within(table()).getAllByRole('row', { hidden: true })).toHaveLength(15);
+    });
+    expect(screen.getByRole('button', { name: copy.chart.day })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: copy.chart.usd }));
+    expect(table()).toHaveTextContent('$');
+    expect(table()).not.toHaveTextContent('ل.س');
+    expect(groups).toEqual(['week', 'day']);
+    server.events.removeAllListeners();
+  });
+
+  it('shows an empty state when there are no sales in the period', async () => {
+    server.use(http.get('*/reports/sales-series', () => okEmpty()));
+    signIn();
+    renderOverview();
+    expect(await screen.findByText(copy.chart.empty)).toBeInTheDocument();
+  });
+
+  it('shows an error with retry', async () => {
+    server.use(http.get('*/reports/sales-series', () => fail(500, 'server_error', 'تعذّر تحميل المبيعات.')));
+    signIn();
+    renderOverview();
+    expect(await screen.findByText('تعذّر تحميل المبيعات.')).toBeInTheDocument();
+  });
+});
+
+function okEmpty() {
+  return new Response(JSON.stringify({ success: true, code: 200, message: 'ok', data: [] }), {
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
