@@ -45,7 +45,12 @@ describe('AppShell', () => {
   it('shows the overdue invoices count from GET /debts on the debts link', async () => {
     signIn();
     renderApp('/');
-    const debts = await screen.findByRole('link', { name: new RegExp(ar.nav.debts) });
+    const debts = await within(await screen.findByRole('navigation', { name: ar.nav.label })).findByRole(
+      'link',
+      {
+        name: new RegExp(ar.nav.debts),
+      },
+    );
     await within(debts).findByText('12');
     expect(debts).toHaveAccessibleName(`${ar.nav.debts} ${ar.nav.overdueBadge('12')}`);
   });

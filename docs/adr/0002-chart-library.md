@@ -34,3 +34,10 @@ Charts needed: grouped bars (sales + profit, daily/weekly/monthly, USD/SYP toggl
 Recharts scales bars from JS numbers. `core/charts/plot.ts → plotValue(decimal)` is the **single** place a server amount becomes a `number`, and that number is used only for bar geometry (pixels). It is never shown, summed, rounded, compared or sent: every label, footer, tooltip and the screen-reader table formats the original `Decimal` through `core/money` (`<Money>`). A float error there moves a bar by far less than a pixel. The ESLint `Number()` ban stays on everywhere else.
 
 Other chart defaults: `XAxis reversed` (oldest on the right), no numeric axes, colours from token classes (`fill-primary-soft`, `fill-success`) through a custom bar shape because SVG presentation attributes can't read CSS variables, Recharts' `accessibilityLayer` off with the SVG `aria-hidden` and an equivalent `sr-only` table, animations off under `navigator.webdriver` and `prefers-reduced-motion`.
+
+Phase 1c uses the same exception for two more pieces of geometry, still never shown as text:
+
+- the exchange-rate step line (`rate-history-card.tsx`: line height of each `usd_to_syp`);
+- `core/charts/proportion-bar.tsx` (debt aging, a worker's share): segment widths come from the
+  server's `share_percent`; `core/charts/proportion.ts → layoutSegments` adds widths only to place
+  segments side by side. The percentages shown as text are formatted from the original `Decimal`.

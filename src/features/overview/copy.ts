@@ -69,7 +69,65 @@ export const overviewCopy = {
     purchase: 'فاتورة شراء',
     empty: 'كل المنتجات فوق الحد الأدنى للمخزون.',
   },
+  rateHistory: {
+    title: 'سعر الدولار',
+    period: 'آخر 30 يوماً',
+    change: (amount: string) => `${amount} خلال 30 يوماً`,
+    from: (date: string, rate: string) => `${date}: ${rate}`,
+    today: 'اليوم',
+    latest: 'آخر التغييرات',
+    setBy: (name: string) => `بواسطة ${name}`,
+    empty: 'لم يتغير سعر الدولار خلال آخر 30 يوماً.',
+    tableCaption: 'تغييرات سعر الدولار خلال آخر 30 يوماً',
+    date: 'التاريخ',
+    rate: 'السعر (ل.س)',
+  },
+  debts: {
+    title: 'الديون',
+    all: 'كل الديون',
+    total: (count: number) => `إجمالي الديون على ${customersText(count)}، بالدولار`,
+    buckets: {
+      lt30: 'أقل من 30 يوماً',
+      '30to60': 'من 30 إلى 60 يوماً',
+      gt60: 'أكثر من 60 يوماً',
+    },
+    customers: (n: number) => customersText(n),
+    debtorsTitle: 'أكبر المدينين',
+    customer: 'الزبون',
+    role: 'نوع الزبون',
+    debt: 'الدين',
+    oldest: 'أقدم فاتورة',
+    empty: 'لا ديون مفتوحة. كل الفواتير مدفوعة.',
+  },
+  workers: {
+    title: 'أداء العمال هذا الشهر',
+    details: 'تفاصيل كل عامل',
+    worker: 'العامل',
+    invoices: 'الفواتير',
+    sales: 'قيمة المبيعات',
+    share: 'من مبيعات الشهر',
+    priceEdits: 'تعديلات السعر',
+    edits: (n: number) =>
+      n === 0
+        ? 'لا شيء'
+        : n === 1
+          ? 'مرة واحدة'
+          : n === 2
+            ? 'مرتان'
+            : n <= 10
+              ? `${String(n)} مرات`
+              : `${String(n)} مرة`,
+    empty: 'لا مبيعات للعمال هذا الشهر بعد.',
+  },
 } as const;
+
+/** "زبون واحد", "زبونان", "3 زبائن", "12 زبوناً". */
+function customersText(n: number): string {
+  if (n === 1) return 'زبون واحد';
+  if (n === 2) return 'زبونان';
+  if (n <= 10) return `${String(n)} زبائن`;
+  return `${String(n)} زبوناً`;
+}
 
 /** "3 أيام", "يومين", "118 يوماً" (Arabic number agreement for day counts). */
 export function daysText(n: number): string {

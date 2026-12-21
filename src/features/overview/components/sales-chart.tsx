@@ -12,6 +12,7 @@ import { TokenBar } from '@/core/charts/bar-shape';
 import { chartAnimationsOn, plotValue } from '@/core/charts/plot';
 import { formatMonthDay, formatMonthName, type PeriodGroup, recentPeriods } from '@/core/dates';
 import { Card, CardHeader } from '@/core/ui/card';
+import { cn } from '@/core/ui/cn';
 import { Money } from '@/core/ui/money';
 import { Segmented } from '@/core/ui/segmented';
 import { LoadingRegion, Skeleton } from '@/core/ui/skeleton';
@@ -49,7 +50,7 @@ function Amount({ row, currency, field }: { row: ReportRow; currency: Currency; 
 }
 
 /** "المبيعات وصافي الربح" (Option B): grouped bars, oldest on the right, current period darker. */
-export function SalesChart() {
+export function SalesChart({ className }: { className?: string | undefined }) {
   const [group, setGroup] = useState<PeriodGroup>('week');
   const [currency, setCurrency] = useState<Currency>('syp');
   const { range, starts } = useMemo(() => recentPeriods(group, PERIOD_COUNT[group], new Date()), [group]);
@@ -76,7 +77,7 @@ export function SalesChart() {
   const hasSales = data.some((d) => d.row !== undefined);
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Card className={cn('flex flex-col gap-4', className)}>
       <CardHeader
         title={copy.title}
         action={

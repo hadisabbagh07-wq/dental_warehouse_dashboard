@@ -10,7 +10,7 @@ const tileTones = [
   'bg-success-tint text-success-text',
   'bg-warning-tint text-warning-text',
   'bg-violet-tint text-violet',
-  'bg-sky-tint text-primary-strong',
+  'bg-sky-tint text-primary-text',
 ] as const;
 
 /** Rounded two-letter tile before a product name; tones cycle like Option B. */

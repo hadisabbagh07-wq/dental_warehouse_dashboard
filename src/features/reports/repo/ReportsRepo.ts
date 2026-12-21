@@ -1,6 +1,7 @@
 import type { DateRange } from '@/core/dates';
 import type {
   Dashboard,
+  Sellers,
   SalesSeries,
   SeriesGroup,
   StagnantProducts,
@@ -18,6 +19,8 @@ export interface ReportsRepo {
     limit: number,
     signal?: AbortSignal,
   ): Promise<TopProducts>;
+  /** Sales per worker (share BF-05 and price edits BF-06 are fake-only). */
+  sellers(range: DateRange, signal?: AbortSignal): Promise<Sellers>;
   /** Fake-only until BF-21. */
   stagnantProducts(days: number, limit: number, signal?: AbortSignal): Promise<StagnantProducts>;
 }

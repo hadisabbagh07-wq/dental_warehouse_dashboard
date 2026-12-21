@@ -10,6 +10,14 @@ export function useCurrentRate() {
   });
 }
 
+/** Rate history back to `since` (overview "سعر الدولار" chart). */
+export function useRateHistory(since: Date) {
+  return useQuery({
+    queryKey: exchangeRateKeys.history(since.toISOString()),
+    queryFn: ({ signal }) => repos.exchangeRates.history(since, signal),
+  });
+}
+
 /**
  * "تعديل السعر". Never retried (a POST). On success everything priced in SYP is stale on the
  * server side, so all cached server data is refetched (docs/api_contract.md §2).
