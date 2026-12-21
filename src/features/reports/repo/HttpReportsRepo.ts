@@ -1,7 +1,14 @@
 import type { ApiClient } from '@/core/api';
 import type { DateRange } from '@/core/dates';
 import { reportEndpoints } from '../api/endpoints';
-import { dashboardSchema, salesSeriesSchema, type SeriesGroup } from '../api/schemas';
+import {
+  dashboardSchema,
+  salesSeriesSchema,
+  type SeriesGroup,
+  stagnantProductsSchema,
+  topProductsSchema,
+  type TopProductsSort,
+} from '../api/schemas';
 import type { ReportsRepo } from './ReportsRepo';
 
 export class HttpReportsRepo implements ReportsRepo {
@@ -23,6 +30,22 @@ export class HttpReportsRepo implements ReportsRepo {
     return this.#client.get(reportEndpoints.salesSeries, {
       schema: salesSeriesSchema,
       params: { from: range.from, to: range.to, group },
+      ...(signal ? { signal } : {}),
+    });
+  }
+
+  topProducts(range: DateRange, sort: TopProductsSort, limit: number, signal?: AbortSignal) {
+    return this.#client.get(reportEndpoints.topProducts, {
+      schema: topProductsSchema,
+      params: { from: range.from, to: range.to, sort, limit },
+      ...(signal ? { signal } : {}),
+    });
+  }
+
+  stagnantProducts(days: number, limit: number, signal?: AbortSignal) {
+    return this.#client.get(reportEndpoints.stagnantProducts, {
+      schema: stagnantProductsSchema,
+      params: { days, limit },
       ...(signal ? { signal } : {}),
     });
   }

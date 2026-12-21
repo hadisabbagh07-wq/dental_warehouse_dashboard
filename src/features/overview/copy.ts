@@ -43,4 +43,39 @@ export const overviewCopy = {
     tableCaption: 'المبيعات وصافي الربح لكل فترة',
     period: 'الفترة',
   },
+  products: {
+    bestTitle: 'الأكثر مبيعاً',
+    bestSubtitle: 'حسب الكمية، هذا الشهر',
+    bestDetail: 'المبيعات',
+    units: (n: number) => `${String(n)} وحدة`,
+    profitTitle: 'الأكثر ربحاً',
+    profitSubtitle: 'صافي الربح، هذا الشهر',
+    margin: (percent: string) => `هامش ${percent}`,
+    stagnantTitle: 'منتجات راكدة',
+    stagnantSubtitle: 'لم تُبع منذ 60 يوماً أو أكثر',
+    neverSold: 'لم يُبع منذ إضافته',
+    lastSold: (days: string) => `آخر بيع قبل ${days}`,
+    inStock: (n: number) => `${String(n)} في المخزون`,
+    emptySales: 'لا مبيعات هذا الشهر بعد. ستظهر المنتجات هنا بعد أول فاتورة.',
+    emptyStagnant: 'لا منتجات راكدة: كل المنتجات بيعت خلال آخر 60 يوماً.',
+    listLabel: (title: string) => `قائمة ${title}`,
+  },
+  lowStock: {
+    title: 'تنبيهات المخزون',
+    count: (n: number) =>
+      n === 1 ? 'منتج واحد' : n === 2 ? 'منتجان' : n <= 10 ? `${String(n)} منتجات` : `${String(n)} منتجاً`,
+    detail: (code: string, min: number) => `${code}، الحد الأدنى ${String(min)}`,
+    left: (n: number) => `بقي ${String(n)}`,
+    purchase: 'فاتورة شراء',
+    empty: 'كل المنتجات فوق الحد الأدنى للمخزون.',
+  },
 } as const;
+
+/** "3 أيام", "يومين", "118 يوماً" (Arabic number agreement for day counts). */
+export function daysText(n: number): string {
+  if (n <= 0) return 'اليوم';
+  if (n === 1) return 'يوم واحد';
+  if (n === 2) return 'يومين';
+  if (n <= 10) return `${String(n)} أيام`;
+  return `${String(n)} يوماً`;
+}

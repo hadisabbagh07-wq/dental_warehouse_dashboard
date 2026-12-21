@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { repos } from '@/app/repos';
 import type { DateRange } from '@/core/dates';
-import type { SeriesGroup } from '../api/schemas';
+import type { SeriesGroup, TopProductsSort } from '../api/schemas';
 import { reportKeys } from './keys';
 
 /** `GET /reports/dashboard` for a range: `today` + `period` totals, all computed by the server. */
@@ -18,5 +18,21 @@ export function useSalesSeries(range: DateRange, group: SeriesGroup) {
     queryKey: reportKeys.salesSeries(range, group),
     queryFn: ({ signal }) => repos.reports.salesSeries(range, group, signal),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Best sellers (`sort=quantity`) or most profitable (`sort=profit`) products in a range. */
+export function useTopProducts(range: DateRange, sort: TopProductsSort, limit: number) {
+  return useQuery({
+    queryKey: reportKeys.topProducts(range, sort, limit),
+    queryFn: ({ signal }) => repos.reports.topProducts(range, sort, limit, signal),
+  });
+}
+
+/** Products without a sale for `days` days (fake-only until BF-21). */
+export function useStagnantProducts(days: number, limit: number) {
+  return useQuery({
+    queryKey: reportKeys.stagnantProducts(days, limit),
+    queryFn: ({ signal }) => repos.reports.stagnantProducts(days, limit, signal),
   });
 }

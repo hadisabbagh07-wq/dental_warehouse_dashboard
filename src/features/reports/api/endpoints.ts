@@ -2,4 +2,7 @@
 export const reportEndpoints = {
   dashboard: '/reports/dashboard',
   salesSeries: '/reports/sales-series',
+  topProducts: '/reports/top-products',
+  /** Fake-only until BF-21. */
+  stagnantProducts: '/reports/stagnant-products',
 } as const;

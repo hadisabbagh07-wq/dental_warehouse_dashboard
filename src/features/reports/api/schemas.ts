@@ -28,6 +28,22 @@ export const dashboardSchema = z.object({
 
 export const salesSeriesSchema = z.array(reportRowSchema.extend({ period: isoDate }));
 
+export const topProductsSchema = z.array(
+  reportRowSchema.extend({ product_id: intSchema, product_name: z.string() }),
+);
+
+/** BF-21 (fake-only): products without a sale for N days. */
+export const stagnantProductsSchema = z.array(
+  z.object({
+    product: z.object({ id: intSchema, name: z.string(), product_code: z.string() }),
+    stock_quantity: intSchema,
+    last_sold_at: z.string().nullable(),
+  }),
+);
+
+export type TopProducts = z.infer<typeof topProductsSchema>;
+export type StagnantProducts = z.infer<typeof stagnantProductsSchema>;
+export type TopProductsSort = 'quantity' | 'profit';
 export type ReportRow = z.infer<typeof reportRowSchema>;
 export type Dashboard = z.infer<typeof dashboardSchema>;
 export type SalesSeries = z.infer<typeof salesSeriesSchema>;
