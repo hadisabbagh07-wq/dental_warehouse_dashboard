@@ -18,7 +18,7 @@ test.describe('layout shell (Phase 0c)', () => {
     const nav = page.getByRole('navigation', { name: 'القائمة الرئيسية' });
     await expect(nav.getByRole('link')).toHaveText(NAV_ORDER.map((label) => new RegExp(label)));
     await expect(nav.getByRole('link', { name: 'نظرة عامة' })).toHaveAttribute('aria-current', 'page');
-    await expect(nav.getByRole('link', { name: 'الديون 12 فاتورة متأخرة' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'الديون 3 فاتورة متأخرة' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'نظرة عامة' })).toBeVisible();
     await expect(page).toHaveTitle('نظرة عامة · مستودع الأسنان');
     await expectNoA11yViolations(page);

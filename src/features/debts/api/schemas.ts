@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { intSchema } from '@/core/api';
 import { decimalSchema, moneyPairSchema } from '@/core/money';
 
-/** `GET /debts` → `data.summary` (docs/api_contract.md). The debtors list is read in Phase 7. */
+/** `GET /debts` → `data.summary` (docs/api_contract.md §8). */
 export const debtsSummarySchema = z.object({
   debtors_count: intSchema,
   open_invoices: intSchema,
@@ -44,3 +44,114 @@ export const debtorsPageSchema = z.object({
 
 export type DebtorsPage = z.infer<typeof debtorsPageSchema>;
 export type DebtsSummary = z.infer<typeof debtsSummarySchema>;
+
+const paginationSchema = z.object({
+  current_page: intSchema,
+  last_page: intSchema,
+  per_page: intSchema,
+  total: intSchema,
+});
+const personSchema = z.object({ id: intSchema, name: z.string() });
+
+/** v12 `Payment` (`GET /payments`, `GET /customers/{id}/payments`, pay and void answers). */
+export const paymentSchema = z.object({
+  id: intSchema,
+  /** Left out by `GET /customers/{id}/payments` (it is that customer). */
+  customer: personSchema.nullable().optional(),
+  received_by: personSchema.nullable(),
+  currency: z.string(),
+  /** In the payment's own currency, as typed by whoever took it. */
+  amount: decimalSchema,
+  value: moneyPairSchema,
+  exchange_rate: decimalSchema,
+  method: z.string(),
+  note: z.string().nullable(),
+  paid_at: z.string(),
+  is_voided: z.boolean(),
+  voided_at: z.string().nullable(),
+  void_reason: z.string().nullable(),
+  allocations: z.array(
+    z.object({ invoice_id: intSchema, invoice_number: z.string(), amount_usd: decimalSchema }),
+  ),
+});
+export const paymentPageSchema = z.object({ items: z.array(paymentSchema), pagination: paginationSchema });
+
+/** `GET /debts` (by customer, largest first). */
+export const debtorRowSchema = z.object({
+  customer_id: intSchema,
+  customer_name: z.string(),
+  customer_phone: z.string().nullable(),
+  open_invoices: intSchema,
+  debt: moneyPairSchema,
+  overdue_usd: decimalSchema,
+  oldest_invoice_at: z.string().nullable(),
+});
+export const debtsPageSchema = z.object({
+  summary: debtsSummarySchema,
+  debtors: z.object({ items: z.array(debtorRowSchema), pagination: paginationSchema }),
+});
+
+/** `GET /reports/debts`: every final invoice that still has something due. */
+export const debtInvoiceSchema = z.object({
+  invoice_id: intSchema,
+  invoice_number: z.string(),
+  customer: z
+    .object({
+      id: intSchema,
+      name: z.string(),
+      shop_name: z.string().nullable(),
+      phone: z.string().nullable(),
+    })
+    .nullable(),
+  seller: personSchema,
+  payment_status: z.string(),
+  payment_status_label: z.string(),
+  total: moneyPairSchema,
+  paid: moneyPairSchema,
+  remaining: moneyPairSchema,
+  summary: z.string(),
+  due_date: z.string().nullable(),
+  is_overdue: z.boolean(),
+  finalized_at: z.string(),
+});
+export const debtInvoicesSchema = z.object({
+  summary: z.object({
+    invoices_count: intSchema,
+    debtors_count: intSchema,
+    total: moneyPairSchema,
+    paid: moneyPairSchema,
+    remaining: moneyPairSchema,
+  }),
+  invoices: z.object({ items: z.array(debtInvoiceSchema), pagination: paginationSchema }),
+});
+
+/**
+ * "تسجيل الدفعة" on one invoice: always the whole remaining amount, in the currency chosen (no
+ * partial payment, D9). `amount` is the server's own remaining text, never worked out here.
+ */
+export const payInvoiceRequestSchema = z.object({
+  amount: z.string().regex(/^\d{1,12}(\.\d{1,4})?$/),
+  currency: z.enum(['usd', 'syp']),
+  method: z.enum(['cash', 'card', 'bank_transfer']),
+  note: z.string().optional(),
+});
+export const voidPaymentRequestSchema = z.object({ reason: z.string().trim().min(1) });
+
+export interface DebtInvoiceFilters {
+  page: number;
+  customer: string;
+  overdue: boolean;
+  sort: 'remaining' | 'oldest' | 'newest';
+}
+export interface PaymentFilters {
+  page: number;
+  voided: 'all' | 'active' | 'voided';
+}
+
+export type Payment = z.infer<typeof paymentSchema>;
+export type PaymentPage = z.infer<typeof paymentPageSchema>;
+export type DebtorRow = z.infer<typeof debtorRowSchema>;
+export type DebtsPage = z.infer<typeof debtsPageSchema>;
+export type DebtInvoice = z.infer<typeof debtInvoiceSchema>;
+export type DebtInvoices = z.infer<typeof debtInvoicesSchema>;
+export type PayInvoiceRequest = z.infer<typeof payInvoiceRequestSchema>;

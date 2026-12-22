@@ -7,7 +7,7 @@ import { Skeleton } from '@/core/ui/skeleton';
 import { ErrorState } from '@/core/ui/states';
 import { invoicesCopy } from '../copy';
 import { useInvoiceReturns } from '../hooks/use-invoices';
-import { MoneyStack } from './money-stack';
+import { MoneyStack } from '@/core/ui/money-stack';
 
 const copy = invoicesCopy.details;
 

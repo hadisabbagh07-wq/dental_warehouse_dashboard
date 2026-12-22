@@ -30,7 +30,12 @@ export interface FakeInvoicePayment {
   currency: 'usd' | 'syp';
   method: 'cash' | 'card' | 'bank_transfer';
   paid_at: string;
+  /** User id of whoever took the money. */
+  received_by: number;
+  note: string | null;
   is_voided: boolean;
+  voided_at: string | null;
+  void_reason: string | null;
   /** A customer-account payment also allocated to other invoices (v12: `unpaid` is refused). */
   shared: boolean;
 }
@@ -228,6 +233,24 @@ const SEEDS: Seed[] = [
     lines: [[8, 1, 'second']],
     due: '2027-01-14',
   },
+  // Older debts (listed last by date): they fill the 30–60 and > 60 day aging buckets.
+  {
+    date: '2026-10-02T10:15:00+00:00',
+    customer: 103,
+    seller: 2,
+    lines: [
+      [3, 30, 'first'],
+      [6, 2, 'first'],
+    ],
+    due: '2026-10-17',
+  },
+  {
+    date: '2026-11-06T13:30:00+00:00',
+    customer: 111,
+    seller: 3,
+    lines: [[2, 40, 'first']],
+    due: '2026-11-21',
+  },
 ];
 
 export const invoiceNumber = (id: number, isoDate: string) =>
@@ -278,7 +301,11 @@ function seed() {
             currency: row.payment[0],
             method: row.payment[1],
             paid_at: row.date,
+            received_by: row.seller,
+            note: null,
             is_voided: false,
+            voided_at: null,
+            void_reason: null,
             shared: row.payment[3] ?? false,
           },
         ]

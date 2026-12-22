@@ -37,7 +37,8 @@ describe('fake invoices API (v12 rules + targets)', () => {
     const all = await call('GET', '/invoices?per_page=50');
     const numbers = (all.json.data['items'] as { invoice_number: string }[]).map((row) => row.invoice_number);
     expect(numbers[0]).toBe('INV-202612-00014');
-    expect(numbers.at(-1)).toBe('INV-202611-00001');
+    // The two older debts (Oct and Nov) come last.
+    expect(numbers.at(-1)).toBe('INV-202610-00015');
     const filtered = await call(
       'GET',
       '/invoices?customer_name=الشفاء&seller_id=4&status=final&from=2026-12-01&to=2026-12-31&payment_status=paid',

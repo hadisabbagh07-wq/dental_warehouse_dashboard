@@ -10,7 +10,7 @@ import type { Invoice } from '../api/schemas';
 import { invoicesCopy } from '../copy';
 import { useCustomerSearch, useUpdateInvoice } from '../hooks/use-invoices';
 import { ReasonField } from './reason-field';
-import { useActionError } from './use-action-error';
+import { useActionError } from '@/core/ui/use-action-error';
 
 const copy = invoicesCopy.actions;
 

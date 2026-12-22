@@ -1,6 +1,6 @@
 import type { MoneyPair } from '@/core/money';
-import { cn } from '@/core/ui/cn';
-import { Money } from '@/core/ui/money';
+import { cn } from './cn';
+import { Money } from './money';
 
 /** A server amount: USD on top, SYP under it. Display only. */
 export function MoneyStack({

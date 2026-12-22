@@ -3,7 +3,7 @@ import { formatDate } from '@/core/dates';
 import type { InvoiceSummary } from '../api/schemas';
 import { invoicesCopy } from '../copy';
 import { InvoiceStatusPill, PaymentPill } from './invoice-bits';
-import { MoneyStack } from './money-stack';
+import { MoneyStack } from '@/core/ui/money-stack';
 
 const copy = invoicesCopy.list;
 

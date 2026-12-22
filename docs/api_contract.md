@@ -268,6 +268,7 @@ v12 `Customer = { id, name, shop_name|null, price_tier: first|second, price_tier
 ### `GET /customers` [real] — Customers page; invoice customer picker (`search`, `per_page=10`)
 
 Query `page, per_page, search` (name / shop_name / phone), `price_tier` (v12) / `type` ([target]). Paged `Customer[]`.
+The type field, column and `?type=` filter are shown only where the server has them (`capabilities.customerType`, [10]); on v12 the form sends no `type` and the server keeps its default price tier. **[fake-only] BF-37**: `has_debt=1|0` filter and `debt: MoneyPair` on each list row ("الدين" column), behind `capabilities.customerDebt`.
 
 ### `GET /customers/{id}` [real] — Customer page header
 
@@ -276,6 +277,8 @@ Query `page, per_page, search` (name / shop_name / phone), `price_tier` (v12) / 
 ### `PUT /customers/{id}` [real] — "حفظ الزبون" (edit). Same body.
 
 ### `DELETE /customers/{id}` [real] — "حذف الزبون"
+
+The fake API refuses a customer with invoices (`422`, message shown as is, only "تراجع" stays). v12 has no refusal example — BF-38.
 
 ### `GET /customers/{id}/account` [real] — Customer page: balance card + open invoices
 
@@ -367,7 +370,11 @@ Body `{ currency: usd|syp, items: [{ id, adjusted_unit_price }], reason }` (exac
 Query `page, per_page, voided` (0/1). Paged `Payment[]`.
 `Payment = { id, customer: { id, name }, received_by: { id, name }, currency, amount, value: MoneyPair, exchange_rate, method, note, paid_at, is_voided, voided_at, void_reason, allocations: [{ invoice_id, invoice_number, amount_usd }] }`
 
-### `POST /payments/{id}/void` [real] — "إلغاء الدفعة" (super admin only). Body `{ reason }`.
+### `POST /invoices/{id}/payments` [real] — Debts page → فواتير الدين → "تسجيل دفعة"
+
+Body `{ amount, currency: usd|syp, method: cash|card|bank_transfer, note? }`. 201 → `Payment`. The dashboard always pays the **whole** remaining amount (no partial payment, D9 / [3]): `amount` is the server's own `remaining.usd` or `remaining.syp` text from `GET /reports/debts`, never worked out in the UI. Never retried; a refusal is shown in the dialog.
+
+### `POST /payments/{id}/void` [real] — "إلغاء الدفعة" (super admin only). Body `{ reason }`. The dialog names the payment, its customer and the invoices it returns to as debt.
 
 ### `GET /debts` [real] — Sidebar badge (overdue count), Debts page header, overview debts card
 
@@ -439,7 +446,7 @@ Query `days` (default 60), `limit`. `data: Array<{ product: Product, stock_quant
 
 ## 11. Not used by the dashboard (mobile app only)
 
-`POST /invoices/draft`, `POST /invoices/{id}/finalize`, `POST /invoices`, `POST /invoices/{id}/items/{item}/return`, `POST /invoices/{id}/returns`, `POST /invoices/{id}/reissue`, `POST /invoices/{id}/payments`, `POST /invoices/{id}/settle`, `POST /customers/{id}/apply-credit`, `POST /products/identify`. Drafts: **[1] Drafts: seller cancels, drafts expire** (mobile only).
+`POST /invoices/draft`, `POST /invoices/{id}/finalize`, `POST /invoices`, `POST /invoices/{id}/items/{item}/return`, `POST /invoices/{id}/returns`, `POST /invoices/{id}/reissue`, `POST /invoices/{id}/settle`, `POST /customers/{id}/apply-credit`, `POST /products/identify`. Drafts: **[1] Drafts: seller cancels, drafts expire** (mobile only).
 
 ---
 
@@ -538,5 +545,7 @@ Priority: **P1** blocks a planned page, **P2** blocks part of a widget, **P3** n
 | BF-34 | P3  | Change only `is_active` on a product (activate / deactivate)                                              | product page                  | `PATCH /products/{id}` `{ is_active }` → `Product`. Until then the dashboard re-sends every field with the prices in USD exactly as returned                                                                            |
 | BF-35 | P2  | Example response for a refused purchase cancel (stock already sold)                                       | purchase cancel (4b)          | v12 only says `insufficient_stock` in the description. Confirm 422 `error_code=insufficient_stock`, the Arabic `message` naming the product and what is left, and the `errors` key                                      |
 | BF-36 | P2  | Example response and a distinct `error_code` for a refused invoice cancel (payments / returns / replaced) | invoice cancel (5)            | v12 shows only a successful draft cancel. Proposed: 422 `invoice_has_payments` / `invoice_has_returns` with the Arabic `message`; today the dashboard decides from the invoice's own `payments`, never from the message |
+| BF-37 | P2  | Customers list: `has_debt=1\|0` filter and what each customer owes                                        | customers page (6)            | `?has_debt=`; `debt: MoneyPair` on list rows                                                                                                                                                                            |
+| BF-38 | P3  | Example response (and `error_code`) for a refused customer delete (customer has invoices)                 | customer delete (6)           | v12 shows only a successful delete                                                                                                                                                                                      |
 
 Retired with v12: BF-02 (purchases), BF-03 (category key), BF-23 (global search), BF-25 (→ handoff "Also open"), BF-26 (→ [7]), BF-27 (→ [5]), BF-28 and BF-29 (→ v12 prices and [10]), BF-30 (→ cancel, [6]), BF-31 (→ line edits), BF-32 (→ payment status, [3], [11]).

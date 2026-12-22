@@ -10,9 +10,9 @@ import { useToast } from '@/core/ui/use-toast';
 import type { Invoice } from '../api/schemas';
 import { invoicesCopy } from '../copy';
 import { useSetPaymentStatus } from '../hooks/use-invoices';
-import { MoneyStack } from './money-stack';
+import { MoneyStack } from '@/core/ui/money-stack';
 import { ReasonField } from './reason-field';
-import { useActionError } from './use-action-error';
+import { useActionError } from '@/core/ui/use-action-error';
 
 const copy = invoicesCopy.actions;
 type Choice = 'paid' | 'unpaid';

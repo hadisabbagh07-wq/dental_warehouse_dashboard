@@ -1,15 +1,26 @@
 import { http, type HttpHandler } from 'msw';
-import { customerById, fakeCustomers, PRICE_TIER_LABEL } from '../db/customers';
+import { customerById, PRICE_TIER_LABEL } from '../db/customers';
 import { type FakeInvoice, type FakeInvoiceLine, type FakeInvoicePayment, invoicesDb } from '../db/invoices';
 import { productsDb } from '../db/products';
 import { stockMovementsDb } from '../db/stock-movements';
 import { authDb, fakeUsers } from '../db/users';
-import { cents, minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp, zeroPair } from '../money';
+import {
+  activePayments,
+  paymentEntityJson,
+  paymentOf,
+  pairOf,
+  person,
+  pounds,
+  RATE,
+  times,
+  timestamp,
+  totalsOf,
+} from '../ledger';
+import { cents, minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, zeroPair } from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
 /** Sale invoices (docs/api_contract.md §7–8). Every amount and status is decided here, never in the UI. */
-const RATE = 13_000n;
 const NOT_FOUND = 'العنصر المطلوب غير موجود.';
 const FORBIDDEN = 'ليس لديك صلاحية لتنفيذ هذا الإجراء.';
 const EDIT_FORBIDDEN = 'تعديل الفاتورة بعد إنهائها للسوبر أدمن بس.';
@@ -20,54 +31,8 @@ const REISSUE_LABEL = { return: 'مرتجع', settlement: 'تسوية' } as cons
 const PRICE = /^\d{1,9}(\.\d{1,4})?$/;
 const DAY_MS = 86_400_000;
 
-const timestamp = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00');
-const pairOf = (usdCents: bigint) => ({ usd: usdCents, syp: usdToSyp(usdCents, RATE) });
-const times = (usdText: string, quantity: number) => pairOf(cents(usdText) * BigInt(quantity));
-const pounds = (sypMinor: bigint) => (sypMinor / 100n).toString();
-const plain = (minor: bigint) => toAmount(minor).replace(/\.00$/, '');
-
 const userOf = (request: Request) => authDb.userForToken(bearerToken(request));
 const isSuperAdmin = (request: Request) => userOf(request)?.role === 'super_admin';
-const person = (id: number) => {
-  const user = fakeUsers.find((row) => row.id === id);
-  return { id, name: user?.name ?? '' };
-};
-
-function totalsOf(invoice: FakeInvoice) {
-  let real = zeroPair();
-  let adjusted = zeroPair();
-  for (const line of invoice.lines) {
-    const r = times(line.real_unit, line.quantity);
-    const a = times(line.adjusted_unit, line.quantity);
-    real = { usd: real.usd + r.usd, syp: real.syp + r.syp };
-    adjusted = { usd: adjusted.usd + a.usd, syp: adjusted.syp + a.syp };
-  }
-  return { real, adjusted };
-}
-
-const activePayments = (invoice: FakeInvoice) => invoice.payments.filter((payment) => !payment.is_voided);
-
-function paymentOf(invoice: FakeInvoice) {
-  const { adjusted } = totalsOf(invoice);
-  const paidUsd = activePayments(invoice).reduce((sum, payment) => sum + cents(payment.usd), 0n);
-  const paid = paidUsd >= adjusted.usd ? adjusted : pairOf(paidUsd);
-  const due = { usd: adjusted.usd - paid.usd, syp: adjusted.syp - paid.syp };
-  const status = due.usd === 0n && adjusted.usd > 0n ? 'paid' : paid.usd === 0n ? 'unpaid' : 'partial';
-  const overdue =
-    invoice.status === 'final' &&
-    due.usd > 0n &&
-    invoice.due_date !== null &&
-    invoice.due_date < timestamp().slice(0, 10);
-  return {
-    status,
-    paid: pairJson(paid),
-    due: pairJson(due),
-    summary: `دفع ${plain(paid.usd)} من ${plain(adjusted.usd)} $ (${pounds(paid.syp)} من ${pounds(adjusted.syp)} ل.س)`,
-    due_date: invoice.due_date,
-    is_overdue: overdue,
-    dueUsd: due.usd,
-  };
-}
 
 function lineJson(line: FakeInvoiceLine, superAdmin: boolean) {
   return {
@@ -353,33 +318,12 @@ export const invoicesHandlers: HttpHandler[] = [
     const payment = holders[0]?.payments.find((row) => row.id === id);
     if (!payment || !holders[0]) return fail(404, 'not_found', NOT_FOUND);
     if (payment.is_voided) return fail(422, 'validation_failed', 'هذه الدفعة ملغاة من قبل.');
+    const reason = text(body['reason']);
+    const at = timestamp();
     for (const invoice of holders)
-      for (const row of invoice.payments) if (row.id === id) row.is_voided = true;
-    const customer = customerById(holders[0].customer_id);
-    const value = pairOf(cents(payment.usd));
-    return ok(
-      {
-        id,
-        customer: customer ? { id: customer.id, name: customer.name } : null,
-        received_by: person(holders[0].seller_id),
-        currency: payment.currency,
-        amount: raw(payment.currency === 'usd' ? payment.usd : pounds(value.syp)),
-        value: pairJson(value),
-        exchange_rate: raw(RATE.toString()),
-        method: payment.method,
-        note: null,
-        paid_at: payment.paid_at,
-        is_voided: true,
-        voided_at: timestamp(),
-        void_reason: text(body['reason']),
-        allocations: holders.map((invoice) => ({
-          invoice_id: invoice.id,
-          invoice_number: invoice.invoice_number,
-          amount_usd: raw(payment.usd),
-        })),
-      },
-      DONE,
-    );
+      for (const row of invoice.payments)
+        if (row.id === id) Object.assign(row, { is_voided: true, voided_at: at, void_reason: reason });
+    return ok(paymentEntityJson(payment, holders), DONE);
   }),
 
   http.patch(`${API}/invoices/:id/payment-status`, async ({ request, params }) => {
@@ -407,7 +351,11 @@ export const invoicesHandlers: HttpHandler[] = [
         currency: currency as 'usd' | 'syp',
         method: method as FakeInvoicePayment['method'],
         paid_at: timestamp(),
+        received_by: userOf(request)?.id ?? 0,
+        note: text(body['note']) || null,
         is_voided: false,
+        voided_at: null,
+        void_reason: null,
         shared: false,
       });
       return saved(request, invoice, 'تم تغيير حالة الدفع.');
@@ -549,32 +497,6 @@ export const invoicesHandlers: HttpHandler[] = [
     }
     if (body['notes'] !== undefined) invoice.notes = text(body['notes']) || null;
     return saved(request, invoice);
-  }),
-
-  http.get(`${API}/customers`, ({ request }) => {
-    const denied = requireUser(request);
-    if (denied) return denied;
-    const search = new URL(request.url).searchParams.get('search')?.trim() ?? '';
-    const list = fakeCustomers
-      .filter(
-        (c) =>
-          search === '' ||
-          c.name.includes(search) ||
-          (c.shop_name ?? '').includes(search) ||
-          c.phone.includes(search),
-      )
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        shop_name: c.shop_name,
-        price_tier: c.price_tier,
-        price_tier_label: PRICE_TIER_LABEL[c.price_tier],
-        phone: c.phone,
-        address: null,
-        notes: null,
-        created_at: '2026-10-01T09:00:00+00:00',
-      }));
-    return ok(paged(request, list));
   }),
 
   http.get(`${API}/users`, ({ request }) => {

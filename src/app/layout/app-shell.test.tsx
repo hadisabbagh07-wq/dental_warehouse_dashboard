@@ -51,8 +51,8 @@ describe('AppShell', () => {
         name: new RegExp(ar.nav.debts),
       },
     );
-    await within(debts).findByText('12');
-    expect(debts).toHaveAccessibleName(`${ar.nav.debts} ${ar.nav.overdueBadge('12')}`);
+    await within(debts).findByText('3');
+    expect(debts).toHaveAccessibleName(`${ar.nav.debts} ${ar.nav.overdueBadge('3')}`);
   });
 
   it('caps a large badge at 99+ and hides it at zero or on error', async () => {

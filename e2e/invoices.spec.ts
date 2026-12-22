@@ -20,7 +20,7 @@ test.describe('invoices (Phase 5)', () => {
     await expect(page).toHaveScreenshot('invoices-list.png', { fullPage: true });
     await page.getByLabel('حالة الدفع').selectOption({ label: 'غير مدفوعة (دين)' });
     await expect(page).toHaveURL(/payment=unpaid/);
-    await expect(page.getByText('صفحة 1 من 1 · 7 نتيجة')).toBeVisible();
+    await expect(page.getByText('صفحة 1 من 1 · 9 نتيجة')).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });
 
