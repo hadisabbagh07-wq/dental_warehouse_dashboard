@@ -1,3 +1,5 @@
+import { ar } from '@/core/i18n/ar';
+
 /** Arabic copy of the invoice pages (Phase 5). Price names come from core/pricing. */
 export const invoicesCopy = {
   list: {
@@ -32,6 +34,7 @@ export const invoicesCopy = {
   payment: {
     paid: 'مدفوعة',
     unpaid: 'غير مدفوعة',
+    partial: 'مدفوعة جزئياً',
     overdue: 'متأخرة',
   },
   details: {
@@ -75,11 +78,7 @@ export const invoicesCopy = {
     notFoundTitle: 'الفاتورة غير موجودة',
     notFoundBody: 'ارجع إلى قائمة الفواتير وابحث عنها من جديد.',
   },
-  methods: {
-    cash: 'نقداً',
-    card: 'بطاقة',
-    bank_transfer: 'تحويل بنكي',
-  } as Record<string, string>,
+  methods: ar.paymentMethods,
   currency: { usd: 'دولار', syp: 'ليرة' },
   actions: {
     label: 'إجراءات الفاتورة',

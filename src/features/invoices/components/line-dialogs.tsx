@@ -9,9 +9,9 @@ import type { Invoice, InvoiceItem } from '../api/schemas';
 import { invoicesCopy } from '../copy';
 import { useRemoveInvoiceLine, useSetLineQuantity } from '../hooks/use-invoices';
 import { typedCount } from './line-helpers';
-import { MoneyStack } from './money-stack';
+import { MoneyStack } from '@/core/ui/money-stack';
 import { ReasonField } from './reason-field';
-import { useActionError } from './use-action-error';
+import { useActionError } from '@/core/ui/use-action-error';
 
 const copy = invoicesCopy.actions;
 

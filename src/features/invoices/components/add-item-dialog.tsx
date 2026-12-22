@@ -12,7 +12,7 @@ import { invoicesCopy } from '../copy';
 import { useAddInvoiceItem } from '../hooks/use-invoices';
 import { ReasonField } from './reason-field';
 import { typedCount } from './line-helpers';
-import { useActionError } from './use-action-error';
+import { useActionError } from '@/core/ui/use-action-error';
 
 const copy = invoicesCopy.actions;
 

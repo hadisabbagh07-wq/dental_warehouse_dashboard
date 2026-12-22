@@ -72,21 +72,21 @@ Network failure / timeout → `ApiError{ kind: 'network' }` + offline banner. On
 
 ### Enums in v12
 
-| Field                              | Values                                                                                                                                                                                                     |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user.role`                        | `super_admin`, `admin`, `worker`                                                                                                                                                                           |
-| `category.key` (main only)         | `human`, `labs`, `dental`, `pharmacists`, `braces`, `medical_devices`; `null` on subcategories                                                                                                             |
-| `category.type`                    | `category` (main), `subcategory`                                                                                                                                                                           |
-| `price_tier`                       | `first`, `second` (customer, invoice; per line is **[target]**, [10])                                                                                                                                      |
-| `customer.type`                    | **[target]** `doctor`, `student`, `pharmacist`, `lab`, `public` (+ `type_label`), [10]                                                                                                                     |
-| `invoice.status`                   | `draft`, `final`, `replaced`, `cancelled`                                                                                                                                                                  |
-| `payment.status`, `payment_status` | `paid`, `unpaid`; `partial` still comes from the server (old data, and the normal status of a debt with some payments): shown with the server label ("مدفوعة جزئياً") only, never offered as a choice ([3]) |
-| `payment.method`                   | `cash`, `card`, `bank_transfer`                                                                                                                                                                            |
-| `purchase.status`                  | `final` ("مُدخلة للمستودع"), `cancelled`                                                                                                                                                                    |
-| `stock_movement.type`              | `purchase`, `sale` (others: BF-10)                                                                                                                                                                         |
-| `stock_movement.source`            | `manual`, `purchase`, `invoice`                                                                                                                                                                            |
-| `return.settlement`                | `store_credit`, `refund`, debt reduction                                                                                                                                                                   |
-| `reissue.reason`                   | `return`, `settlement`                                                                                                                                                                                     |
+| Field                              | Values                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `user.role`                        | `super_admin`, `admin`, `worker`                                                                                                                                                                                                                                                                                   |
+| `category.key` (main only)         | `human`, `labs`, `dental`, `pharmacists`, `braces`, `medical_devices`; `null` on subcategories                                                                                                                                                                                                                     |
+| `category.type`                    | `category` (main), `subcategory`                                                                                                                                                                                                                                                                                   |
+| `price_tier`                       | `first`, `second` (customer, invoice; per line is **[target]**, [10])                                                                                                                                                                                                                                              |
+| `customer.type`                    | **[target]** `doctor`, `student`, `pharmacist`, `lab`, `public` (+ `type_label`), [10]                                                                                                                                                                                                                             |
+| `invoice.status`                   | `draft`, `final`, `replaced`, `cancelled`                                                                                                                                                                                                                                                                          |
+| `payment.status`, `payment_status` | `paid`, `unpaid`, `partial` (a debt paid in part, the normal state between installments). Never offered as a choice on a sale or in "تغيير حالة الدفع" ([3]). The dashboard shows `partial` as "مدفوعة جزئياً" (Saleh's wording; v12's `payment_status_label` says "دفعة جزئية") next to the server's own `summary` |
+| `payment.method`                   | `cash`, `card`, `bank_transfer`                                                                                                                                                                                                                                                                                    |
+| `purchase.status`                  | `final` ("مُدخلة للمستودع"), `cancelled`                                                                                                                                                                                                                                                                            |
+| `stock_movement.type`              | `purchase`, `sale` (others: BF-10)                                                                                                                                                                                                                                                                                 |
+| `stock_movement.source`            | `manual`, `purchase`, `invoice`                                                                                                                                                                                                                                                                                    |
+| `return.settlement`                | `store_credit`, `refund`, debt reduction                                                                                                                                                                                                                                                                           |
+| `reissue.reason`                   | `return`, `settlement`                                                                                                                                                                                                                                                                                             |
 
 Zod schemas accept the listed values and map anything else to `unknown` with the server's `*_label` text, so a new backend enum never crashes a page.
 
@@ -268,6 +268,7 @@ v12 `Customer = { id, name, shop_name|null, price_tier: first|second, price_tier
 ### `GET /customers` [real] — Customers page; invoice customer picker (`search`, `per_page=10`)
 
 Query `page, per_page, search` (name / shop_name / phone), `price_tier` (v12) / `type` ([target]). Paged `Customer[]`.
+The type field, column and `?type=` filter are shown only where the server has them (`capabilities.customerType`, [10]); on v12 the form sends no `type` and the server keeps its default price tier. **[fake-only] BF-37**: `has_debt=1|0` filter and `debt: MoneyPair` on each list row ("الدين" column), behind `capabilities.customerDebt`.
 
 ### `GET /customers/{id}` [real] — Customer page header
 
@@ -276,6 +277,8 @@ Query `page, per_page, search` (name / shop_name / phone), `price_tier` (v12) / 
 ### `PUT /customers/{id}` [real] — "حفظ الزبون" (edit). Same body.
 
 ### `DELETE /customers/{id}` [real] — "حذف الزبون"
+
+The fake API refuses a customer with invoices (`422`, message shown as is, only "تراجع" stays). v12 has no refusal example — BF-38.
 
 ### `GET /customers/{id}/account` [real] — Customer page: balance card + open invoices
 
@@ -367,7 +370,11 @@ Body `{ currency: usd|syp, items: [{ id, adjusted_unit_price }], reason }` (exac
 Query `page, per_page, voided` (0/1). Paged `Payment[]`.
 `Payment = { id, customer: { id, name }, received_by: { id, name }, currency, amount, value: MoneyPair, exchange_rate, method, note, paid_at, is_voided, voided_at, void_reason, allocations: [{ invoice_id, invoice_number, amount_usd }] }`
 
-### `POST /payments/{id}/void` [real] — "إلغاء الدفعة" (super admin only). Body `{ reason }`.
+### `POST /invoices/{id}/payments` [real] — Debts page → فواتير الدين → "تسجيل دفعة"
+
+Body `{ amount, currency: usd|syp, method: cash|card|bank_transfer, note? }`. 201 → `Payment`. A debt is paid later in one or more payments (installments) or in one full payment, same as the admin mobile app ("no partial payment" is about the sale only, D9 / [3]). The amount field starts at the server's own `remaining.usd` / `remaining.syp` text ("كامل المتبقي" refills it) and is sent exactly as typed; the UI only checks it is > 0. More than the remaining → 422 `validation_failed` with `errors.amount` (v12 example "المبلغ أكبر من المتبقي على الفاتورة (7.94 $ = 1,054.23 ل.س)."), shown under the field. After a part payment the invoice shows the server's new remaining and `partial` ("مدفوعة جزئياً") until it reaches 0. Never retried.
+
+### `POST /payments/{id}/void` [real] — "إلغاء الدفعة" (super admin only). Body `{ reason }`. The dialog names the payment, its customer and the invoices it returns to as debt.
 
 ### `GET /debts` [real] — Sidebar badge (overdue count), Debts page header, overview debts card
 
@@ -439,7 +446,7 @@ Query `days` (default 60), `limit`. `data: Array<{ product: Product, stock_quant
 
 ## 11. Not used by the dashboard (mobile app only)
 
-`POST /invoices/draft`, `POST /invoices/{id}/finalize`, `POST /invoices`, `POST /invoices/{id}/items/{item}/return`, `POST /invoices/{id}/returns`, `POST /invoices/{id}/reissue`, `POST /invoices/{id}/payments`, `POST /invoices/{id}/settle`, `POST /customers/{id}/apply-credit`, `POST /products/identify`. Drafts: **[1] Drafts: seller cancels, drafts expire** (mobile only).
+`POST /invoices/draft`, `POST /invoices/{id}/finalize`, `POST /invoices`, `POST /invoices/{id}/items/{item}/return`, `POST /invoices/{id}/returns`, `POST /invoices/{id}/reissue`, `POST /invoices/{id}/settle`, `POST /customers/{id}/apply-credit`, `POST /products/identify`. Drafts: **[1] Drafts: seller cancels, drafts expire** (mobile only).
 
 ---
 
@@ -496,7 +503,7 @@ Each item is built on the fake API first (marked `[fake-only]` / `[target]`, lis
 | [4]       | Paid SYP stays as paid                                                        | Invoice and debts pages show server values; SYP decimals appear until fixed                                  |
 | [5]       | SYP product prices rounded to 10                                              | Products show server values (`665` until fixed)                                                              |
 | [2]       | Purchase costs hidden from admin                                              | None (super admin sees costs)                                                                                |
-| [3]       | No partial payment                                                            | Never offered; existing `partial` shown with the server label                                                |
+| [3]       | No partial payment at sale                                                    | Sale is full or debt; a debt may be paid in installments; `partial` shown with the server label              |
 | [11]      | A debt needs a customer                                                       | "دين" not offered on walk-in invoices                                                                        |
 | [6]       | Admin can't cancel a final invoice                                            | None (super admin only)                                                                                      |
 | [7]       | Fixed main categories                                                         | No "add main category" in the dashboard                                                                      |
@@ -538,5 +545,7 @@ Priority: **P1** blocks a planned page, **P2** blocks part of a widget, **P3** n
 | BF-34 | P3  | Change only `is_active` on a product (activate / deactivate)                                              | product page                  | `PATCH /products/{id}` `{ is_active }` → `Product`. Until then the dashboard re-sends every field with the prices in USD exactly as returned                                                                            |
 | BF-35 | P2  | Example response for a refused purchase cancel (stock already sold)                                       | purchase cancel (4b)          | v12 only says `insufficient_stock` in the description. Confirm 422 `error_code=insufficient_stock`, the Arabic `message` naming the product and what is left, and the `errors` key                                      |
 | BF-36 | P2  | Example response and a distinct `error_code` for a refused invoice cancel (payments / returns / replaced) | invoice cancel (5)            | v12 shows only a successful draft cancel. Proposed: 422 `invoice_has_payments` / `invoice_has_returns` with the Arabic `message`; today the dashboard decides from the invoice's own `payments`, never from the message |
+| BF-37 | P2  | Customers list: `has_debt=1\|0` filter and what each customer owes                                        | customers page (6)            | `?has_debt=`; `debt: MoneyPair` on list rows                                                                                                                                                                            |
+| BF-38 | P3  | Example response (and `error_code`) for a refused customer delete (customer has invoices)                 | customer delete (6)           | v12 shows only a successful delete                                                                                                                                                                                      |
 
 Retired with v12: BF-02 (purchases), BF-03 (category key), BF-23 (global search), BF-25 (→ handoff "Also open"), BF-26 (→ [7]), BF-27 (→ [5]), BF-28 and BF-29 (→ v12 prices and [10]), BF-30 (→ cancel, [6]), BF-31 (→ line edits), BF-32 (→ payment status, [3], [11]).

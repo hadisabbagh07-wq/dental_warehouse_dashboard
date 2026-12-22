@@ -33,7 +33,8 @@ describe('InvoicesPage (Phase 5)', () => {
     const rows = within(await table())
       .getAllByRole('row')
       .slice(1);
-    expect(rows).toHaveLength(14);
+    // 16 invoices: page 1 holds 15.
+    expect(rows).toHaveLength(15);
     expect(rows[0]?.textContent).toBe(
       'INV-202612-0001415 كانون الأول 2026أحمد الخطيبسامر (وركر)$32.00416,000 ل.سنهائيةغير مدفوعة',
     );
@@ -43,8 +44,9 @@ describe('InvoicesPage (Phase 5)', () => {
     expect(rows[8]?.textContent).toContain('مستبدلة بفاتورة جديدة');
     expect(rows[8]?.textContent).not.toContain('غير مدفوعة');
     expect(rows[13]?.textContent).toContain('متأخرة');
-    // partial (old data, handoff [3]) shows the server's own summary, never a label of ours.
+    // partial (a debt paid in part) shows "مدفوعة جزئياً" and the server's own summary.
     expect(rows[9]?.textContent).toContain('دفع 50 من 107.50 $');
+    expect(rows[9]?.textContent).toContain('مدفوعة جزئياً');
     expect(screen.getByRole('link', { name: 'INV-202612-00014' })).toHaveAttribute('href', '/invoices/14');
   });
 
@@ -79,7 +81,7 @@ describe('InvoicesPage (Phase 5)', () => {
     await user.type(screen.getByLabelText(copy.list.number), '999');
     expect(await screen.findByText(copy.list.noMatchTitle)).toBeVisible();
     await user.click(screen.getByRole('button', { name: copy.list.clearFilters }));
-    expect(within(await table()).getAllByRole('row')).toHaveLength(15);
+    expect(within(await table()).getAllByRole('row')).toHaveLength(16);
   });
 
   it('hides the date range and payment status on the real API and never sends them (BF-04)', async () => {

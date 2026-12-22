@@ -11,3 +11,8 @@ export function normaliseTypedNumber(text: string): string {
     .replace(/٫/g, '.')
     .replace(/[,،٬\s]/g, '');
 }
+
+/** "78000.00" → "78000", "2.50" → "2.5": the same decimal, written as a person would type it. */
+export function asTypedDecimal(decimal: string): string {
+  return decimal.includes('.') ? decimal.replace(/\.?0+$/, '') : decimal;
+}

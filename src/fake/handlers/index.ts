@@ -1,6 +1,7 @@
 import type { HttpHandler } from 'msw';
 import { authHandlers } from './auth';
 import { categoriesHandlers } from './categories';
+import { customersHandlers } from './customers';
 import { debtsHandlers } from './debts';
 import { exchangeRatesHandlers } from './exchange-rates';
 import { invoicesHandlers } from './invoices';
@@ -16,6 +17,7 @@ import { stockHandlers } from './stock';
 export const handlers: HttpHandler[] = [
   ...authHandlers,
   ...categoriesHandlers,
+  ...customersHandlers,
   ...debtsHandlers,
   ...exchangeRatesHandlers,
   ...invoicesHandlers,

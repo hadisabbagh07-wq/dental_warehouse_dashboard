@@ -2,6 +2,9 @@ import type { RouteObject } from 'react-router';
 import { AuthGate } from '@/features/auth/components/auth-gate';
 import { LoginPage } from '@/features/auth/pages/login-page';
 import { CategoriesPage } from '@/features/categories/pages/categories-page';
+import { CustomerDetailsPage } from '@/features/customers/pages/customer-details-page';
+import { CustomersPage } from '@/features/customers/pages/customers-page';
+import { DebtInvoicesPage, DebtorsPage, DebtsLayout, PaymentsPage } from '@/features/debts/pages/debts-page';
 import { InvoiceDetailsPage } from '@/features/invoices/pages/invoice-details-page';
 import { InvoicesPage } from '@/features/invoices/pages/invoices-page';
 import { OverviewPage } from '@/features/overview/pages/overview-page';
@@ -46,6 +49,22 @@ const built: Record<string, RouteObject> = {
     children: [
       { index: true, element: <InvoicesPage /> },
       { path: ':id', element: <InvoiceDetailsPage /> },
+    ],
+  },
+  '/customers': {
+    path: 'customers',
+    children: [
+      { index: true, element: <CustomersPage /> },
+      { path: ':id', element: <CustomerDetailsPage /> },
+    ],
+  },
+  '/debts': {
+    path: 'debts',
+    element: <DebtsLayout />,
+    children: [
+      { index: true, element: <DebtorsPage /> },
+      { path: 'invoices', element: <DebtInvoicesPage /> },
+      { path: 'payments', element: <PaymentsPage /> },
     ],
   },
 };

@@ -8,7 +8,7 @@ import { Pill } from '@/core/ui/pill';
 import type { Invoice, InvoiceItem } from '../api/schemas';
 import { invoicesCopy } from '../copy';
 import { linePriceName } from './line-helpers';
-import { MoneyStack } from './money-stack';
+import { MoneyStack } from '@/core/ui/money-stack';
 
 const copy = invoicesCopy.details;
 const actions = invoicesCopy.actions;

@@ -64,4 +64,10 @@ export const ar = {
   currency: {
     syp: 'ل.س',
   },
+  /** v12 `method` values; an unknown method is shown as the server sent it. */
+  paymentMethods: {
+    cash: 'نقداً',
+    card: 'بطاقة',
+    bank_transfer: 'تحويل بنكي',
+  } as Readonly<Record<string, string>>,
 } as const;

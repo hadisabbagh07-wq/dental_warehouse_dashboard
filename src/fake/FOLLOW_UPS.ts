@@ -13,5 +13,6 @@ export const FAKE_ONLY_FOLLOW_UPS: readonly string[] = [
   'BF-14', // POST /products/{id} multipart with _method=PUT (product form: change the image)
   'BF-16', // /reports/debtors customer.type + type_label (handoff [10]; overview biggest debtors)
   'BF-21', // GET /reports/stagnant-products (overview "منتجات راكدة")
-  'BF-22', // /debts summary.aging (overview debts card)
+  'BF-22', // /debts summary.aging (overview debts card, debts page)
+  'BF-37', // GET /customers?has_debt= and debt on list rows (customers page)
 ];

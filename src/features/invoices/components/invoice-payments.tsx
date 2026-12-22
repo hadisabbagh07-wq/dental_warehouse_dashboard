@@ -5,7 +5,7 @@ import { Money } from '@/core/ui/money';
 import { Pill } from '@/core/ui/pill';
 import type { Invoice } from '../api/schemas';
 import { invoicesCopy } from '../copy';
-import { MoneyStack } from './money-stack';
+import { MoneyStack } from '@/core/ui/money-stack';
 
 const copy = invoicesCopy.details;
 
