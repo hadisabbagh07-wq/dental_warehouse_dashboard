@@ -39,6 +39,11 @@ export const ar = {
     all: 'الكل',
     none: '—',
   },
+  stockSections: {
+    label: 'أقسام المخزون والمشتريات',
+    stock: 'المخزون',
+    purchases: 'فواتير الشراء',
+  },
   pagination: {
     label: (what: string) => `صفحات ${what}`,
     status: (page: number, last: number, total: number) =>

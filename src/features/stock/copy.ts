@@ -54,6 +54,7 @@ export const stockCopy = {
   },
   movementType: {
     purchase: 'إدخال',
+    purchaseReversed: 'إلغاء إدخال',
     sale: 'بيع',
     unknown: 'حركة أخرى',
   },

@@ -198,6 +198,15 @@ export const productsHandlers: HttpHandler[] = [
     return product ? ok(productJson(product)) : fail(404, 'product_not_found', NOT_FOUND);
   }),
 
+  /** v12: a barcode or a product_code; 404 `product_not_found` otherwise. */
+  http.get(`${API}/products/barcode/:code`, ({ request, params }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const code = String(params['code']).trim();
+    const product = productsDb.all().find((p) => p.barcode === code || p.product_code === code);
+    return product ? ok(productJson(product)) : fail(404, 'product_not_found', NOT_FOUND);
+  }),
+
   // multipart/form-data, image optional (v12).
   http.post(`${API}/products`, async ({ request }) => {
     const denied = requireUser(request);

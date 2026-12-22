@@ -68,6 +68,13 @@ export class HttpProductsRepo implements ProductsRepo {
     });
   }
 
+  byCode(code: string, signal?: AbortSignal) {
+    return this.#client.get(productEndpoints.byCode(code), {
+      schema: productSchema,
+      ...(signal ? { signal } : {}),
+    });
+  }
+
   create(request: ProductRequest, image: File | null) {
     return this.#client.postWithMessage(productEndpoints.create, {
       schema: productSchema,
