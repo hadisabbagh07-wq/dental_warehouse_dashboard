@@ -2,7 +2,8 @@ import { type FakeProductCategory, MAIN_CATEGORIES, mainCategory, subcategory } 
 
 /**
  * Fake products (dev, e2e and tests). Names and stock follow the Option B design. Prices use
- * the v12 shape (`first`/`second`/`cost`), in USD with SYP at 13,000.
+ * the v12 shape (`first`/`second`/`cost`), in USD with SYP at 13,000. Dental: `first` = طبيب,
+ * `second` = طالب, and the student price is the lower one (Saleh, 2026-12-22).
  */
 export interface FakeProduct {
   id: number;
@@ -47,7 +48,7 @@ const rows: Row[] = [
     'DEN-021',
     '3M',
     sub(11, 'حشوات', DENTAL),
-    ['38.00', '42.00', '29.50'],
+    ['38.00', '34.00', '29.50'],
     6,
     10,
     '2026-12-15T09:00:00+00:00',
@@ -77,7 +78,7 @@ const rows: Row[] = [
     'DEN-087',
     'ديا',
     sub(12, 'سنابل', DENTAL),
-    ['2.40', '2.90', '1.70'],
+    ['2.40', '2.10', '1.70'],
     210,
     40,
     '2026-12-14T08:00:00+00:00',
@@ -87,7 +88,7 @@ const rows: Row[] = [
     'DEN-114',
     'تيرومو',
     sub(13, 'تخدير', DENTAL),
-    ['9.50', '11.00', '7.20'],
+    ['9.50', '8.50', '7.20'],
     4,
     20,
     '2026-12-13T08:00:00+00:00',
@@ -97,7 +98,7 @@ const rows: Row[] = [
     'DEN-090',
     'زرماك',
     sub(14, 'مواد طبع', DENTAL),
-    ['21.00', '24.00', '15.50'],
+    ['21.00', '18.50', '15.50'],
     7,
     15,
     '2026-12-10T08:00:00+00:00',
@@ -117,7 +118,7 @@ const rows: Row[] = [
     'DEN-022',
     '3M',
     sub(11, 'حشوات', DENTAL),
-    ['36.00', '40.00', '28.00'],
+    ['36.00', '32.00', '28.00'],
     6,
     10,
     '2026-12-11T08:00:00+00:00',
@@ -127,7 +128,7 @@ const rows: Row[] = [
     'DEN-301',
     'فيلبس',
     sub(15, 'أجهزة', DENTAL),
-    ['180.00', '210.00', '140.00'],
+    ['180.00', '165.00', '140.00'],
     3,
     1,
     '2026-08-20T08:00:00+00:00',
@@ -137,7 +138,7 @@ const rows: Row[] = [
     'DEN-030',
     'ديا',
     sub(11, 'حشوات', DENTAL),
-    ['6.00', '7.00', '4.40'],
+    ['6.00', '5.20', '4.40'],
     22,
     5,
     '2026-09-13T08:00:00+00:00',

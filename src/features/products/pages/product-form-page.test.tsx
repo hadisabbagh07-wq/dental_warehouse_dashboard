@@ -139,7 +139,7 @@ describe('Product form (Phase 2b)', () => {
     expect(router.state.location.pathname).toBe('/products/1');
     expect(body).toMatchObject({
       first_price: '39',
-      second_price: '42.00',
+      second_price: '34.00',
       cost_price: '29.50',
       category_id: 11,
     });

@@ -1,9 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { capabilities } from '@/app/capabilities';
 import { productListParams } from '../repo/HttpProductsRepo';
 import { categoryPath } from './category-path';
 import { hasActiveFilters, parseProductFilters } from './product-filters-state';
 
 describe('products filters', () => {
+  afterEach(() => {
+    capabilities.productStatusFilter = false;
+  });
+
+  it('ignores the status in the URL while the real API has no such filter (BF-11)', () => {
+    capabilities.productStatusFilter = false;
+    expect(parseProductFilters(new URLSearchParams('active=inactive')).active).toBe('all');
+    capabilities.productStatusFilter = true;
+    expect(parseProductFilters(new URLSearchParams('active=inactive')).active).toBe('inactive');
+  });
+
   it('reads the URL, ignoring bad values', () => {
     const filters = parseProductFilters(new URLSearchParams('page=x&sub=-1&active=maybe&key=dental&low=1'));
     expect(filters).toEqual({
@@ -20,6 +32,7 @@ describe('products filters', () => {
   });
 
   it('turns filters into GET /products params (subcategory wins over the key)', () => {
+    capabilities.productStatusFilter = true;
     const filters = parseProductFilters(
       new URLSearchParams('q= فيلتك &key=dental&sub=11&maker=3M&low=1&active=inactive&page=2'),
     );

@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router';
+import { capabilities } from '@/app/capabilities';
 import type { ProductFilters } from '../api/schemas';
 
 const ACTIVE = ['all', 'active', 'inactive'] as const;
@@ -15,7 +16,8 @@ export function parseProductFilters(params: URLSearchParams): ProductFilters {
     subcategoryId: Number.isSafeInteger(sub) && sub > 0 ? sub : null,
     manufacturer: params.get('maker') ?? '',
     lowStock: params.get('low') === '1',
-    active: ACTIVE.find((value) => value === active) ?? 'all',
+    // Ignored (never sent) while the real API has no status filter (BF-11).
+    active: capabilities.productStatusFilter ? (ACTIVE.find((value) => value === active) ?? 'all') : 'all',
   };
 }
 
