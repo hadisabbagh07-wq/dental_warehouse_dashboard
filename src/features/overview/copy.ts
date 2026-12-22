@@ -3,14 +3,6 @@ export const overviewCopy = {
   rate: {
     title: 'سعر الدولار اليوم',
     edit: 'تعديل السعر',
-    dialogTitle: 'تعديل سعر الدولار',
-    dialogBody:
-      'يعيد الخادم تسعير المنتجات بالليرة والمسودات المفتوحة بالسعر الجديد. الفواتير المحفوظة لا تتغير.',
-    current: (rate: string) => `السعر الحالي: ${rate} ل.س`,
-    field: 'سعر الدولار الجديد (ل.س)',
-    required: 'أدخل سعر الدولار.',
-    invalid: 'أدخل رقماً أكبر من صفر، مثل 13000 أو 13000.50.',
-    save: 'حفظ سعر الدولار',
   },
   kpi: {
     today: 'مبيعات اليوم',
@@ -72,6 +64,7 @@ export const overviewCopy = {
   rateHistory: {
     title: 'سعر الدولار',
     period: 'آخر 30 يوماً',
+    all: 'السجل الكامل',
     change: (amount: string) => `${amount} خلال 30 يوماً`,
     from: (date: string, rate: string) => `${date}: ${rate}`,
     today: 'اليوم',

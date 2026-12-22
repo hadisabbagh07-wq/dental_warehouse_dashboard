@@ -4,6 +4,7 @@ import { LoginPage } from '@/features/auth/pages/login-page';
 import { CategoriesPage } from '@/features/categories/pages/categories-page';
 import { CustomerDetailsPage } from '@/features/customers/pages/customer-details-page';
 import { CustomersPage } from '@/features/customers/pages/customers-page';
+import { ExchangeRatePage } from '@/features/exchange-rates/pages/exchange-rate-page';
 import { UsersPage } from '@/features/users/pages/users-page';
 import { DebtInvoicesPage, DebtorsPage, DebtsLayout, PaymentsPage } from '@/features/debts/pages/debts-page';
 import { InvoiceDetailsPage } from '@/features/invoices/pages/invoice-details-page';
@@ -76,6 +77,8 @@ const pageRoutes: RouteObject[] = [
     (item): RouteObject =>
       built[item.path] ?? { path: item.path.slice(1), element: <StubPage title={item.label} /> },
   ),
+  // Not in the sidebar (its order is fixed): opened from the overview "سعر الدولار" card.
+  { path: 'exchange-rates', element: <ExchangeRatePage /> },
   { path: '*', element: <NotFoundPage /> },
 ];
 

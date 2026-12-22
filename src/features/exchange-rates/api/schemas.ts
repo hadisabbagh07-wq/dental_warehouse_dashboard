@@ -16,9 +16,15 @@ export const setRateRequestSchema = z.object({ usd_to_syp: z.string().regex(/^\d
 
 export const exchangeRatePageSchema = z.object({
   items: z.array(exchangeRateSchema),
-  pagination: z.object({ current_page: intSchema, last_page: intSchema }),
+  pagination: z.object({
+    current_page: intSchema,
+    last_page: intSchema,
+    per_page: intSchema.optional(),
+    total: intSchema.optional(),
+  }),
 });
 
 export type CurrentRate = z.infer<typeof currentRateSchema>;
 export type ExchangeRate = z.infer<typeof exchangeRateSchema>;
 export type SetRateRequest = z.infer<typeof setRateRequestSchema>;
+export type ExchangeRatePage = z.infer<typeof exchangeRatePageSchema>;

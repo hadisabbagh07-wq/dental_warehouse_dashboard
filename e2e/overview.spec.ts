@@ -65,13 +65,15 @@ test.describe('overview (Phase 1)', () => {
     const dialog = page.getByRole('dialog', { name: 'تعديل سعر الدولار' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('سعر الدولار الجديد (ل.س)')).toBeFocused();
-    await dialog.getByRole('button', { name: 'حفظ سعر الدولار' }).click();
+    await dialog.getByRole('button', { name: 'مراجعة التغيير' }).click();
     await expect(dialog.getByText('أدخل سعر الدولار.')).toBeVisible();
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('rate-dialog-error.png');
 
     await dialog.getByLabel('سعر الدولار الجديد (ل.س)').fill('13250');
-    await dialog.getByRole('button', { name: 'حفظ سعر الدولار' }).click();
+    await dialog.getByRole('button', { name: 'مراجعة التغيير' }).click();
+    await expect(dialog.getByRole('group', { name: 'من 13,000 إلى 13,250 ل.س' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'اعتماد السعر الجديد' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('status').getByText('تم تحديث سعر الصرف')).toBeVisible();
     await expect(page.getByText('13,250 ل.س').first()).toBeVisible();

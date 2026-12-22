@@ -69,13 +69,26 @@ describe('OverviewPage – KPI row', () => {
 });
 
 describe('OverviewPage – exchange rate', () => {
+  const rate = ar.rate;
+
   async function openDialog() {
     signIn();
     renderOverview();
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: copy.rate.edit }));
-    const dialog = await screen.findByRole('dialog', { name: copy.rate.dialogTitle });
+    const dialog = await screen.findByRole('dialog', { name: rate.dialogTitle });
     return { user, dialog };
+  }
+
+  /** Types the rate, reviews "old → new", then confirms. */
+  async function typeAndConfirm(
+    user: ReturnType<typeof userEvent.setup>,
+    dialog: HTMLElement,
+    typed: string,
+  ) {
+    await user.type(within(dialog).getByLabelText(rate.field), typed);
+    await user.click(within(dialog).getByRole('button', { name: rate.review }));
+    await user.click(await within(dialog).findByRole('button', { name: rate.save }));
   }
 
   it('shows the current rate from the server', async () => {
@@ -84,14 +97,34 @@ describe('OverviewPage – exchange rate', () => {
     expect(await screen.findByText('13,000 ل.س')).toBeInTheDocument();
   });
 
-  it('validates the new rate before sending', async () => {
+  it('validates the new rate before the review step', async () => {
     const { user, dialog } = await openDialog();
-    const save = within(dialog).getByRole('button', { name: copy.rate.save });
-    await user.click(save);
-    expect(await within(dialog).findByText(copy.rate.required)).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText(copy.rate.field), '0');
-    await user.click(save);
-    expect(await within(dialog).findByText(copy.rate.invalid)).toBeInTheDocument();
+    const review = within(dialog).getByRole('button', { name: rate.review });
+    await user.click(review);
+    expect(await within(dialog).findByText(rate.required)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText(rate.field), '0');
+    await user.click(review);
+    expect(await within(dialog).findByText(rate.invalid)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: rate.save })).toBeNull();
+  });
+
+  it('confirms old → new and that the server reprices SYP prices; "تعديل الرقم" goes back', async () => {
+    let calls = 0;
+    server.use(
+      http.post('*/exchange-rates', () => {
+        calls += 1;
+        return undefined;
+      }),
+    );
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByLabelText(rate.field), '13250');
+    await user.click(within(dialog).getByRole('button', { name: rate.review }));
+    expect(await within(dialog).findByRole('group', { name: rate.change('13,000', '13,250') })).toBeVisible();
+    expect(dialog).toHaveAccessibleDescription(rate.confirmBody);
+    expect(calls).toBe(0);
+    await user.click(within(dialog).getByRole('button', { name: rate.back }));
+    expect(within(dialog).getByLabelText(rate.field)).toHaveValue('13250');
+    expect(calls).toBe(0);
   });
 
   it('sends the rate exactly as typed (Arabic digits and separators normalised), then shows the server message', async () => {
@@ -105,8 +138,7 @@ describe('OverviewPage – exchange rate', () => {
       }
     });
     const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByLabelText(copy.rate.field), '١٣٬٢٠٠٫٥٠');
-    await user.click(within(dialog).getByRole('button', { name: copy.rate.save }));
+    await typeAndConfirm(user, dialog, '١٣٬٢٠٠٫٥٠');
 
     expect(
       await screen.findByText('تم تحديث سعر الصرف وأعيد تسعير المنتجات والمسودات المفتوحة.'),
@@ -119,16 +151,16 @@ describe('OverviewPage – exchange rate', () => {
     server.events.removeAllListeners();
   });
 
-  it('puts a server 422 on the field', async () => {
+  it('puts a server 422 back on the field', async () => {
     server.use(
       http.post('*/exchange-rates', () =>
         fail(422, 'validation_failed', 'خطأ.', { usd_to_syp: ['السعر خارج الحدود المسموحة.'] }),
       ),
     );
     const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByLabelText(copy.rate.field), '999999');
-    await user.click(within(dialog).getByRole('button', { name: copy.rate.save }));
+    await typeAndConfirm(user, dialog, '999999');
     expect(await within(dialog).findByText('السعر خارج الحدود المسموحة.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(rate.field)).toBeVisible();
   });
 
   it('never retries the POST on a server error and keeps the dialog open', async () => {
@@ -140,8 +172,7 @@ describe('OverviewPage – exchange rate', () => {
       }),
     );
     const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByLabelText(copy.rate.field), '13100');
-    await user.click(within(dialog).getByRole('button', { name: copy.rate.save }));
+    await typeAndConfirm(user, dialog, '13100');
     expect(await within(dialog).findByText('الخادم غير متاح حالياً.')).toBeInTheDocument();
     expect(calls).toBe(1);
   });

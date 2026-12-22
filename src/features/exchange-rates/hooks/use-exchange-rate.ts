@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repos } from '@/app/repos';
 import type { SetRateRequest } from '../api/schemas';
 import { exchangeRateKeys } from './keys';
@@ -15,6 +15,15 @@ export function useRateHistory(since: Date) {
   return useQuery({
     queryKey: exchangeRateKeys.history(since.toISOString()),
     queryFn: ({ signal }) => repos.exchangeRates.history(since, signal),
+  });
+}
+
+/** One page of the rate history table (newest first). */
+export function useRatePage(page: number) {
+  return useQuery({
+    queryKey: exchangeRateKeys.page(page),
+    queryFn: ({ signal }) => repos.exchangeRates.page(page, signal),
+    placeholderData: keepPreviousData,
   });
 }
 

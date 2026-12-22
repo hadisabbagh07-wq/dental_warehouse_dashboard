@@ -1,4 +1,4 @@
-import type { CurrentRate, ExchangeRate, SetRateRequest } from '../api/schemas';
+import type { CurrentRate, ExchangeRate, ExchangeRatePage, SetRateRequest } from '../api/schemas';
 
 export interface SetRateResult {
   rate: ExchangeRate;
@@ -14,4 +14,6 @@ export interface ExchangeRatesRepo {
    * No date filter exists (BF-08), so this pages through `GET /exchange-rates`, at most 3 pages.
    */
   history(since: Date, signal?: AbortSignal): Promise<ExchangeRate[]>;
+  /** One page of every change, newest first (rate page table). */
+  page(page: number, signal?: AbortSignal): Promise<ExchangeRatePage>;
 }

@@ -131,11 +131,11 @@ After success: if `user.role !== "super_admin"` → `POST /auth/logout` with tha
 
 ### `POST /exchange-rates` [real] — "تعديل السعر" dialog
 
-Body `{ usd_to_syp }` (> 0). 201 → `ExchangeRate`. The message explains that product prices and open drafts were repriced; show it in the success toast. On success invalidate every cached server query.
+Body `{ usd_to_syp }` (> 0), the rate exactly as typed. 201 → `ExchangeRate`. Two steps in the dialog (overview card and rate page, `core/ui/rate-change-dialog`): type the rate, then confirm "old → new" and that the server reprices every SYP price and open drafts (final invoices keep theirs); only the confirm sends. The message explains the repricing; show it in the success toast. A 422 on `usd_to_syp` goes back to the field. On success invalidate every cached server query.
 
 ### `GET /exchange-rates` [real] — Rate page (history), overview "سعر الدولار" card
 
-Query `page, per_page`. Paged `ExchangeRate[]`, newest first. `ExchangeRate = { id, usd_to_syp, set_by: { id, name } | null, created_at }`.
+Query `page, per_page`. Paged `ExchangeRate[]`, newest first. `ExchangeRate = { id, usd_to_syp, set_by: { id, name } | null, created_at }`. The rate page (`/exchange-rates`, opened from the overview "سعر الدولار" card's "السجل الكامل") lists every change 15 per page (when, rate, who) and charts the last 90 days from the same endpoint.
 No date filter: the client pages back until it finds a rate older than 30 days (max 3 pages) — BF-08. The change pill uses `exchange_rate.change` on the dashboard — BF-09.
 
 ---
