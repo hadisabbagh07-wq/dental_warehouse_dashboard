@@ -1,8 +1,10 @@
 import { http, type HttpHandler } from 'msw';
 import { categoryById } from '../db/categories';
 import { type FakeProduct, isLowStock, productsDb } from '../db/products';
+import { stockMovementsDb } from '../db/stock-movements';
+import { authDb } from '../db/users';
 import { minorHalfUp, pairJson, sypToUsdCents, toAmount, usdToSyp } from '../money';
-import { API, fail, ok } from './envelope';
+import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
 const RATE = 13_000n;
@@ -207,10 +209,24 @@ export const productsHandlers: HttpHandler[] = [
       ...valid.fields,
       description: null,
       image_url: await imageDataUrl(form.get('image')),
-      stock_quantity: valid.initialStock,
+      stock_quantity: 0,
       created_at: new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00'),
       last_sold_at: null,
     });
+    if (valid.initialStock > 0) {
+      const user = authDb.userForToken(bearerToken(request));
+      stockMovementsDb.record({
+        product_id: created.id,
+        user: { id: user?.id ?? 0, name: user?.name ?? '' },
+        quantity: valid.initialStock,
+        type: 'purchase',
+        source: 'manual',
+        invoice_id: null,
+        purchase_invoice_id: null,
+        note: 'رصيد افتتاحي',
+        created_at: created.created_at,
+      });
+    }
     return ok(productJson(created), 'تمت الإضافة بنجاح.', 201);
   }),
 
