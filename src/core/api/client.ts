@@ -43,6 +43,16 @@ export interface ApiClient {
     options: RequestOptions<T>,
   ): Promise<WithMessage<z.output<T>>>;
   post<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
+  /** Like `put`, but also returns the server's `message`. */
+  putWithMessage<T extends z.ZodType>(
+    path: string,
+    options: RequestOptions<T>,
+  ): Promise<WithMessage<z.output<T>>>;
+  /** Like `delete`, but also returns the server's `message`. */
+  deleteWithMessage<T extends z.ZodType>(
+    path: string,
+    options: RequestOptions<T>,
+  ): Promise<WithMessage<z.output<T>>>;
   put<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
   delete<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
 }
@@ -170,6 +180,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     post: async (path, o) => (await request('POST', path, o)).data,
     postWithMessage: (path, o) => request('POST', path, o),
     put: async (path, o) => (await request('PUT', path, o)).data,
+    putWithMessage: (path, o) => request('PUT', path, o),
+    deleteWithMessage: (path, o) => request('DELETE', path, o),
     delete: async (path, o) => (await request('DELETE', path, o)).data,
   };
 }

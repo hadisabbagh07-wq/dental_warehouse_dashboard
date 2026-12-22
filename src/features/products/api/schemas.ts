@@ -60,9 +60,32 @@ export const productPageSchema = z.object({
   pagination: paginationSchema,
 });
 
+/** Typed decimals are sent exactly as typed; the server converts SYP and rounds (D7). */
+const typedDecimal = z.string().regex(/^\d{1,9}(\.\d{1,4})?$/);
+const typedWhole = z.string().regex(/^\d{1,9}$/);
+
+/** Body of `POST /products` (multipart) and `PUT /products/{id}` (JSON). */
+export const productRequestSchema = z.object({
+  name: z.string().min(1),
+  product_code: z.string(),
+  manufacturer: z.string().min(1),
+  barcode: z.string(),
+  category_id: z.number().int().positive(),
+  price_currency: z.enum(['usd', 'syp']),
+  cost_price: typedDecimal,
+  first_price: typedDecimal,
+  second_price: typedDecimal,
+  min_stock_alert: typedWhole,
+  /** New products only. */
+  initial_stock: typedWhole.optional(),
+  /** Edit only. */
+  is_active: z.boolean().optional(),
+});
+
 export type ProductCategory = z.infer<typeof productCategorySchema>;
 export type Product = z.infer<typeof productSchema>;
 export type ProductPage = z.infer<typeof productPageSchema>;
+export type ProductRequest = z.input<typeof productRequestSchema>;
 
 /** Products page filters (URL search params). `active` is fake-only until BF-11. */
 export interface ProductFilters {

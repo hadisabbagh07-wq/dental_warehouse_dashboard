@@ -40,4 +40,86 @@ test.describe('products & prices (Phase 2)', () => {
     await expect(page.getByText('صفحة 1 من 2 · 18 نتيجة')).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });
+
+  test('product page', async ({ page, consoleErrors }) => {
+    await openProducts(page);
+    await page.getByRole('link', { name: 'جهاز قياس ضغط رقمي', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'جهاز قياس ضغط رقمي' })).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-details.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('deactivate, then activate again', async ({ page, consoleErrors }) => {
+    await signIn(page);
+    await page.goto('/products/15');
+    await page.getByRole('button', { name: 'إيقاف المنتج' }).click();
+    await expect(page.getByRole('button', { name: 'تفعيل المنتج' })).toBeVisible();
+    await expect(page.getByText('غير نشط', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'تفعيل المنتج' }).click();
+    await expect(page.getByRole('button', { name: 'إيقاف المنتج' })).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('delete confirmation names the product', async ({ page, consoleErrors }) => {
+    await signIn(page);
+    await page.goto('/products/17');
+    await page.getByRole('button', { name: 'حذف المنتج' }).click();
+    const dialog = page.getByRole('dialog', { name: 'حذف «مقياس حرارة رقمي»؟' });
+    await expect(dialog).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(dialog).toHaveScreenshot('product-delete-dialog.png');
+    await dialog.getByRole('button', { name: 'حذف مقياس حرارة رقمي' }).click();
+    await expect(page).toHaveURL(/\/products$/);
+    await expect(page.getByText('صفحة 1 من 2 · 17 نتيجة')).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('new product: names follow the category, errors, then save', async ({ page, consoleErrors }) => {
+    await openProducts(page);
+    await page.getByRole('link', { name: 'إضافة منتج' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'منتج جديد' })).toBeVisible();
+    await page.getByRole('button', { name: 'حفظ المنتج' }).click();
+    await expect(page.getByText('أدخل اسم المنتج.')).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-new-errors.png', { fullPage: true });
+
+    await page.getByLabel('اسم المنتج').fill('شريط قياس السكر');
+    await page.getByLabel('الشركة المصنعة').fill('أكيو');
+    await page.getByLabel('الفئة الرئيسية').selectOption({ label: 'مخابر' });
+    await page.getByLabel('جملة ($)').fill('12.50');
+    await page.getByLabel('مفرق ($)').fill('14.75');
+    await page.getByLabel('سعر التكلفة ($)').fill('9.10');
+    await page.getByLabel('صورة المنتج (اختياري)').setInputFiles({
+      name: 'strip.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await expect(page.getByText('strip.png')).toBeVisible();
+    await page.getByRole('button', { name: 'حفظ المنتج' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'شريط قياس السكر' })).toBeVisible();
+    await expect(page.getByText('تمت الإضافة بنجاح.')).toBeVisible();
+    await expect(page.getByText('جملة', { exact: true })).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('edit product form', async ({ page, consoleErrors }) => {
+    await signIn(page);
+    await page.goto('/products/13/edit');
+    await expect(page.getByLabel('جملة ($)')).toHaveValue('9.00');
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-edit.png', { fullPage: true });
+    await page.getByLabel('جملة ($)').fill('9.25');
+    await page.getByRole('button', { name: 'حفظ المنتج' }).click();
+    await expect(page.getByText('تم التعديل بنجاح.')).toBeVisible();
+    await expect(page.getByText('$9.25')).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
 });

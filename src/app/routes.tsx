@@ -2,6 +2,8 @@ import type { RouteObject } from 'react-router';
 import { AuthGate } from '@/features/auth/components/auth-gate';
 import { LoginPage } from '@/features/auth/pages/login-page';
 import { OverviewPage } from '@/features/overview/pages/overview-page';
+import { ProductDetailsPage } from '@/features/products/pages/product-details-page';
+import { EditProductPage, NewProductPage } from '@/features/products/pages/product-form-page';
 import { ProductsPage } from '@/features/products/pages/products-page';
 import { AppShell } from './layout/app-shell';
 import { navItems } from './layout/nav-items';
@@ -13,7 +15,12 @@ const built: Record<string, RouteObject> = {
   '/': { index: true, element: <OverviewPage /> },
   '/products': {
     path: 'products',
-    children: [{ index: true, element: <ProductsPage /> }],
+    children: [
+      { index: true, element: <ProductsPage /> },
+      { path: 'new', element: <NewProductPage /> },
+      { path: ':id', element: <ProductDetailsPage /> },
+      { path: ':id/edit', element: <EditProductPage /> },
+    ],
   },
 };
 

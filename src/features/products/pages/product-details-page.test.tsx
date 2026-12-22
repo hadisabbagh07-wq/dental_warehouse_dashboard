@@ -1,0 +1,89 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { transport } from '@/app/api';
+import { appRoutes } from '@/app/routes';
+import { productsDb } from '@/fake/db/products';
+import { authDb, fakeUsers } from '@/fake/db/users';
+import { fail } from '@/fake/handlers/envelope';
+import { server } from '@/fake/node';
+import { renderAuth } from '@/features/auth/test/render-auth';
+import { productsCopy as copy } from '../copy';
+
+/** Signs the fake super admin in and renders the app at `path`. */
+function renderAsSuperAdmin(path: string) {
+  const superAdmin = fakeUsers[0];
+  if (!superAdmin) throw new Error('no fake super admin');
+  transport.startSession(authDb.issueToken(superAdmin));
+  return renderAuth(path, appRoutes());
+}
+
+const COMPOSITE = 1; // كومبوزيت ضوئي فيلتك Z350 (dental)
+
+describe('ProductDetailsPage (Phase 2b)', () => {
+  it('shows the prices under the names of the main category, with SYP and the cost', async () => {
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'كومبوزيت ضوئي فيلتك Z350' })).toBeVisible();
+    const prices = screen.getByRole('heading', { name: copy.details.prices }).closest('section');
+    if (!prices) throw new Error('no prices card');
+    expect(prices).toHaveTextContent('طبيب$38.00494,000 ل.س');
+    expect(prices).toHaveTextContent('طالب$42.00546,000 ل.س');
+    expect(prices).toHaveTextContent('سعر التكلفة$29.50383,500 ل.س');
+    expect(screen.getByText('أسنان › حشوات', { selector: 'dd' })).toBeInTheDocument();
+  });
+
+  it('deactivates the product with a PUT that only changes is_active', async () => {
+    let body: unknown;
+    server.use(
+      http.put('*/products/:id', async ({ request }) => {
+        body = await request.clone().json();
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    await user.click(await screen.findByRole('button', { name: copy.details.deactivate }));
+    expect(await screen.findByRole('button', { name: copy.details.activate })).toBeVisible();
+    expect(screen.getByText('تم التعديل بنجاح.')).toBeInTheDocument();
+    expect(body).toEqual({
+      name: 'كومبوزيت ضوئي فيلتك Z350',
+      product_code: 'DEN-021',
+      manufacturer: '3M',
+      barcode: '',
+      category_id: 11,
+      price_currency: 'usd',
+      cost_price: '29.50',
+      first_price: '38.00',
+      second_price: '42.00',
+      min_stock_alert: '10',
+      is_active: false,
+    });
+    expect(productsDb.find(COMPOSITE)?.is_active).toBe(false);
+  });
+
+  it('shows the server message when the change is refused', async () => {
+    server.use(http.put('*/products/:id', () => fail(403, 'forbidden', 'لا تملك صلاحية تعديل المنتج.')));
+    const user = userEvent.setup();
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    await user.click(await screen.findByRole('button', { name: copy.details.deactivate }));
+    expect(await screen.findByText('لا تملك صلاحية تعديل المنتج.')).toBeVisible();
+  });
+
+  it('deletes after a confirmation that names the product, then returns to the list', async () => {
+    const user = userEvent.setup();
+    const { router } = renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    await user.click(await screen.findByRole('button', { name: copy.details.remove }));
+    const dialog = screen.getByRole('dialog', { name: 'حذف «كومبوزيت ضوئي فيلتك Z350»؟' });
+    await user.click(within(dialog).getByRole('button', { name: 'حذف كومبوزيت ضوئي فيلتك Z350' }));
+    expect(await screen.findByText('تم حذف المنتج بنجاح.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/products');
+    expect(productsDb.find(COMPOSITE)).toBeNull();
+  });
+
+  it('says the product does not exist on 404', async () => {
+    renderAsSuperAdmin('/products/999');
+    expect(await screen.findByText(copy.details.notFoundBody)).toBeVisible();
+    expect(screen.getAllByRole('link', { name: copy.details.back }).length).toBeGreaterThan(0);
+  });
+});

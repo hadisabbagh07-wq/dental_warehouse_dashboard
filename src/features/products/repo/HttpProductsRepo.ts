@@ -1,6 +1,14 @@
 import type { ApiClient } from '@/core/api';
+import { z } from 'zod';
 import { productEndpoints } from '../api/endpoints';
-import { lowStockPageSchema, type ProductFilters, productPageSchema } from '../api/schemas';
+import {
+  lowStockPageSchema,
+  type ProductFilters,
+  productPageSchema,
+  type ProductRequest,
+  productRequestSchema,
+  productSchema,
+} from '../api/schemas';
 import type { ProductsRepo } from './ProductsRepo';
 
 /** Products page size (server pagination). */
@@ -17,6 +25,17 @@ export function productListParams(filters: ProductFilters): Record<string, strin
   // Fake-only until BF-11 (the real API ignores it today).
   if (filters.active !== 'all') params['is_active'] = filters.active === 'active' ? 1 : 0;
   return params;
+}
+
+function toFormData(request: ProductRequest, image: File | null, method?: 'PUT'): FormData {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(productRequestSchema.parse(request))) {
+    if (value === undefined) continue;
+    form.append(key, typeof value === 'boolean' ? (value ? '1' : '0') : String(value));
+  }
+  if (image) form.append('image', image);
+  if (method) form.append('_method', method);
+  return form;
 }
 
 export class HttpProductsRepo implements ProductsRepo {
@@ -40,5 +59,35 @@ export class HttpProductsRepo implements ProductsRepo {
       params: productListParams(filters),
       ...(signal ? { signal } : {}),
     });
+  }
+
+  get(id: number, signal?: AbortSignal) {
+    return this.#client.get(productEndpoints.one(id), {
+      schema: productSchema,
+      ...(signal ? { signal } : {}),
+    });
+  }
+
+  create(request: ProductRequest, image: File | null) {
+    return this.#client.postWithMessage(productEndpoints.create, {
+      schema: productSchema,
+      body: toFormData(request, image),
+    });
+  }
+
+  update(id: number, request: ProductRequest, image: File | null) {
+    return image
+      ? this.#client.postWithMessage(productEndpoints.one(id), {
+          schema: productSchema,
+          body: toFormData(request, image, 'PUT'),
+        })
+      : this.#client.putWithMessage(productEndpoints.one(id), {
+          schema: productSchema,
+          body: productRequestSchema.parse(request),
+        });
+  }
+
+  remove(id: number) {
+    return this.#client.deleteWithMessage(productEndpoints.one(id), { schema: z.null() });
   }
 }
