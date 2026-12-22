@@ -4,6 +4,7 @@
  * Filled in as slices land.
  */
 export const FAKE_ONLY_FOLLOW_UPS: readonly string[] = [
+  'BF-04', // GET /invoices?from=&to=&payment_status= (invoices page filters)
   'BF-05', // /reports/sellers share_percent (overview workers table)
   'BF-06', // /reports/sellers price_edits_count (overview workers table)
   'BF-07', // GET /reports/sales-series?group=week|month (overview chart toggle)

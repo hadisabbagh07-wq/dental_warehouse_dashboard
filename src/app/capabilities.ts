@@ -9,4 +9,8 @@ import { env } from './env';
 export const capabilities = {
   /** `GET /products?is_active=` — BF-11. */
   productStatusFilter: env.useFakeData,
+  /** `GET /invoices?from=&to=&payment_status=` — BF-04. */
+  invoiceDateAndPaymentFilters: env.useFakeData,
+  /** `DELETE /invoices/{id}/items/{item}` — handoff "Also open". */
+  removeInvoiceLine: env.useFakeData,
 };

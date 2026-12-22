@@ -45,6 +45,15 @@ export const fakeUsers: readonly FakeUser[] = [
     role_label: 'وركر (بائع)',
     is_active: true,
   },
+  {
+    id: 4,
+    name: 'لين (وركر)',
+    email: 'worker2@example.com',
+    phone: '0933000004',
+    role: 'worker',
+    role_label: 'وركر (بائع)',
+    is_active: true,
+  },
 ];
 
 const state = { loginAttempts: 0, revoked: new Set<string>() };
