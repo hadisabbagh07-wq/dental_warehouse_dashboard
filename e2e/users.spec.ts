@@ -33,13 +33,13 @@ test.describe('users (Phase 7)', () => {
     await settle(page);
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('users-new-errors.png');
-    await dialog.getByLabel('الاسم').fill('باسل (وركر)');
+    await dialog.getByLabel('الاسم').fill('باسل');
     await dialog.getByLabel('البريد الإلكتروني').fill('worker3@example.com');
     await dialog.getByLabel('الهاتف (اختياري)').fill('0933000009');
-    await dialog.getByLabel('كلمة المرور').fill('secret-123');
+    await dialog.getByLabel('كلمة المرور', { exact: true }).fill('secret-123');
     await dialog.getByRole('button', { name: 'حفظ المستخدم' }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('rowheader', { name: 'باسل (وركر)' })).toBeVisible();
+    await expect(page.getByRole('rowheader', { name: 'باسل' })).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });
 

@@ -8,6 +8,7 @@ import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { Dialog } from '@/core/ui/dialog';
 import { TextField } from '@/core/ui/field';
+import { PasswordField } from '@/core/ui/password-field';
 import { SelectField } from '@/core/ui/select-field';
 import { useToast } from '@/core/ui/use-toast';
 import { normaliseTypedNumber } from '@/core/utils/typed-number';
@@ -154,10 +155,11 @@ function UserForm({ user, onDone, onCancel, onPendingChange }: UserFormProps) {
         />
       )}
       {isNew && (
-        <TextField
+        <PasswordField
           label={copy.password}
           hint={copy.passwordHint}
-          type="password"
+          showLabel={copy.showPassword}
+          hideLabel={copy.hidePassword}
           dir="ltr"
           autoComplete="new-password"
           error={errors.password?.message}

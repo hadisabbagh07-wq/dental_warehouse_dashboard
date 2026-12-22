@@ -65,7 +65,9 @@ export function UsersTable({ users, meId, onEdit, onToggleActive, onPassword }: 
                   </span>
                 </td>
                 <td className="py-3 pe-4">
-                  <Pill tone={user.role === 'super_admin' ? 'violet' : 'neutral'}>{user.role_label}</Pill>
+                  <Pill tone={user.role === 'super_admin' ? 'violet' : 'neutral'}>
+                    {usersCopy.roleName(user.role, user.role_label)}
+                  </Pill>
                 </td>
                 <td className="py-3 pe-4">
                   <Pill tone={user.is_active ? 'success' : 'danger'}>

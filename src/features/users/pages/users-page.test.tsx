@@ -49,7 +49,11 @@ describe('UsersPage (Phase 7)', () => {
       .slice(1);
     expect(rows).toHaveLength(4);
     expect(rows[1]?.textContent).toContain('admin@example.com');
-    expect(rows[1]?.textContent).toContain('أدمن (ريسبشن)');
+    // The dashboard's own role names, not v12's role_label ("أدمن (ريسبشن)", "وركر (بائع)").
+    expect(rows[1]?.textContent).toContain('أدمن');
+    expect(rows[1]?.textContent).not.toContain('أدمن (ريسبشن)');
+    expect(rows[2]?.textContent).toContain('عامل');
+    expect(rows[2]?.textContent).not.toContain('وركر (بائع)');
     expect(rows[1]?.textContent).toContain(copy.list.active);
     const me = rowOf('المدير العام');
     expect(me).toHaveTextContent(copy.list.you);
@@ -74,10 +78,18 @@ describe('UsersPage (Phase 7)', () => {
     expect(within(dialog).getByText(copy.form.emailInvalid)).toBeVisible();
     expect(within(dialog).getByText(copy.form.passwordShort)).toBeVisible();
     expect(seen.body).toBeUndefined();
-    await user.type(within(dialog).getByLabelText(copy.form.name), 'باسل (وركر)');
+    await user.type(within(dialog).getByLabelText(copy.form.name), 'باسل');
     await user.type(within(dialog).getByLabelText(copy.form.email), 'field@example.com');
     await user.type(within(dialog).getByLabelText(copy.form.phone), '0933 000 009');
-    await user.type(within(dialog).getByLabelText(copy.form.password), 'secret-123');
+    const password = within(dialog).getByLabelText(copy.form.password);
+    await user.type(password, 'secret-123');
+    expect(password).toHaveAttribute('type', 'password');
+    await user.click(within(dialog).getByRole('button', { name: copy.form.showPassword }));
+    expect(password).toHaveAttribute('type', 'text');
+    const hide = within(dialog).getByRole('button', { name: copy.form.hidePassword });
+    expect(hide).toHaveAttribute('aria-pressed', 'true');
+    await user.click(hide);
+    expect(password).toHaveAttribute('type', 'password');
     expect(within(dialog).getByLabelText(copy.form.role)).toHaveValue('worker');
     await user.click(within(dialog).getByRole('button', { name: copy.form.create }));
     expect(await within(dialog).findByText('البريد الإلكتروني مستخدم من قبل.')).toBeVisible();
@@ -88,13 +100,13 @@ describe('UsersPage (Phase 7)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(seen.body).toEqual({
-      name: 'باسل (وركر)',
+      name: 'باسل',
       email: 'worker3@example.com',
       password: 'secret-123',
       phone: '0933000009',
       role: 'worker',
     });
-    expect(await screen.findByRole('rowheader', { name: 'باسل (وركر)' })).toBeVisible();
+    expect(await screen.findByRole('rowheader', { name: 'باسل' })).toBeVisible();
   });
 
   it('edits a user without a password and keeps their status', async () => {
@@ -105,7 +117,7 @@ describe('UsersPage (Phase 7)', () => {
     await user.click(screen.getByRole('button', { name: copy.list.edit('سامر (وركر)') }));
     const dialog = await screen.findByRole('dialog', { name: copy.form.editTitle('سامر (وركر)') });
     expect(within(dialog).queryByLabelText(copy.form.password)).toBeNull();
-    await user.selectOptions(within(dialog).getByLabelText(copy.form.role), 'أدمن (ريسبشن)');
+    await user.selectOptions(within(dialog).getByLabelText(copy.form.role), 'أدمن');
     await user.click(within(dialog).getByRole('button', { name: copy.form.save }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -118,7 +130,7 @@ describe('UsersPage (Phase 7)', () => {
       is_active: true,
     });
     await waitFor(() => {
-      expect(rowOf('سامر')).toHaveTextContent('أدمن (ريسبشن)');
+      expect(rowOf('سامر')).toHaveTextContent('أدمن');
     });
   });
 
@@ -172,6 +184,8 @@ describe('UsersPage (Phase 7)', () => {
     await user.click(screen.getByRole('button', { name: copy.list.password('سامر (وركر)') }));
     const dialog = await screen.findByRole('dialog', { name: copy.password.title('سامر (وركر)') });
     const field = within(dialog).getByLabelText(copy.password.field);
+    await user.click(within(dialog).getByRole('button', { name: copy.form.showPassword }));
+    expect(field).toHaveAttribute('type', 'text');
     await user.type(field, 'short');
     await user.click(within(dialog).getByRole('button', { name: copy.password.confirm }));
     expect(await within(dialog).findByText(copy.form.passwordShort)).toBeVisible();

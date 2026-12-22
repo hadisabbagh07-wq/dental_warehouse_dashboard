@@ -47,7 +47,7 @@ describe('fake users API (super admin only; password reset is BF-20)', () => {
     expect(bad.status).toBe(422);
     expect(Object.keys(bad.json.data['errors'] as object).sort()).toEqual(['email', 'password', 'role']);
     const made = await call('POST', '/users', {
-      name: 'باسل (وركر)',
+      name: 'باسل',
       email: 'worker3@example.com',
       password: 'password9',
       phone: '0933000009',
@@ -70,7 +70,18 @@ describe('fake users API (super admin only; password reset is BF-20)', () => {
 
   it('a deactivated user can’t sign in; a new password works once set', async () => {
     const worker = { name: 'لين (وركر)', email: 'worker2@example.com', phone: '0933000004', role: 'worker' };
+    const lin = fakeUsers.find((row) => row.id === 4);
+    if (!lin) throw new Error('no fake user 4');
+    const phone = authDb.issueToken(lin);
     expect((await call('PUT', '/users/4', { ...worker, is_active: false })).status).toBe(200);
+    // BF-39: a worker still signed in on a phone is signed out at the next request.
+    const after = await getResponse(
+      handlers,
+      new Request('http://api.test/auth/me', {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${phone}` },
+      }),
+    );
+    expect(after?.status).toBe(401);
     expect((await call('POST', '/auth/login', { email: worker.email, password: 'password' })).status).toBe(
       401,
     );

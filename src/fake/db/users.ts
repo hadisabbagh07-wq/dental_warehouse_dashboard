@@ -92,7 +92,9 @@ export const authDb = {
   userForToken(token: string | null): FakeUser | undefined {
     if (token === null || state.revoked.has(token)) return undefined;
     const match = /^fake\|(\d+)\|/.exec(token);
-    return match ? fakeUsers.find((u) => String(u.id) === match[1]) : undefined;
+    const user = match ? fakeUsers.find((u) => String(u.id) === match[1]) : undefined;
+    // Target (BF-39): deactivating a user revokes every token they hold.
+    return user?.is_active ? user : undefined;
   },
   revoke: (token: string) => state.revoked.add(token),
   /** Counts failed logins; true once the limit is reached. */

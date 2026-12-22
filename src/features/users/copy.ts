@@ -2,12 +2,14 @@
 export const usersCopy = {
   roles: {
     super_admin: 'سوبر أدمن',
-    admin: 'أدمن (ريسبشن)',
-    worker: 'وركر (بائع)',
+    admin: 'أدمن',
+    worker: 'عامل',
   } as Readonly<Record<string, string>>,
+  /** The dashboard's own role name; an unknown role shows the server's `role_label`. */
+  roleName: (role: string, serverLabel: string) => usersCopy.roles[role] ?? serverLabel,
   list: {
     title: 'المستخدمون',
-    description: 'حسابات الريسبشن والبائعين في تطبيق الجوال. اللوحة نفسها للمدير العام فقط.',
+    description: 'حسابات الأدمن والعمال في تطبيق الجوال. اللوحة نفسها للمدير العام فقط.',
     add: 'إضافة مستخدم',
     tableCaption: 'المستخدمون',
     name: 'الاسم',
@@ -24,7 +26,7 @@ export const usersCopy = {
     activate: (name: string) => `تفعيل حساب ${name}`,
     selfBlocked: 'لا يمكنك إيقاف حسابك',
     emptyTitle: 'لا يوجد مستخدمون بعد',
-    emptyBody: 'أضف حساباً للريسبشن أو لبائع بزر "إضافة مستخدم".',
+    emptyBody: 'أضف حساباً لأدمن أو لعامل بزر "إضافة مستخدم".',
   },
   form: {
     newTitle: 'مستخدم جديد',
@@ -37,11 +39,13 @@ export const usersCopy = {
     phone: 'الهاتف (اختياري)',
     phoneInvalid: 'اكتب الأرقام فقط (ويمكن أن يبدأ بـ +).',
     role: 'الدور',
-    roleHint: 'الأدمن (ريسبشن) يدير الفواتير والزبائن، والوركر يبيع من الجوال.',
+    roleHint: 'الأدمن يدير الفواتير والزبائن، والعامل يبيع من تطبيق الجوال.',
     roleFixed: 'دور المدير العام لا يتغير من هنا.',
     password: 'كلمة المرور',
     passwordHint: '8 أحرف على الأقل. أعطها للمستخدم ليغيّرها لاحقاً.',
     passwordShort: 'كلمة المرور 8 أحرف على الأقل.',
+    showPassword: 'إظهار كلمة المرور',
+    hidePassword: 'إخفاء كلمة المرور',
     create: 'حفظ المستخدم',
     save: 'حفظ التعديلات',
   },

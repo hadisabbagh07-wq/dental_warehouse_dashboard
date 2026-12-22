@@ -3,7 +3,7 @@ import { ar } from '@/core/i18n/ar';
 import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { Dialog } from '@/core/ui/dialog';
-import { TextField } from '@/core/ui/field';
+import { PasswordField } from '@/core/ui/password-field';
 import { useActionError } from '@/core/ui/use-action-error';
 import { useToast } from '@/core/ui/use-toast';
 import type { User } from '../api/schemas';
@@ -69,10 +69,11 @@ export function UserPasswordDialog({ user, onClose }: UserPasswordDialogProps) {
         }}
       >
         {error.message !== null && <Alert tone="danger">{error.message}</Alert>}
-        <TextField
+        <PasswordField
           label={copy.field}
           hint={usersCopy.form.passwordHint}
-          type="password"
+          showLabel={usersCopy.form.showPassword}
+          hideLabel={usersCopy.form.hidePassword}
           dir="ltr"
           autoComplete="new-password"
           value={password}
