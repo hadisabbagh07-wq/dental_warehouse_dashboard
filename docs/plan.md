@@ -45,7 +45,7 @@ Endpoints and gaps per page: `docs/api_contract.md`. Follow-ups shared with the 
 
 ## Phase 3 — Categories (1 PR)
 
-Tree with the **six fixed main categories** (keys `human`, `labs`, `dental`, `pharmacists`, `braces`, `medical_devices`; rename only, no add/delete — D1, enforcement [7]) and their subcategories (`key: null`, main key = `parent.key`; full CRUD: create/edit/reorder/activate, delete with the "has products" error). Product counts. Price names shown per main category from `core/pricing` (added in 0d).
+Tree with the **six fixed main categories** (keys `human`, `labs`, `dental`, `pharmacists`, `braces`, `medical_devices`; name, description, sort and active only, no add/delete — D1, enforcement [7]) and their subcategories (`key: null`, main key = `parent.key`; full CRUD: create/edit/reorder/activate, delete with the "has products" error). Product counts. Price names shown per main category from `core/pricing` (added in 0d).
 
 ## Phase 4 — Stock & purchases (2 PRs)
 
