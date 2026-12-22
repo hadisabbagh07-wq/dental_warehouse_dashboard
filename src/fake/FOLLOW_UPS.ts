@@ -8,6 +8,7 @@ export const FAKE_ONLY_FOLLOW_UPS: readonly string[] = [
   'BF-06', // /reports/sellers price_edits_count (overview workers table)
   'BF-07', // GET /reports/sales-series?group=week|month (overview chart toggle)
   'BF-09', // /reports/dashboard exchange_rate.change (overview rate history)
+  'BF-11', // GET /products?is_active=1|0 (products page status filter)
   'BF-16', // /reports/debtors customer.type + type_label (handoff [10]; overview biggest debtors)
   'BF-21', // GET /reports/stagnant-products (overview "منتجات راكدة")
   'BF-22', // /debts summary.aging (overview debts card)

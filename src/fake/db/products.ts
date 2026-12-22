@@ -1,4 +1,4 @@
-import { type FakeProductCategory, MAIN_CATEGORIES, subcategory } from './categories';
+import { type FakeProductCategory, MAIN_CATEGORIES, mainCategory, subcategory } from './categories';
 
 /**
  * Fake products (dev, e2e and tests). Names and stock follow the Option B design. Prices use
@@ -20,6 +20,9 @@ export interface FakeProduct {
   created_at: string;
   /** Fake-only bookkeeping for "منتجات راكدة" (BF-21); null = never sold. */
   last_sold_at: string | null;
+  description: string | null;
+  /** A `data:` URL of the uploaded image, or null. */
+  image_url: string | null;
 }
 
 const DENTAL = MAIN_CATEGORIES.dental;
@@ -27,16 +30,18 @@ const PHARMACY = MAIN_CATEGORIES.pharmacists;
 const HUMAN = MAIN_CATEGORIES.human;
 const sub = subcategory;
 
-const rows: [
+type Row = [
   string,
   string,
   string,
-  ReturnType<typeof sub>,
+  FakeProductCategory,
   [string, string, string],
   number,
   number,
   string | null,
-][] = [
+];
+
+const rows: Row[] = [
   [
     'كومبوزيت ضوئي فيلتك Z350',
     'DEN-021',
@@ -150,21 +155,133 @@ const rows: [
   ['مرهم بانثينول', 'HU-044', 'ابن حيان', sub(32, 'مراهم', HUMAN), ['2.20', '2.70', '1.60'], 15, 5, null],
 ];
 
-export const fakeProducts: readonly FakeProduct[] = rows.map(
-  ([name, code, manufacturer, category, [first, second, cost], stock, min, lastSold], index) => ({
-    id: index + 1,
-    name,
-    product_code: code,
-    manufacturer,
-    barcode: null,
-    category,
-    prices: { first, second, cost },
-    stock_quantity: stock,
-    min_stock_alert: min,
-    is_active: true,
-    created_at: '2026-06-01T08:00:00+00:00',
-    last_sold_at: lastSold,
-  }),
-);
+const toProduct = (
+  [name, code, manufacturer, category, [first, second, cost], stock, min, lastSold]: Row,
+  index: number,
+): FakeProduct => ({
+  id: index + 1,
+  name,
+  product_code: code,
+  manufacturer,
+  barcode: null,
+  description: null,
+  image_url: null,
+  category,
+  prices: { first, second, cost },
+  stock_quantity: stock,
+  min_stock_alert: min,
+  is_active: true,
+  created_at: '2026-06-01T08:00:00+00:00',
+  last_sold_at: lastSold,
+});
+
+/** The products the overview reports are computed from (Phase 1 snapshots depend on them). */
+export const fakeProducts: readonly FakeProduct[] = rows.map(toProduct);
+
+const LABS = MAIN_CATEGORIES.labs;
+const BRACES = MAIN_CATEGORIES.braces;
+const DEVICES = MAIN_CATEGORIES.medical_devices;
+
+/**
+ * More catalogue products for the products page (Phase 2): the other main categories, a product
+ * filed directly under a main category, and an inactive one. None is low on stock and none has
+ * sales, so the overview widgets don't change.
+ */
+const catalogueRows: Row[] = [
+  [
+    'أنابيب جمع الدم EDTA',
+    'LAB-012',
+    'BD',
+    sub(41, 'أنابيب وعينات', LABS),
+    ['9.00', '10.50', '6.80'],
+    120,
+    20,
+    null,
+  ],
+  ['شرائح مجهرية زجاجية', 'LAB-020', 'ميديكال', mainCategory(LABS), ['3.50', '4.20', '2.40'], 80, 10, null],
+  [
+    'مشد ظهر طبي مقاس L',
+    'BR-005',
+    'أوبو',
+    sub(51, 'مشدات الظهر', BRACES),
+    ['18.00', '22.00', '12.50'],
+    25,
+    5,
+    null,
+  ],
+  [
+    'جهاز قياس ضغط رقمي',
+    'MD-101',
+    'أومرون',
+    sub(61, 'أجهزة قياس', DEVICES),
+    ['32.00', '38.00', '24.00'],
+    14,
+    3,
+    null,
+  ],
+  [
+    'مقياس حرارة رقمي',
+    'MD-110',
+    'بيورر',
+    sub(61, 'أجهزة قياس', DEVICES),
+    ['6.50', '8.00', '4.20'],
+    60,
+    10,
+    null,
+  ],
+  [
+    'خيوط جراحية 3-0',
+    'HU-120',
+    'إيثيكون',
+    sub(31, 'ضماد', MAIN_CATEGORIES.human),
+    ['2.80', '3.40', '1.90'],
+    90,
+    20,
+    null,
+  ],
+];
+
+const catalogue: FakeProduct[] = catalogueRows.map((row, i) => ({
+  ...toProduct(row, rows.length + i),
+  barcode: `62910000${String(rows.length + i + 1).padStart(5, '0')}`,
+  created_at: '2026-11-20T08:00:00+00:00',
+  // The last one is inactive (Q13: shown with a "غير نشط" pill).
+  is_active: i !== catalogueRows.length - 1,
+}));
+
+const seed = (): FakeProduct[] =>
+  [...fakeProducts, ...catalogue].map((p) => ({ ...p, prices: { ...p.prices } }));
+
+const state = { products: seed(), nextId: fakeProducts.length + catalogue.length + 1 };
+
+/** The products page's table (create / edit / delete); `reset()` between tests. */
+export const productsDb = {
+  all: (): FakeProduct[] => state.products,
+  find: (id: number): FakeProduct | null => state.products.find((p) => p.id === id) ?? null,
+  codeTaken: (code: string, exceptId?: number) =>
+    state.products.some((p) => p.product_code === code && p.id !== exceptId),
+  nextId: () => state.nextId,
+  add(product: Omit<FakeProduct, 'id'>): FakeProduct {
+    const created = { ...product, id: state.nextId };
+    state.nextId += 1;
+    state.products.push(created);
+    return created;
+  },
+  update(id: number, changes: Partial<Omit<FakeProduct, 'id'>>): FakeProduct | null {
+    const product = productsDb.find(id);
+    if (!product) return null;
+    Object.assign(product, changes);
+    return product;
+  },
+  remove(id: number): boolean {
+    const before = state.products.length;
+    state.products = state.products.filter((p) => p.id !== id);
+    return state.products.length < before;
+  },
+  reset() {
+    state.products = seed();
+    state.nextId = fakeProducts.length + catalogue.length + 1;
+  },
+};
 
 export const isLowStock = (p: FakeProduct) => p.stock_quantity <= p.min_stock_alert;
