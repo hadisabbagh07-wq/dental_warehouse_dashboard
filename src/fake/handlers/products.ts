@@ -12,6 +12,9 @@ const pair = (usd: string) => {
 };
 
 /** `Product` (docs/api_contract.md §4, Postman v12); the super admin sees `prices.cost`. */
+/** The product's category with its current names (categories can be renamed or moved). */
+export const liveCategory = (p: Pick<FakeProduct, 'category'>) => categoryById(p.category.id) ?? p.category;
+
 export function productJson(p: FakeProduct) {
   return {
     id: p.id,
@@ -21,7 +24,7 @@ export function productJson(p: FakeProduct) {
     barcode: p.barcode,
     description: p.description,
     image_url: p.image_url,
-    category: p.category,
+    category: liveCategory(p),
     prices: { first: pair(p.prices.first), second: pair(p.prices.second), cost: pair(p.prices.cost) },
     stock_quantity: p.stock_quantity,
     min_stock_alert: p.min_stock_alert,
@@ -163,12 +166,16 @@ export const productsHandlers: HttpHandler[] = [
     }
     if (manufacturer !== '') list = list.filter((p) => p.manufacturer.includes(manufacturer));
     if (!Number.isNaN(categoryId)) {
-      list = list.filter((p) => p.category.id === categoryId || p.category.parent?.id === categoryId);
+      list = list.filter((p) => {
+        const category = liveCategory(p);
+        return category.id === categoryId || category.parent?.id === categoryId;
+      });
     }
     if (categoryKey) {
-      list = list.filter(
-        (p) => (p.category.parent === null ? p.category.key : p.category.parent.key) === categoryKey,
-      );
+      list = list.filter((p) => {
+        const category = liveCategory(p);
+        return (category.parent === null ? category.key : category.parent.key) === categoryKey;
+      });
     }
     if (active === '1' || active === '0') list = list.filter((p) => p.is_active === (active === '1'));
     return ok({

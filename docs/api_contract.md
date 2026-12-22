@@ -142,7 +142,7 @@ No date filter: the client pages back until it finds a rate older than 30 days (
 
 ## 3. Categories
 
-Six **fixed main categories**, each with a `key` that never changes: `human` بشري · `labs` مخابر · `dental` أسنان · `pharmacists` صيادلة · `braces` مشدات · `medical_devices` أجهزة طبية. Main categories can be **renamed only** (name, description, sort order): the dashboard never offers "add main category", delete, move or deactivate on a main category. v12 still lets a client create a main category with `key: null`: **[7] Fixed main categories**. Subcategories (`key: null`, two levels only) are full CRUD. The main key of a subcategory is `parent.key`.
+Six **fixed main categories**, each with a `key` that never changes: `human` بشري · `labs` مخابر · `dental` أسنان · `pharmacists` صيادلة · `braces` مشدات · `medical_devices` أجهزة طبية. Main categories are edited only for **name, description, sort order and active** (Saleh, 2026-12-22): the dashboard never offers "add main category", delete or move on a main category, and each one shows the two price names of its key (`core/pricing`). v12 still lets a client create a main category with `key: null`: **[7] Fixed main categories**. Subcategories (`key: null`, two levels only) are full CRUD. The main key of a subcategory is `parent.key`.
 
 `Category = { id, key|null, name, type, parent_id|null, parent?: { id, key, name }|null, description|null, sort_order, is_active, products_count, subcategories?, created_at }`
 
@@ -150,7 +150,7 @@ Six **fixed main categories**, each with a `key` that never changes: `human` ب�
 
 ### `GET /categories?parent_id={id}` [real] — Subcategories of one main category (`parent_id=0` = main only)
 
-### `GET /categories/{id}` [real] — Category edit dialog
+### `GET /categories/{id}` [real] — not used (the tree carries every field the edit dialogs need)
 
 ### `POST /categories` [real] — "إضافة فئة فرعية"
 
@@ -158,11 +158,11 @@ Body `{ name, parent_id, description?, sort_order? }`. The dashboard always send
 
 ### `PUT /categories/{id}` [real] — "حفظ الفئة"
 
-Body `{ name, parent_id?, description?, sort_order, is_active }`. On a main category only `name`, `description`, `sort_order`.
+Body `{ name, parent_id?, description|null, sort_order, is_active }`. A main category never sends `parent_id`; a subcategory always does (it can move to another main category, and its products follow).
 
 ### `DELETE /categories/{id}` [real] — "حذف الفئة"
 
-Subcategories only. 422 `validation_failed` with `errors.category` when it has products → dialog alert.
+Subcategories only. 422 `validation_failed` with `errors.category` when it has products → the server's message in the confirm dialog.
 
 ---
 

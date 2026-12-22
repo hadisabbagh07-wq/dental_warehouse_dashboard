@@ -50,9 +50,92 @@ export const SUBCATEGORIES = [
   subcategory(61, 'أجهزة قياس', M.medical_devices),
 ] as const;
 
-/** A product category by id (main or sub), as `Product.category`. */
+export interface FakeCategoryRow {
+  id: number;
+  /** Main categories only; `null` on subcategories. */
+  key: FakeMainCategory['key'] | null;
+  name: string;
+  /** `null` on main categories. */
+  parent_id: number | null;
+  description: string | null;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+const SEEDED = '2026-06-01T08:00:00+00:00';
+
+/** Descriptions of the six main categories as seeded in Postman v12. */
+const MAIN_DESCRIPTIONS: Record<FakeMainCategory['key'], string> = {
+  human: 'مستلزمات وأدوية الطب البشري',
+  labs: 'مستلزمات المخابر والتحاليل',
+  dental: 'مستلزمات طب الأسنان',
+  pharmacists: 'منتجات الصيدليات',
+  braces: 'مشدات ودعامات طبية',
+  medical_devices: 'أجهزة قياس وأجهزة طبية',
+};
+
+function seedRows(): FakeCategoryRow[] {
+  const mains = Object.values(M).map((main, index): FakeCategoryRow => ({
+    id: main.id,
+    key: main.key,
+    name: main.name,
+    parent_id: null,
+    description: MAIN_DESCRIPTIONS[main.key],
+    sort_order: index + 1,
+    is_active: true,
+    created_at: SEEDED,
+  }));
+  const subs = SUBCATEGORIES.map((sub): FakeCategoryRow => ({
+    id: sub.id,
+    key: null,
+    name: sub.name,
+    parent_id: sub.parent.id,
+    description: null,
+    sort_order: SUBCATEGORIES.filter((s) => s.parent.id === sub.parent.id).indexOf(sub) + 1,
+    is_active: true,
+    created_at: SEEDED,
+  }));
+  return [...mains, ...subs];
+}
+
+let rows = seedRows();
+
+const bySort = (a: FakeCategoryRow, b: FakeCategoryRow) => a.sort_order - b.sort_order || a.id - b.id;
+
+/** Mutable categories table (two levels: main → subcategory), reset between tests. */
+export const categoriesDb = {
+  find: (id: number) => rows.find((row) => row.id === id) ?? null,
+  mains: () => rows.filter((row) => row.parent_id === null).sort(bySort),
+  childrenOf: (id: number) => rows.filter((row) => row.parent_id === id).sort(bySort),
+  nextId: () => Math.max(...rows.map((row) => row.id)) + 1,
+  add(row: FakeCategoryRow) {
+    rows.push(row);
+  },
+  update(id: number, changes: Partial<Omit<FakeCategoryRow, 'id' | 'key'>>) {
+    rows = rows.map((row) => (row.id === id ? { ...row, ...changes } : row));
+  },
+  remove(id: number) {
+    rows = rows.filter((row) => row.id !== id);
+  },
+  reset() {
+    rows = seedRows();
+  },
+};
+
+/** A product category by id (main or sub), as `Product.category`, with its current names. */
 export function categoryById(id: number): FakeProductCategory | null {
-  const main = Object.values(M).find((c) => c.id === id);
-  if (main) return mainCategory(main);
-  return SUBCATEGORIES.find((c) => c.id === id) ?? null;
+  const row = categoriesDb.find(id);
+  if (!row) return null;
+  if (row.parent_id === null) {
+    return row.key === null ? null : { id: row.id, key: row.key, name: row.name, parent: null };
+  }
+  const parent = categoriesDb.find(row.parent_id);
+  if (!parent?.key) return null;
+  return {
+    id: row.id,
+    key: null,
+    name: row.name,
+    parent: { id: parent.id, key: parent.key, name: parent.name },
+  };
 }
