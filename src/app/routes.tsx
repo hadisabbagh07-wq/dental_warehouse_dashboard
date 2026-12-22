@@ -6,6 +6,8 @@ import { OverviewPage } from '@/features/overview/pages/overview-page';
 import { ProductDetailsPage } from '@/features/products/pages/product-details-page';
 import { EditProductPage, NewProductPage } from '@/features/products/pages/product-form-page';
 import { ProductsPage } from '@/features/products/pages/products-page';
+import { ProductStockPage } from '@/features/stock/pages/product-stock-page';
+import { StockPage } from '@/features/stock/pages/stock-page';
 import { AppShell } from './layout/app-shell';
 import { navItems } from './layout/nav-items';
 import { NotFoundPage } from './not-found-page';
@@ -24,6 +26,13 @@ const built: Record<string, RouteObject> = {
     ],
   },
   '/categories': { path: 'categories', element: <CategoriesPage /> },
+  '/stock': {
+    path: 'stock',
+    children: [
+      { index: true, element: <StockPage /> },
+      { path: ':id', element: <ProductStockPage /> },
+    ],
+  },
 };
 
 const pageRoutes: RouteObject[] = [

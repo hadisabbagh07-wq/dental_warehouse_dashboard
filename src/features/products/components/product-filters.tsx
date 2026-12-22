@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { capabilities } from '@/app/capabilities';
 import { ar } from '@/core/i18n/ar';
 import { CheckboxField } from '@/core/ui/checkbox-field';
 import { TextField } from '@/core/ui/field';
 import { SelectField } from '@/core/ui/select-field';
+import { useDebouncedText } from '@/core/ui/use-debounced-text';
 import type { CategoryTree } from '@/features/categories/api/schemas';
 import type { ProductFilters as Filters } from '../api/schemas';
 import { productsCopy } from '../copy';
@@ -14,31 +15,6 @@ interface ProductFiltersProps {
   filters: Filters;
   categories: CategoryTree | undefined;
   onChange: (changes: Partial<Filters>) => void;
-}
-
-/** Text typed in a filter reaches the URL (and the server) after a short pause. */
-function useDebouncedText(value: string, onCommit: (text: string) => void) {
-  const [text, setText] = useState(value);
-  // The URL changed from elsewhere (clear filters, back button): show it.
-  const [seen, setSeen] = useState(value);
-  if (seen !== value) {
-    setSeen(value);
-    setText(value);
-  }
-  const commit = useRef(onCommit);
-  useEffect(() => {
-    commit.current = onCommit;
-  });
-  useEffect(() => {
-    if (text === value) return undefined;
-    const timer = setTimeout(() => {
-      commit.current(text);
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [text, value]);
-  return [text, setText] as const;
 }
 
 /** Search, main category (6 keys), subcategory, manufacturer, status (BF-11) and low stock. */

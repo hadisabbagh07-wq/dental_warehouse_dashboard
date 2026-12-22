@@ -1,0 +1,65 @@
+import { z } from 'zod';
+import { intSchema } from '@/core/api';
+import { moneyPairSchema } from '@/core/money';
+
+const paginationSchema = z.object({
+  current_page: intSchema,
+  last_page: intSchema,
+  per_page: intSchema,
+  total: intSchema,
+});
+
+/** Known values; anything else becomes `unknown`, so a new backend type never crashes the page. */
+const known = <T extends string>(values: readonly [T, ...T[]]) =>
+  z
+    .string()
+    .transform((value): T | 'unknown' =>
+      (values as readonly string[]).includes(value) ? (value as T) : 'unknown',
+    );
+
+/** `StockMovement` (docs/api_contract.md §4). `quantity` is signed: sales are negative. */
+export const stockMovementSchema = z.object({
+  id: intSchema,
+  product: z.object({ id: intSchema, name: z.string(), stock_quantity: intSchema }),
+  user: z.object({ id: intSchema, name: z.string() }).nullable(),
+  quantity: intSchema,
+  type: known(['purchase', 'sale']),
+  source: known(['manual', 'purchase', 'invoice']),
+  invoice_id: intSchema.nullable(),
+  purchase_invoice_id: intSchema.nullable(),
+  note: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export const stockMovementPageSchema = z.object({
+  items: z.array(stockMovementSchema),
+  pagination: paginationSchema,
+});
+
+/**
+ * `POST /products/{id}/stock`. v12 only adds stock (`type: "purchase"`, quantity > 0); other
+ * types and negative quantities are BF-10. The required reason is sent as `note`.
+ */
+export const stockAdjustRequestSchema = z.object({
+  quantity: z.number().int().positive(),
+  type: z.literal('purchase'),
+  note: z.string().min(1),
+});
+
+/** `GET /reports/inventory` (docs/api_contract.md §9). */
+export const inventorySchema = z.object({
+  products_total: intSchema,
+  products_active: intSchema,
+  low_stock_count: intSchema,
+  out_of_stock_count: intSchema,
+  stock_value: z.object({
+    at_cost: moneyPairSchema,
+    at_first_price: moneyPairSchema,
+    at_second_price: moneyPairSchema,
+  }),
+});
+
+export type StockMovement = z.infer<typeof stockMovementSchema>;
+export type StockMovementPage = z.infer<typeof stockMovementPageSchema>;
+export type StockAdjustRequest = z.input<typeof stockAdjustRequestSchema>;
+export type Inventory = z.infer<typeof inventorySchema>;

@@ -219,11 +219,11 @@ JSON: `name, product_code, manufacturer, category_id, cost_price, first_price, s
 
 ### `POST /products/{id}/stock` [real] — Stock adjustment dialog
 
-Body `{ quantity, type: "purchase", note? }`. 201 → `StockMovement`. Other types and negative quantities: BF-10. Goods bought go through purchases (§5).
+Body `{ quantity, type: "purchase", note? }`. 201 → `StockMovement`. The dashboard's "إضافة كمية" always sends `type: "purchase"` and makes the reason **required**, sent as `note` (Saleh, 2026-12-22). Other types, negative quantities (decrease) and a separate `reason` field: BF-10. Goods bought from a supplier go through purchases (§5).
 
 ### `GET /stock-movements` [real] — Stock page (movements), product history
 
-Query `product_id?, page, per_page`. Paged `StockMovement[]`.
+Query `product_id?, page, per_page`. Used on `/stock/{productId}`. Paged `StockMovement[]`.
 `StockMovement = { id, product: { id, name, stock_quantity }, user: { id, name }, quantity /* signed: sales are negative */, type, source, invoice_id|null, purchase_invoice_id|null, note|null, created_at }`
 
 ---
