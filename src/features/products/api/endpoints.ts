@@ -3,4 +3,5 @@ export const productEndpoints = {
   list: '/products',
   create: '/products',
   one: (id: number) => `/products/${String(id)}`,
+  byCode: (code: string) => `/products/barcode/${encodeURIComponent(code)}`,
 } as const;

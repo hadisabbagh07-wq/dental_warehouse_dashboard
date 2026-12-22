@@ -252,11 +252,11 @@ Query `page, per_page, search` (purchase number, supplier, supplier invoice numb
 ### `POST /purchases` [real] — "حفظ فاتورة الشراء"
 
 Body `{ supplier_name, supplier_invoice_number?, purchased_at?` (default today, not in the future) `, currency: usd|syp` (all prices of the request) `, update_cost_price?` (default `true`: the product's cost becomes `unit_cost`) `, notes?, items: [{ product_id | barcode, quantity, unit_cost, first_price?, second_price? }] }`.
-Prices are the exact decimal strings typed. Stock goes up (movement `type=purchase`, `source=purchase`). 201 → `Purchase`; totals come from the server. The supplier is free text (`supplier_name`): there is no suppliers endpoint.
+Prices are the exact decimal strings typed; the form sends `product_id` (lines are picked from `GET /products?search=` or `GET /products/barcode/{code}`), leaves the optional new prices out when empty and refuses 0. 422 keys like `items.2.unit_cost` are mapped to that line. Stock goes up (movement `type=purchase`, `source=purchase`). 201 → `Purchase`; totals come from the server. The supplier is free text (`supplier_name`): there is no suppliers endpoint.
 
 ### `POST /purchases/{id}/cancel` [real] — "إلغاء فاتورة الشراء" (super admin)
 
-No body in v12. Removes the purchased quantities from stock again (`422 insufficient_stock` if already sold) and restores the previous cost price if nobody changed it since. The confirmation names the purchase number and the effect.
+No body in v12. Removes the purchased quantities from stock again (`422 insufficient_stock` if already sold) and restores the previous cost price if nobody changed it since. The confirmation names the purchase number and the effect. The dashboard lists every line with the quantity it removes; after a refusal (422 / 403) only "تراجع" stays, the server's message is shown, and nothing is retried.
 
 ---
 

@@ -1,4 +1,5 @@
 import { productsDb } from './products';
+import { purchasesDb } from './purchases';
 
 /** `StockMovement` row (docs/api_contract.md §4). `quantity` is signed: sales are negative. */
 export interface FakeStockMovement {
@@ -24,13 +25,21 @@ const WORKER = { id: 3, name: 'سامر (وركر)' };
 function seed(): FakeStockMovement[] {
   const rows: FakeStockMovement[] = [];
   let id = 1;
+  const purchases = purchasesDb.all();
+  // Quantities still in stock from seeded (final) purchases come out of the opening balance.
+  const bought = (productId: number) =>
+    purchases
+      .filter((purchase) => purchase.status === 'final')
+      .flatMap((purchase) => purchase.lines)
+      .filter((line) => line.product_id === productId)
+      .reduce((total, line) => total + line.quantity, 0);
   for (const product of productsDb.all()) {
     const sold = product.id % 3 === 0 ? 0 : (product.id % 4) + 1;
     rows.push({
       id: id++,
       product_id: product.id,
       user: ADMIN,
-      quantity: product.stock_quantity + sold * 2,
+      quantity: product.stock_quantity + sold * 2 - bought(product.id),
       type: 'purchase',
       source: 'manual',
       invoice_id: null,
@@ -56,6 +65,35 @@ function seed(): FakeStockMovement[] {
         note: `فاتورة INV-202612-${String(invoiceId).padStart(5, '0')}`,
         created_at: `${day}T10:30:00+00:00`,
       });
+    }
+  }
+  for (const purchase of [...purchases].reverse()) {
+    for (const line of purchase.lines) {
+      const base = {
+        product_id: line.product_id,
+        type: 'purchase' as const,
+        source: 'purchase' as const,
+        invoice_id: null,
+        purchase_invoice_id: purchase.id,
+      };
+      rows.push({
+        ...base,
+        id: id++,
+        user: purchase.user,
+        quantity: line.quantity,
+        note: `فاتورة شراء ${purchase.purchase_number}`,
+        created_at: purchase.created_at,
+      });
+      if (purchase.cancelled_at !== null && purchase.cancelled_by !== null) {
+        rows.push({
+          ...base,
+          id: id++,
+          user: purchase.cancelled_by,
+          quantity: -line.quantity,
+          note: `إلغاء فاتورة شراء ${purchase.purchase_number}`,
+          created_at: purchase.cancelled_at,
+        });
+      }
     }
   }
   return rows;

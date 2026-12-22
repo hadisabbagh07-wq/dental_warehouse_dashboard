@@ -1,6 +1,7 @@
 import { categoriesDb } from './db/categories';
 import { exchangeRatesDb } from './db/exchange-rates';
 import { productsDb } from './db/products';
+import { purchasesDb } from './db/purchases';
 import { stockMovementsDb } from './db/stock-movements';
 import { authDb } from './db/users';
 
@@ -10,5 +11,6 @@ export function resetFakeDb(): void {
   categoriesDb.reset();
   exchangeRatesDb.reset();
   productsDb.reset();
+  purchasesDb.reset();
   stockMovementsDb.reset();
 }

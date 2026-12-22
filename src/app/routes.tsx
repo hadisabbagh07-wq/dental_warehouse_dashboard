@@ -6,6 +6,9 @@ import { OverviewPage } from '@/features/overview/pages/overview-page';
 import { ProductDetailsPage } from '@/features/products/pages/product-details-page';
 import { EditProductPage, NewProductPage } from '@/features/products/pages/product-form-page';
 import { ProductsPage } from '@/features/products/pages/products-page';
+import { NewPurchasePage } from '@/features/purchases/pages/new-purchase-page';
+import { PurchaseDetailsPage } from '@/features/purchases/pages/purchase-details-page';
+import { PurchasesPage } from '@/features/purchases/pages/purchases-page';
 import { ProductStockPage } from '@/features/stock/pages/product-stock-page';
 import { StockPage } from '@/features/stock/pages/stock-page';
 import { AppShell } from './layout/app-shell';
@@ -31,6 +34,9 @@ const built: Record<string, RouteObject> = {
     children: [
       { index: true, element: <StockPage /> },
       { path: ':id', element: <ProductStockPage /> },
+      { path: 'purchases', element: <PurchasesPage /> },
+      { path: 'purchases/new', element: <NewPurchasePage /> },
+      { path: 'purchases/:id', element: <PurchaseDetailsPage /> },
     ],
   },
 };

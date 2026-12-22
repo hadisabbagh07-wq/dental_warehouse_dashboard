@@ -3,6 +3,7 @@ import { HttpCategoriesRepo } from '@/features/categories/repo/HttpCategoriesRep
 import { HttpDebtsRepo } from '@/features/debts/repo/HttpDebtsRepo';
 import { HttpExchangeRatesRepo } from '@/features/exchange-rates/repo/HttpExchangeRatesRepo';
 import { HttpProductsRepo } from '@/features/products/repo/HttpProductsRepo';
+import { HttpPurchasesRepo } from '@/features/purchases/repo/HttpPurchasesRepo';
 import { HttpReportsRepo } from '@/features/reports/repo/HttpReportsRepo';
 import { HttpStockRepo } from '@/features/stock/repo/HttpStockRepo';
 import { apiClient } from './api';
@@ -17,6 +18,7 @@ export const repos = {
   debts: new HttpDebtsRepo(apiClient),
   exchangeRates: new HttpExchangeRatesRepo(apiClient),
   products: new HttpProductsRepo(apiClient),
+  purchases: new HttpPurchasesRepo(apiClient),
   reports: new HttpReportsRepo(apiClient),
   stock: new HttpStockRepo(apiClient),
 };

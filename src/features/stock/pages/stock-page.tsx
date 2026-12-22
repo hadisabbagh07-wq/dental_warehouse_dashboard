@@ -1,12 +1,14 @@
 import { PackageSearch, SearchX } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { stockSections } from '@/app/layout/stock-sections';
 import { isApiError } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
 import { Button } from '@/core/ui/button';
 import { Card } from '@/core/ui/card';
 import { CheckboxField } from '@/core/ui/checkbox-field';
 import { TextField } from '@/core/ui/field';
+import { LinkTabs } from '@/core/ui/link-tabs';
 import { PageHeader } from '@/core/ui/page-header';
 import { Pagination } from '@/core/ui/pagination';
 import { Skeleton } from '@/core/ui/skeleton';
@@ -131,6 +133,7 @@ export function StockPage() {
   return (
     <>
       <PageHeader title={copy.title} />
+      <LinkTabs label={ar.stockSections.label} tabs={stockSections} />
       <InventoryTiles />
       <Card className="flex flex-col gap-6">
         <div role="search" aria-label={copy.filtersLabel} className="flex items-end gap-6">
