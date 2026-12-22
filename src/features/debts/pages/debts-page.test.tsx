@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { fail } from '@/fake/handlers/envelope';
 import { authDb, fakeUsers } from '@/fake/db/users';
@@ -26,6 +27,10 @@ const rowWith = (number: string) => {
 };
 
 describe('DebtsPage (Phase 6)', () => {
+  beforeEach(() => {
+    capabilities.debtAging = true;
+  });
+
   it('shows the server’s totals, aging buckets and the biggest debtors first', async () => {
     renderAsSuperAdmin('/debts');
     const summary = await screen.findByRole('region', { name: copy.summary.label });

@@ -59,11 +59,17 @@ export const ar = {
   },
   api: {
     network: 'تعذّر الاتصال بالخادم. تحقّق من الإنترنت ثم حاول مرة أخرى.',
+    /** Title + help when no answer came back (offline, server down, or CORS blocked the request). */
+    networkTitle: 'تعذّر الاتصال بالخادم',
+    networkHelp: (host: string) =>
+      `لم يصل أي ردّ من ${host}. تحقّق من الإنترنت وأن الخادم يعمل، وأنه يسمح بطلبات هذه اللوحة (إعداد CORS)، ثم حاول مرة أخرى.`,
     invalidResponse: 'وصل ردّ غير متوقع من الخادم. حاول مرة أخرى، وإذا تكرر الخطأ تواصل مع الدعم الفني.',
   },
   currency: {
     syp: 'ل.س',
   },
+  /** A feature the real API doesn't have yet (capabilities.ts). */
+  unavailable: 'غير متاح بعد من الخادم.',
   /** v12 `method` values; an unknown method is shown as the server sent it. */
   paymentMethods: {
     cash: 'نقداً',

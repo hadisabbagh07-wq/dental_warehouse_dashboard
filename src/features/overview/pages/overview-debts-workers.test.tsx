@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { repos } from '@/app/repos';
 import { appRoutes } from '@/app/routes';
 import { daysSince, thisMonth } from '@/core/dates';
@@ -31,6 +32,10 @@ function card(title: string) {
 }
 
 describe('OverviewPage – debts', () => {
+  beforeEach(() => {
+    capabilities.debtAging = true;
+  });
+
   it('shows the server total, aging buckets and the biggest debtors', async () => {
     signIn();
     const [summary, debtors] = await Promise.all([repos.debts.summary(), repos.debts.topDebtors(4)]);
@@ -113,6 +118,10 @@ describe('OverviewPage – debts', () => {
 });
 
 describe('OverviewPage – workers', () => {
+  beforeEach(() => {
+    capabilities.sellerShareAndEdits = true;
+  });
+
   it('shows each worker with server invoices, sales, share and price edits', async () => {
     signIn();
     const sellers = await repos.reports.sellers(thisMonth(new Date()));
@@ -150,6 +159,10 @@ describe('OverviewPage – workers', () => {
 });
 
 describe('OverviewPage – rate history', () => {
+  beforeEach(() => {
+    capabilities.rateChange = true;
+  });
+
   it('shows the current rate, the server change and the latest changes', async () => {
     signIn();
     renderOverview();

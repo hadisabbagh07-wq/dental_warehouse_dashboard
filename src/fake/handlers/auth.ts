@@ -1,5 +1,5 @@
-import { delay, http, type HttpHandler } from 'msw';
-import { authDb, SLOW_LOGIN_EMAIL, usersDb } from '../db/users';
+import { delay, http, HttpResponse, type HttpHandler } from 'msw';
+import { authDb, SLOW_LOGIN_EMAIL, UNREACHABLE_LOGIN_EMAIL, usersDb } from '../db/users';
 import { API, bearerToken, fail, ok } from './envelope';
 import { UNAUTHENTICATED } from './session';
 
@@ -10,6 +10,7 @@ export const authHandlers: HttpHandler[] = [
     const password = typeof body.password === 'string' ? body.password : '';
 
     if (email === SLOW_LOGIN_EMAIL) await delay('infinite');
+    if (email === UNREACHABLE_LOGIN_EMAIL) return HttpResponse.error();
     if (authDb.isThrottled()) {
       return fail(429, 'too_many_requests', 'طلبات كثيرة جداً، انتظر قليلاً ثم حاول مجدداً.');
     }
