@@ -40,10 +40,11 @@ test.describe('invoices (Phase 5)', () => {
     await signIn(page);
     await page.goto('/invoices/6');
     await expect(page.getByText('RET-202612-00001')).toBeVisible();
+    await expect(page.getByText('انتقل الرصيد إلى الفاتورة')).toBeVisible();
     await settle(page);
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('invoice-replaced.png', { fullPage: true });
-    await page.getByRole('link', { name: 'INV-202612-00007' }).click();
+    await page.getByRole('link', { name: 'INV-202612-00007' }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'INV-202612-00007' })).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });

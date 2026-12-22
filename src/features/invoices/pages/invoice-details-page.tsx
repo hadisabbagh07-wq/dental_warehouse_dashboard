@@ -177,7 +177,7 @@ export function InvoiceDetailsPage() {
         description={
           <span className="flex flex-wrap items-center gap-2">
             <InvoiceStatusPill invoice={data} />
-            {data.status !== 'cancelled' && <PaymentPill payment={data.payment} />}
+            {data.status === 'final' && <PaymentPill payment={data.payment} />}
           </span>
         }
         actions={

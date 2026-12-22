@@ -61,12 +61,26 @@ describe('InvoiceDetailsPage (Phase 5)', () => {
   it('shows returns, the replacement link and no actions on a replaced invoice', async () => {
     renderAsSuperAdmin('/invoices/6');
     await lines();
-    expect(screen.getByRole('link', { name: 'INV-202612-00007' })).toHaveAttribute('href', '/invoices/7');
+    expect(screen.getAllByRole('link', { name: 'INV-202612-00007' })[0]).toHaveAttribute('href', '/invoices/7');
     expect(screen.getByText(copy.returned(1))).toBeVisible();
     expect(await screen.findByText('RET-202612-00001')).toBeVisible();
     expect(screen.getByText('إبر تخدير 27G × 1')).toBeVisible();
     expect(screen.queryByRole('button', { name: actions.cancel })).toBeNull();
     expect(screen.queryByRole('button', { name: actions.editPrices })).toBeNull();
+  });
+
+  it('a replaced invoice shows where its balance went, never a remaining amount or a payment badge', async () => {
+    renderAsSuperAdmin('/invoices/6');
+    await lines();
+    const moved = screen.getByText(copy.balanceMoved, { exact: false });
+    expect(moved).toHaveTextContent(`${copy.balanceMoved} INV-202612-00007`);
+    expect(within(moved).getByRole('link', { name: 'INV-202612-00007' })).toHaveAttribute(
+      'href',
+      '/invoices/7',
+    );
+    expect(moved.textContent).not.toContain('$');
+    expect(screen.queryByText(invoicesCopy.payment.unpaid)).toBeNull();
+    expect(screen.queryByText('$93.00', { selector: 'dd *' })).toBeNull();
   });
 
   it('cancel: reason required, server refusal shown, payments voided, then cancelled', async () => {

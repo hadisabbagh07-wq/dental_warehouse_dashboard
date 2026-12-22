@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { formatDateTime } from '@/core/dates';
 import { Card, CardHeader } from '@/core/ui/card';
 import { Money } from '@/core/ui/money';
@@ -10,8 +11,10 @@ const copy = invoicesCopy.details;
 
 const methodName = (method: string) => invoicesCopy.methods[method] ?? method;
 
-/** Paid / due from the server, then every payment on this invoice (voided ones marked). */
+/** Paid / due (or where a replaced invoice's balance went), then every payment on this invoice (voided ones marked). */
 export function InvoicePayments({ invoice }: { invoice: Invoice }) {
+  // A replaced invoice's balance lives on its replacement: never show it as still owed here.
+  const replacement = invoice.status === 'replaced' ? invoice.reissue.replaced_by : null;
   return (
     <Card>
       <CardHeader title={copy.payments} />
@@ -22,12 +25,27 @@ export function InvoicePayments({ invoice }: { invoice: Invoice }) {
             <MoneyStack value={invoice.payment.paid} strong />
           </dd>
         </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-sm text-muted">{copy.due}</dt>
-          <dd>
-            <MoneyStack value={invoice.payment.due} strong />
-          </dd>
-        </div>
+        {replacement === null ? (
+          <div className="flex flex-col gap-1">
+            <dt className="text-sm text-muted">{copy.due}</dt>
+            <dd>
+              <MoneyStack value={invoice.payment.due} strong />
+            </dd>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <dt className="text-sm text-muted">{copy.due}</dt>
+            <dd className="text-sm font-semibold text-ink">
+              {copy.balanceMoved}{' '}
+              <Link
+                to={`/invoices/${String(replacement.id)}`}
+                className="text-primary-strong hover:underline"
+              >
+                <bdi dir="ltr">{replacement.invoice_number}</bdi>
+              </Link>
+            </dd>
+          </div>
+        )}
         <div className="flex flex-col gap-1">
           <dt className="text-sm text-muted">{copy.returnedTotal}</dt>
           <dd>

@@ -68,7 +68,8 @@ export function InvoicesTable({ invoices }: { invoices: readonly InvoiceSummary[
               <td className="py-3">
                 <span className="flex flex-col items-start gap-1">
                   <InvoiceStatusPill invoice={invoice} />
-                  {invoice.status !== 'cancelled' && <PaymentPill payment={invoice.payment} />}
+                  {/* Cancelled and replaced invoices carry no balance of their own. */}
+                  {invoice.status === 'final' && <PaymentPill payment={invoice.payment} />}
                 </span>
               </td>
             </tr>

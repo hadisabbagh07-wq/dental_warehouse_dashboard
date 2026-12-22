@@ -39,6 +39,9 @@ describe('InvoicesPage (Phase 5)', () => {
     );
     expect(rows[6]?.textContent).toContain('ملغاة');
     expect(rows[6]?.textContent).not.toContain('غير مدفوعة');
+    // replaced (balance moved to INV-…07): no payment badge either.
+    expect(rows[8]?.textContent).toContain('مستبدلة بفاتورة جديدة');
+    expect(rows[8]?.textContent).not.toContain('غير مدفوعة');
     expect(rows[13]?.textContent).toContain('متأخرة');
     // partial (old data, handoff [3]) shows the server's own summary, never a label of ours.
     expect(rows[9]?.textContent).toContain('دفع 50 من 107.50 $');

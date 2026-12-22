@@ -61,6 +61,7 @@ export const invoicesCopy = {
     due: 'المتبقي',
     returnedTotal: 'قيمة المرتجع',
     payments: 'الدفعات',
+    balanceMoved: 'انتقل الرصيد إلى الفاتورة',
     paymentsEmpty: 'لا توجد دفعات على هذه الفاتورة.',
     paidAt: 'التاريخ',
     method: 'الطريقة',
