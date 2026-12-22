@@ -84,6 +84,9 @@ export const ar = {
     from: 'السعر الحالي',
     to: 'السعر الجديد',
     change: (from: string, to: string) => `من ${from} إلى ${to} ل.س`,
+    /** Typo guard: the new rate is more than 10% away from the current one (never blocks). */
+    typo: (higher: boolean, percent: string) =>
+      `السعر الجديد ${higher ? 'أعلى' : 'أقل'} من الحالي بـ ${percent}%. تأكد من الرقم.`,
     back: 'تعديل الرقم',
     save: 'اعتماد السعر الجديد',
   },

@@ -69,6 +69,38 @@ describe('ExchangeRatePage (Phase 8)', () => {
     expect(await screen.findByText('13,500 ل.س')).toBeVisible();
   });
 
+  it('warns (never blocks) when the new rate is more than 10% away: 1,350 instead of 13,500', async () => {
+    let calls = 0;
+    server.use(
+      http.post('*/exchange-rates', () => {
+        calls += 1;
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin();
+    await rows();
+    await user.click(screen.getByRole('button', { name: copy.page.edit }));
+    const dialog = await screen.findByRole('dialog', { name: ar.rate.dialogTitle });
+    // 13,250 is 1.92% away: no warning.
+    await user.type(within(dialog).getByLabelText(ar.rate.field), '13250');
+    await user.click(within(dialog).getByRole('button', { name: ar.rate.review }));
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: ar.rate.back }));
+    const field = within(dialog).getByLabelText(ar.rate.field);
+    await user.clear(field);
+    await user.type(field, '1300');
+    await user.click(within(dialog).getByRole('button', { name: ar.rate.review }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(ar.rate.typo(false, '90'));
+    const save = within(dialog).getByRole('button', { name: ar.rate.save });
+    expect(save).toBeEnabled();
+    await user.click(save);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(calls).toBe(1);
+  });
+
   it('shows an error with retry when the history fails', async () => {
     server.use(http.get('*/exchange-rates', () => fail(500, 'server_error', 'تعذر جلب السجل.')));
     renderAsSuperAdmin();

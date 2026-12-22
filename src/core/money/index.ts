@@ -1,4 +1,5 @@
 export { type Decimal, InvalidDecimalError, isDecimal, signOf, toDecimal } from './decimal';
+export { type RateChange, rateChange } from './rate-change';
 export { roundHalfUp } from './round';
 export {
   formatDecimal,

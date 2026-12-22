@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { isApiError } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
-import { type Decimal, formatRate, SYP_SUFFIX, toDecimal } from '@/core/money';
+import { type Decimal, formatRate, rateChange, SYP_SUFFIX, toDecimal } from '@/core/money';
 import { Alert } from './alert';
 import { Button } from './button';
 import { Dialog } from './dialog';
@@ -78,6 +78,7 @@ export function RateChangeDialog({ open, current, onClose, onSave, saving, onSav
 
   const from = formatRate(current);
   const to = typed === null ? '' : formatRate(toDecimal(typed));
+  const guard = typed === null ? null : rateChange(current, toDecimal(typed));
 
   return (
     <Dialog
@@ -109,6 +110,9 @@ export function RateChangeDialog({ open, current, onClose, onSave, saving, onSav
       ) : (
         <div className="flex flex-col gap-4">
           {formError !== null && <Alert tone="danger">{formError}</Alert>}
+          {guard?.large === true && (
+            <Alert tone="warning">{copy.typo(guard.direction === 'up', guard.percent)}</Alert>
+          )}
           <div
             className="flex items-center justify-between gap-4 rounded-tile bg-surface-alt p-4"
             role="group"

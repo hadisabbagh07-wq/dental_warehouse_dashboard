@@ -29,6 +29,20 @@ test.describe('exchange rate (Phase 8)', () => {
     await settle(page);
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('rate-confirm.png');
+    await expect(dialog.getByRole('alert')).toBeHidden();
+    // Typo guard: a missing zero is more than 10% away, so a warning shows (it never blocks).
+    await dialog.getByRole('button', { name: 'تعديل الرقم' }).click();
+    await dialog.getByLabel('سعر الدولار الجديد (ل.س)').fill('1350');
+    await dialog.getByRole('button', { name: 'مراجعة التغيير' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'السعر الجديد أقل من الحالي بـ 89.62%. تأكد من الرقم.',
+    );
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('rate-confirm-typo.png');
+    await dialog.getByRole('button', { name: 'تعديل الرقم' }).click();
+    await dialog.getByLabel('سعر الدولار الجديد (ل.س)').fill('13500');
+    await dialog.getByRole('button', { name: 'مراجعة التغيير' }).click();
     await dialog.getByRole('button', { name: 'اعتماد السعر الجديد' }).click();
     await expect(dialog).toBeHidden();
     const first = page
