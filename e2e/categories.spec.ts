@@ -50,16 +50,17 @@ test.describe('categories (Phase 3)', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test("deleting a subcategory with products shows the server's message", async ({ page }) => {
+  test('a subcategory with products cannot be deleted: the icon is disabled with the reason', async ({
+    page,
+  }) => {
     await openCategories(page);
-    await page.getByRole('button', { name: 'حذف حشوات' }).click();
-    const dialog = page.getByRole('dialog', { name: 'حذف «حشوات»؟' });
-    await dialog.getByRole('button', { name: 'حذف حشوات' }).click();
-    await expect(dialog.getByRole('alert')).toHaveText(
-      'لا يمكن حذف فئة فيها منتجات، انقل المنتجات لفئة ثانية أولاً.',
-    );
-    await page.mouse.move(0, 0);
+    const remove = page.getByRole('button', { name: 'حذف حشوات' });
+    await expect(remove).toHaveAttribute('aria-disabled', 'true');
+    await remove.focus();
+    await expect(page.getByRole('tooltip', { name: 'انقل منتجاتها أولاً' })).toBeVisible();
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('category-delete-blocked.png');
+    await remove.click({ force: true });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });

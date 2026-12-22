@@ -14,6 +14,7 @@ export const categoriesCopy = {
     addSub: 'إضافة فئة فرعية',
     editSubLabel: (name: string) => `تعديل ${name}`,
     deleteSubLabel: (name: string) => `حذف ${name}`,
+    deleteBlocked: 'انقل منتجاتها أولاً',
     noSubs: 'لا توجد فئات فرعية بعد. أضف واحدة لتصنيف منتجات هذه الفئة.',
     emptyTitle: 'لا توجد فئات',
     emptyBody: 'لم يرسل الخادم الفئات الرئيسية الست. أعد المحاولة بعد قليل.',

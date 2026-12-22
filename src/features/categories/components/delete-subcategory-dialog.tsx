@@ -21,15 +21,19 @@ export function DeleteSubcategoryDialog({ subcategory, onClose }: DeleteSubcateg
   const remove = useDeleteCategory();
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
+  // After the server refuses (422), deleting again cannot work: only "إلغاء" stays.
+  const [refused, setRefused] = useState(false);
   const [shown, setShown] = useState(subcategory);
   if (subcategory !== null && subcategory !== shown) {
     setShown(subcategory);
     setError(null);
+    setRefused(false);
   }
 
   const close = () => {
     if (remove.isPending) return;
     setError(null);
+    setRefused(false);
     onClose();
   };
 
@@ -41,8 +45,10 @@ export function DeleteSubcategoryDialog({ subcategory, onClose }: DeleteSubcateg
       toast.success(message);
       onClose();
     } catch (failure) {
-      if (isApiError(failure)) setError(failure.fieldErrors['category']?.[0] ?? failure.message);
-      else setError(ar.api.invalidResponse);
+      if (isApiError(failure)) {
+        setError(failure.fieldErrors['category']?.[0] ?? failure.message);
+        setRefused(failure.is(422));
+      } else setError(ar.api.invalidResponse);
     }
   };
 
@@ -61,7 +67,12 @@ export function DeleteSubcategoryDialog({ subcategory, onClose }: DeleteSubcateg
           <Button variant="secondary" disabled={remove.isPending} onClick={close}>
             {ar.common.cancel}
           </Button>
-          <Button variant="danger" loading={remove.isPending} onClick={() => void confirm()}>
+          <Button
+            variant="danger"
+            loading={remove.isPending}
+            disabled={refused}
+            onClick={() => void confirm()}
+          >
             {copy.confirm(name)}
           </Button>
         </div>

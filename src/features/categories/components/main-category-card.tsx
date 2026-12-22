@@ -4,6 +4,7 @@ import { priceNames } from '@/core/pricing';
 import { Button } from '@/core/ui/button';
 import { Card } from '@/core/ui/card';
 import { Pill } from '@/core/ui/pill';
+import { Tooltip } from '@/core/ui/tooltip';
 import type { MainCategory, Subcategory } from '../api/schemas';
 import { categoriesCopy } from '../copy';
 
@@ -106,17 +107,34 @@ export function MainCategoryCard({
                     >
                       <Pencil className="size-4" aria-hidden="true" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="iconSm"
-                      className="text-danger-text hover:bg-danger-tint"
-                      aria-label={copy.deleteSubLabel(sub.name)}
-                      onClick={() => {
-                        onDeleteSub(sub);
-                      }}
-                    >
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    </Button>
+                    {sub.products_count > 0 ? (
+                      <Tooltip text={copy.deleteBlocked}>
+                        {(describedBy) => (
+                          <Button
+                            variant="ghost"
+                            size="iconSm"
+                            className="text-muted hover:bg-transparent aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                            aria-label={copy.deleteSubLabel(sub.name)}
+                            aria-disabled="true"
+                            aria-describedby={describedBy}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        )}
+                      </Tooltip>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="iconSm"
+                        className="text-danger-text hover:bg-danger-tint"
+                        aria-label={copy.deleteSubLabel(sub.name)}
+                        onClick={() => {
+                          onDeleteSub(sub);
+                        }}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </Button>
+                    )}
                   </span>
                 </td>
               </tr>

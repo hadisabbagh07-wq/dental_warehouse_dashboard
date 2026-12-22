@@ -31,6 +31,21 @@ function captureBody(method: 'post' | 'put', path: string) {
   return seen;
 }
 
+const HAS_PRODUCTS = 'لا يمكن حذف فئة فيها منتجات، انقل المنتجات لفئة ثانية أولاً.';
+
+function addEmptySubcategory() {
+  categoriesDb.add({
+    id: 90,
+    key: null,
+    name: 'فئة فارغة',
+    parent_id: 6,
+    description: null,
+    sort_order: 9,
+    is_active: true,
+    created_at: '2026-12-16T07:00:00+00:00',
+  });
+}
+
 const card = async (name: string) => screen.findByRole('region', { name });
 
 describe('CategoriesPage (Phase 3)', () => {
@@ -41,7 +56,7 @@ describe('CategoriesPage (Phase 3)', () => {
     expect(dental).toHaveTextContent('اسما السعرينطبيبطالب');
     expect(dental).toHaveTextContent('المنتجات: 7');
     const rows = within(within(dental).getByRole('table')).getAllByRole('row');
-    expect(rows.map((row) => row.textContent)).toEqual([
+    expect(rows.map((row) => row.textContent.replace(copy.page.deleteBlocked, ''))).toEqual([
       'الفئة الفرعيةالمنتجاتالحالةإجراءات',
       'حشوات3نشطة',
       'سنابل1نشطة',
@@ -121,29 +136,37 @@ describe('CategoriesPage (Phase 3)', () => {
     });
   });
 
-  it("blocks deleting a subcategory that has products with the server's message", async () => {
+  it('disables the delete icon of a subcategory that has products, with the reason', async () => {
     const user = userEvent.setup();
     renderAsSuperAdmin('/categories');
-    await user.click(await screen.findByRole('button', { name: copy.page.deleteSubLabel('حشوات') }));
-    const dialog = await screen.findByRole('dialog', { name: copy.remove.title('حشوات') });
-    await user.click(within(dialog).getByRole('button', { name: copy.remove.confirm('حشوات') }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'لا يمكن حذف فئة فيها منتجات، انقل المنتجات لفئة ثانية أولاً.',
+    const remove = await screen.findByRole('button', { name: copy.page.deleteSubLabel('حشوات') });
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    expect(remove).toHaveAccessibleDescription(copy.page.deleteBlocked);
+    await user.click(remove);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it("shows the server's refusal (a race: products were added meanwhile) and disables deleting again", async () => {
+    addEmptySubcategory();
+    server.use(
+      http.delete('*/categories/:id', () =>
+        fail(422, 'validation_failed', HAS_PRODUCTS, { category: [HAS_PRODUCTS] }),
+      ),
     );
-    expect(categoriesDb.find(11)).not.toBeNull();
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/categories');
+    await user.click(await screen.findByRole('button', { name: copy.page.deleteSubLabel('فئة فارغة') }));
+    const dialog = await screen.findByRole('dialog', { name: copy.remove.title('فئة فارغة') });
+    const confirm = within(dialog).getByRole('button', { name: copy.remove.confirm('فئة فارغة') });
+    await user.click(confirm);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(HAS_PRODUCTS);
+    expect(confirm).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'إلغاء' })).toBeEnabled();
+    expect(categoriesDb.find(90)).not.toBeNull();
   });
 
   it('deletes an empty subcategory after confirming', async () => {
-    categoriesDb.add({
-      id: 90,
-      key: null,
-      name: 'فئة فارغة',
-      parent_id: 6,
-      description: null,
-      sort_order: 9,
-      is_active: true,
-      created_at: '2026-12-16T07:00:00+00:00',
-    });
+    addEmptySubcategory();
     const user = userEvent.setup();
     renderAsSuperAdmin('/categories');
     await user.click(await screen.findByRole('button', { name: copy.page.deleteSubLabel('فئة فارغة') }));
