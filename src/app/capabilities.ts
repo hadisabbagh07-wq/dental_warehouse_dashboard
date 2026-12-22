@@ -13,8 +13,6 @@ export const capabilities = {
   invoiceDateAndPaymentFilters: env.useFakeData,
   /** `DELETE /invoices/{id}/items/{item}` — handoff "Also open". */
   removeInvoiceLine: env.useFakeData,
-  /** Customer `type` (field, column, `?type=` filter) instead of v12 `price_tier` — handoff [10]. */
-  customerType: env.useFakeData,
   /** `GET /customers?has_debt=1|0` and `debt` on each list row — BF-37. */
   customerDebt: env.useFakeData,
   /** `POST /users/{id}/password` (the super admin sets a user's password) — BF-20. */

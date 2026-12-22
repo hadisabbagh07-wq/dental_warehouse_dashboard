@@ -1,4 +1,5 @@
 import { http, type HttpHandler } from 'msw';
+import { toIsoDate } from '@/core/dates';
 import { productsDb } from '../db/products';
 import { type FakePurchase, type FakePurchaseLine, purchasesDb } from '../db/purchases';
 import { stockMovementsDb } from '../db/stock-movements';
@@ -13,7 +14,8 @@ const STATUS_LABEL = { final: 'مُدخلة للمستودع', cancelled: 'مل�
 const PRICE = /^\d{1,9}(\.\d{1,4})?$/;
 
 const timestamp = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00');
-const today = () => new Date().toISOString().slice(0, 10);
+/** Today in Damascus, like the server and the form's default date (not UTC: they differ after 21:00 UTC). */
+const today = () => toIsoDate(new Date());
 const pairOf = (usdCents: bigint) => ({ usd: usdCents, syp: usdToSyp(usdCents, RATE) });
 
 function lineJson(line: FakePurchaseLine) {

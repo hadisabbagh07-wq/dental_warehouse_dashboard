@@ -3,7 +3,7 @@ import { capabilities } from '@/app/capabilities';
 import { TextField } from '@/core/ui/field';
 import { SelectField } from '@/core/ui/select-field';
 import { useDebouncedText } from '@/core/ui/use-debounced-text';
-import { CUSTOMER_TYPES, type CustomerFilters as Filters } from '../api/schemas';
+import type { CustomerFilters as Filters } from '../api/schemas';
 import { customersCopy } from '../copy';
 
 const copy = customersCopy.list;
@@ -14,7 +14,7 @@ interface CustomerFiltersProps {
   onChange: (changes: Partial<Filters>) => void;
 }
 
-/** Search (name, shop, phone); type ([10]) and debt (BF-37) where the server has them. */
+/** Search (name, shop, phone); debt (BF-37) where the server has it. */
 export function CustomerFilters({ filters, onChange }: CustomerFiltersProps) {
   const [search, setSearch] = useDebouncedText(filters.search, (text) => {
     onChange({ search: text });
@@ -41,19 +41,6 @@ export function CustomerFilters({ filters, onChange }: CustomerFiltersProps) {
           setSearch(event.target.value);
         }}
       />
-      {capabilities.customerType && (
-        <SelectField
-          label={copy.type}
-          value={shown.type}
-          options={[
-            { value: 'all', label: copy.typeAll },
-            ...CUSTOMER_TYPES.map((type) => ({ value: type, label: customersCopy.types[type] })),
-          ]}
-          onChange={(event) => {
-            change({ type: CUSTOMER_TYPES.find((type) => type === event.target.value) ?? 'all' });
-          }}
-        />
-      )}
       {capabilities.customerDebt && (
         <SelectField
           label={copy.debt}

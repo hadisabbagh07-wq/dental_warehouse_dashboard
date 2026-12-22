@@ -26,8 +26,8 @@ async function fillNewProduct(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText(copy.name), 'شريط قياس السكر');
   await user.type(screen.getByLabelText(copy.manufacturer), 'أكيو');
   await user.selectOptions(screen.getByLabelText(copy.mainCategory), 'مخابر');
-  await user.type(screen.getByLabelText('جملة ($)'), '12.5');
-  await user.type(screen.getByLabelText('مفرق ($)'), '١٤٫٧٥');
+  await user.type(screen.getByLabelText('طبيب ($)'), '12.5');
+  await user.type(screen.getByLabelText('عموم ($)'), '١٤٫٧٥');
   await user.type(screen.getByLabelText('سعر التكلفة ($)'), '9.1234');
 }
 

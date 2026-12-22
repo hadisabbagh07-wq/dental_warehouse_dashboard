@@ -1,12 +1,5 @@
 /** Arabic copy of the customer pages (Phase 6). */
 export const customersCopy = {
-  types: {
-    doctor: 'طبيب',
-    student: 'طالب',
-    pharmacist: 'صيدلي',
-    lab: 'مخبر',
-    public: 'عموم',
-  },
   list: {
     title: 'الزبائن',
     description: 'زبائن المستودع، ديونهم وحساباتهم.',
@@ -15,8 +8,6 @@ export const customersCopy = {
     filtersLabel: 'تصفية الزبائن',
     search: 'بحث',
     searchHint: 'الاسم أو المحل أو الهاتف',
-    type: 'نوع الزبون',
-    typeAll: 'كل الأنواع',
     debt: 'الدين',
     debtAll: 'الكل',
     debtWith: 'عليهم دين',
@@ -31,7 +22,7 @@ export const customersCopy = {
     emptyTitle: 'لا يوجد زبائن بعد',
     emptyBody: 'أضف أول زبون بزر "إضافة زبون"، أو يضيفه البائع من تطبيق الجوال.',
     noMatchTitle: 'لا يوجد زبائن يطابقون التصفية',
-    noMatchBody: 'غيّر البحث أو النوع، أو امسح التصفية.',
+    noMatchBody: 'غيّر البحث أو الدين، أو امسح التصفية.',
     clearFilters: 'مسح عوامل التصفية',
   },
   form: {
@@ -39,8 +30,6 @@ export const customersCopy = {
     editTitle: (name: string) => `تعديل ${name}`,
     name: 'اسم الزبون',
     nameRequired: 'اكتب اسم الزبون.',
-    type: 'نوع الزبون',
-    typeHint: 'يحدد النوعُ السعرَ الذي يبيع به البائع.',
     shopName: 'اسم المحل أو العيادة',
     phone: 'الهاتف',
     phoneInvalid: 'اكتب الأرقام فقط (ويمكن أن يبدأ بـ +).',
@@ -61,7 +50,6 @@ export const customersCopy = {
     edit: 'تعديل الزبون',
     remove: 'حذف الزبون',
     info: 'بيانات الزبون',
-    type: 'النوع',
     shopName: 'المحل',
     phone: 'الهاتف',
     address: 'العنوان',

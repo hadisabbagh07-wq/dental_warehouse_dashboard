@@ -1,5 +1,5 @@
 import { http, type HttpHandler } from 'msw';
-import { CUSTOMER_TYPE_LABEL, customerById } from '../db/customers';
+import { customerById } from '../db/customers';
 import { type FakeInvoicePayment, invoicesDb } from '../db/invoices';
 import { authDb } from '../db/users';
 import {
@@ -137,17 +137,12 @@ export const debtsHandlers: HttpHandler[] = [
     return ok({ summary: debtsSummary(), debtors: paged(params, rows) });
   }),
 
-  // Largest remaining debt first (like the API sample). `type` + `type_label`: BF-16 on top of [10].
+  // Largest remaining debt first (like the API sample).
   http.get(`${API}/reports/debtors`, ({ request }) => {
     const denied = requireUser(request);
     if (denied) return denied;
     const rows = debtors().map((row) => ({
-      customer: {
-        ...customerRef(row.customer?.id ?? null),
-        ...(row.customer
-          ? { type: row.customer.type, type_label: CUSTOMER_TYPE_LABEL[row.customer.type] }
-          : {}),
-      },
+      customer: customerRef(row.customer?.id ?? null),
       open_invoices: row.invoices.length,
       unpaid_invoices: row.unpaid,
       partial_invoices: row.partial,

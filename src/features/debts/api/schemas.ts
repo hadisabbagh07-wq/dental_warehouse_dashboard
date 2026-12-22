@@ -24,14 +24,13 @@ export const debtsSummarySchema = z.object({
 
 export const debtsResponseSchema = z.object({ summary: debtsSummarySchema });
 
-/** `GET /reports/debtors` (paged). `type_label` is fake-only until handoff [10] + BF-16. */
+/** `GET /reports/debtors` (paged). */
 export const debtorsPageSchema = z.object({
   items: z.array(
     z.object({
       customer: z.object({
         id: intSchema,
         name: z.string(),
-        type_label: z.string().optional(),
       }),
       open_invoices: intSchema,
       remaining: moneyPairSchema,

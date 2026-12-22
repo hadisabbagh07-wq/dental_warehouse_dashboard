@@ -4,24 +4,21 @@ import { debtInvoiceParams } from '@/features/debts/repo/HttpDebtsRepo';
 import { customerListParams } from './HttpCustomersRepo';
 
 afterEach(() => {
-  capabilities.customerType = false;
   capabilities.customerDebt = false;
 });
 
 describe('list params', () => {
-  it('sends customer type and debt only where the server has them', () => {
-    const filters = { page: 2, search: 'نور', type: 'lab', debt: 'without' } as const;
+  it('sends the debt filter only where the server has it, and never a type', () => {
+    const filters = { page: 2, search: 'نور', debt: 'without' } as const;
     expect(customerListParams(filters)).toEqual({ page: 2, per_page: 15, search: 'نور' });
-    capabilities.customerType = true;
     capabilities.customerDebt = true;
     expect(customerListParams(filters)).toEqual({
       page: 2,
       per_page: 15,
       search: 'نور',
-      type: 'lab',
       has_debt: 0,
     });
-    expect(customerListParams({ page: 1, search: '', type: 'all', debt: 'all' })).toEqual({
+    expect(customerListParams({ page: 1, search: '', debt: 'all' })).toEqual({
       page: 1,
       per_page: 15,
     });

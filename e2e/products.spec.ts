@@ -90,8 +90,8 @@ test.describe('products & prices (Phase 2)', () => {
     await page.getByLabel('اسم المنتج').fill('شريط قياس السكر');
     await page.getByLabel('الشركة المصنعة').fill('أكيو');
     await page.getByLabel('الفئة الرئيسية').selectOption({ label: 'مخابر' });
-    await page.getByLabel('جملة ($)').fill('12.50');
-    await page.getByLabel('مفرق ($)').fill('14.75');
+    await page.getByLabel('طبيب ($)').fill('12.50');
+    await page.getByLabel('عموم ($)').fill('14.75');
     await page.getByLabel('سعر التكلفة ($)').fill('9.10');
     await page.getByLabel('صورة المنتج (اختياري)').setInputFiles({
       name: 'strip.png',
@@ -105,18 +105,18 @@ test.describe('products & prices (Phase 2)', () => {
     await page.getByRole('button', { name: 'حفظ المنتج' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'شريط قياس السكر' })).toBeVisible();
     await expect(page.getByText('تمت الإضافة بنجاح.')).toBeVisible();
-    await expect(page.getByText('جملة', { exact: true })).toBeVisible();
+    await expect(page.getByText('طبيب', { exact: true })).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });
 
   test('edit product form', async ({ page, consoleErrors }) => {
     await signIn(page);
     await page.goto('/products/13/edit');
-    await expect(page.getByLabel('جملة ($)')).toHaveValue('9.00');
+    await expect(page.getByLabel('طبيب ($)')).toHaveValue('9.00');
     await settle(page);
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('product-edit.png', { fullPage: true });
-    await page.getByLabel('جملة ($)').fill('9.25');
+    await page.getByLabel('طبيب ($)').fill('9.25');
     await page.getByRole('button', { name: 'حفظ المنتج' }).click();
     await expect(page.getByText('تم التعديل بنجاح.')).toBeVisible();
     await expect(page.getByText('$9.25')).toBeVisible();
