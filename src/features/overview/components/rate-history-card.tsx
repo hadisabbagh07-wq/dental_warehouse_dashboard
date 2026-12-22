@@ -1,5 +1,6 @@
 import { History } from 'lucide-react';
 import { useMemo } from 'react';
+import { Link } from 'react-router';
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { plotValue } from '@/core/charts/plot';
 import { formatMonthDay, lastNDays, parseServerTimestamp } from '@/core/dates';
@@ -58,7 +59,17 @@ export function RateHistoryCard({ className }: { className?: string | undefined 
 
   return (
     <Card className={cn('flex flex-col', className)}>
-      <CardHeader title={copy.title} action={<span className="text-sm text-muted">{copy.period}</span>} />
+      <CardHeader
+        title={copy.title}
+        action={
+          <span className="flex items-center gap-3 text-sm">
+            <span className="text-muted">{copy.period}</span>
+            <Link to="/exchange-rates" className="font-semibold text-primary-strong hover:underline">
+              {copy.all}
+            </Link>
+          </span>
+        }
+      />
       {history.isError && !history.data ? (
         <ErrorState
           message={history.error.message}

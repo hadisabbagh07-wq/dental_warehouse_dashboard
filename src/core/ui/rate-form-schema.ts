@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import { ar } from '@/core/i18n/ar';
 import { normaliseTypedNumber } from '@/core/utils/typed-number';
-import { overviewCopy } from '../copy';
 
 /** Typed text → the exact decimal string sent to the server. Never parsed into a number. */
 export const normaliseRateInput = normaliseTypedNumber;
@@ -12,9 +12,9 @@ export const rateFormSchema = z.object({
     .pipe(
       z
         .string()
-        .min(1, overviewCopy.rate.required)
-        .regex(/^\d{1,9}(\.\d{1,2})?$/, overviewCopy.rate.invalid)
-        .refine((value) => !/^0+(\.0+)?$/.test(value), overviewCopy.rate.invalid),
+        .min(1, ar.rate.required)
+        .regex(/^\d{1,9}(\.\d{1,2})?$/, ar.rate.invalid)
+        .refine((value) => !/^0+(\.0+)?$/.test(value), ar.rate.invalid),
     ),
 });
 

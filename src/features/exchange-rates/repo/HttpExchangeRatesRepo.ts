@@ -12,6 +12,7 @@ import {
 import type { ExchangeRatesRepo, SetRateResult } from './ExchangeRatesRepo';
 
 const MAX_HISTORY_PAGES = 3;
+export const RATES_PER_PAGE = 15;
 
 export class HttpExchangeRatesRepo implements ExchangeRatesRepo {
   readonly #client: ApiClient;
@@ -42,6 +43,14 @@ export class HttpExchangeRatesRepo implements ExchangeRatesRepo {
       if (data.pagination.current_page >= data.pagination.last_page) break;
     }
     return rates;
+  }
+
+  page(page: number, signal?: AbortSignal) {
+    return this.#client.get(exchangeRateEndpoints.list, {
+      schema: exchangeRatePageSchema,
+      params: { page, per_page: RATES_PER_PAGE },
+      ...(signal ? { signal } : {}),
+    });
   }
 
   async set(request: SetRateRequest): Promise<SetRateResult> {

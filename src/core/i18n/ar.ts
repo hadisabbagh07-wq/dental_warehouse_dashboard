@@ -70,4 +70,21 @@ export const ar = {
     card: 'بطاقة',
     bank_transfer: 'تحويل بنكي',
   } as Readonly<Record<string, string>>,
+  /** "تعديل سعر الدولار" (overview rate card and the exchange-rate page). */
+  rate: {
+    dialogTitle: 'تعديل سعر الدولار',
+    editBody: 'اكتب السعر الجديد، ثم راجع التغيير قبل اعتماده.',
+    field: 'سعر الدولار الجديد (ل.س)',
+    current: (rate: string) => `السعر الحالي: ${rate} ل.س`,
+    required: 'أدخل سعر الدولار.',
+    invalid: 'أدخل رقماً أكبر من صفر، مثل 13000 أو 13000.50.',
+    review: 'مراجعة التغيير',
+    confirmBody:
+      'سيعيد الخادم حساب كل أسعار المنتجات بالليرة السورية بالسعر الجديد، ويحدّث الفواتير المسودة المفتوحة. الفواتير النهائية تحتفظ بسعرها.',
+    from: 'السعر الحالي',
+    to: 'السعر الجديد',
+    change: (from: string, to: string) => `من ${from} إلى ${to} ل.س`,
+    back: 'تعديل الرقم',
+    save: 'اعتماد السعر الجديد',
+  },
 } as const;
