@@ -424,6 +424,10 @@ Query `days` (default 60), `limit`. `data: Array<{ product: Product, stock_quant
 
 ### `GET /reports/customers` [real] — Reports page: top customers. Query `from, to, limit`. `data: Array<ReportRow & { customer_id, customer_name }>`.
 
+### `GET /reports/categories` [fake-only] — Reports page "الفئات" (BF-41)
+
+Query `from, to`. `data: Array<ReportRow & { category_key: MainCategoryKey | null, category_name }>`: one row per main category (the six keys, sales of its subcategories included), best first. Hidden on the real API (`capabilities.categoryReport`) until BF-41 ships.
+
 ### `GET /reports/inventory` [real] — Stock page header, Reports page
 
 `Inventory = { products_total, products_active, low_stock_count, out_of_stock_count, stock_value: { at_cost, at_first_price, at_second_price: MoneyPair } }` (named with `core/pricing` per key where shown).
@@ -549,5 +553,6 @@ Priority: **P1** blocks a planned page, **P2** blocks part of a widget, **P3** n
 | BF-38 | P3  | Example response (and `error_code`) for a refused customer delete (customer has invoices)                                                                                                                                                                                 | customer delete (6)           | v12 shows only a successful delete                                                                                                                                                                                      |
 | BF-39 | P1  | Deactivating a user revokes all their tokens at once (a worker signed in on a phone is signed out at the next request: 401); the server refuses a super admin deactivating their own account or changing their own role; the exact error a deactivated user gets at login | users page (7)                | `PUT /users/{id}` `is_active: false` → delete the user's Sanctum tokens; self → 422 `errors.is_active` / `errors.role`; `POST /auth/login` for an inactive user → its `error_code` and message                          |
 | BF-40 | P3  | Arabic labels: `payment_status_label` for `partial` "دفعة جزئية" → "مدفوعة جزئياً"; `role_label` "أدمن (ريسبشن)" → "أدمن", "وركر (بائع)" → "عامل" (no English transliteration)                                                                                             | invoices, debts, users        | Same wording as the mobile app. Until then the dashboard shows its own labels for these known values                                                                                                                    |
+| BF-41 | P2  | Sales per main category for a period: `GET /reports/categories?from=&to=` → `Array<ReportRow & { category_key, category_name }>` (subcategory sales counted under their main key)                                                                                         | reports "الفئات"              | Same `ReportRow` as sellers / customers, so the reports table and its server totals work unchanged                                                                                                                      |
 
 Retired with v12: BF-02 (purchases), BF-03 (category key), BF-23 (global search), BF-25 (→ handoff "Also open"), BF-26 (→ [7]), BF-27 (→ [5]), BF-28 and BF-29 (→ v12 prices and [10]), BF-30 (→ cancel, [6]), BF-31 (→ line edits), BF-32 (→ payment status, [3], [11]).

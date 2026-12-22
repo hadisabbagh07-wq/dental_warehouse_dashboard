@@ -19,4 +19,8 @@ export const capabilities = {
   customerDebt: env.useFakeData,
   /** `POST /users/{id}/password` (the super admin sets a user's password) — BF-20. */
   resetUserPassword: env.useFakeData,
+  /** `GET /reports/sales-series?group=week|month` on the reports page — BF-07. */
+  salesSeriesGroups: env.useFakeData,
+  /** `GET /reports/categories` (sales per main category) — BF-41. */
+  categoryReport: env.useFakeData,
 };

@@ -16,6 +16,9 @@ import { usersHandlers } from './users';
  * (checked by scripts/check-endpoints.mjs).
  */
 export const handlers: HttpHandler[] = [
+  // First: with API = '*', `*/customers` and `*/categories` also match `/reports/customers` and
+  // `/reports/categories`. Every reports path starts with /reports/, so this shadows nothing.
+  ...reportsHandlers,
   ...authHandlers,
   ...categoriesHandlers,
   ...customersHandlers,
@@ -24,7 +27,6 @@ export const handlers: HttpHandler[] = [
   ...invoicesHandlers,
   ...productsHandlers,
   ...purchasesHandlers,
-  ...reportsHandlers,
   ...stockHandlers,
   ...usersHandlers,
 ];

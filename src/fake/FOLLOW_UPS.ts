@@ -16,4 +16,5 @@ export const FAKE_ONLY_FOLLOW_UPS: readonly string[] = [
   'BF-22', // /debts summary.aging (overview debts card, debts page)
   'BF-37', // GET /customers?has_debt= and debt on list rows (customers page)
   'BF-20', // POST /users/{id}/password (users page "تغيير كلمة المرور")
+  'BF-41', // GET /reports/categories (reports page "الفئات")
 ];

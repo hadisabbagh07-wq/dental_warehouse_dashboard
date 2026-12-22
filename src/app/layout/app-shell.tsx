@@ -16,7 +16,11 @@ export function AppShell() {
           {ar.shell.skipToContent}
         </a>
         <Sidebar />
-        <main id="content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col gap-6 py-8 ps-4 pe-8">
+        <main
+          id="content"
+          tabIndex={-1}
+          className="flex min-w-0 flex-1 flex-col gap-6 py-8 ps-4 pe-8 print:p-6"
+        >
           <OfflineBanner />
           <Outlet />
         </main>

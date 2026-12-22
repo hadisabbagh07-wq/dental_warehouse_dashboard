@@ -87,6 +87,27 @@ export const reportsHandlers: HttpHandler[] = [
     return ok(reportsDb.sellers(period.from, period.to, today));
   }),
 
+  http.get(`${API}/reports/customers`, ({ request }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const params = new URL(request.url).searchParams;
+    const today = toIsoDate(new Date());
+    const period = range(params, today);
+    if (!period) return badRange();
+    const limit = Number.parseInt(params.get('limit') ?? '10', 10);
+    return ok(reportsDb.customers(period.from, period.to, today, limit));
+  }),
+
+  // Fake-only until BF-41: sales per main category key.
+  http.get(`${API}/reports/categories`, ({ request }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const today = toIsoDate(new Date());
+    const period = range(new URL(request.url).searchParams, today);
+    if (!period) return badRange();
+    return ok(reportsDb.categories(period.from, period.to, today));
+  }),
+
   // Fake-only until BF-21.
   http.get(`${API}/reports/stagnant-products`, ({ request }) => {
     const denied = requireUser(request);

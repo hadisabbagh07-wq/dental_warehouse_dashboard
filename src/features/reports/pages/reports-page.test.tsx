@@ -1,0 +1,182 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
+import { repos } from '@/app/repos';
+import { appRoutes } from '@/app/routes';
+import { thisMonth } from '@/core/dates';
+import { formatUsd } from '@/core/money';
+import { authDb, fakeUsers } from '@/fake/db/users';
+import { server } from '@/fake/node';
+import { renderAuth } from '@/features/auth/test/render-auth';
+import { reportsCopy as copy } from '../copy';
+
+function open(path: string) {
+  const superAdmin = fakeUsers[0];
+  if (!superAdmin) throw new Error('no fake super admin');
+  transport.startSession(authDb.issueToken(superAdmin));
+  return renderAuth(path, appRoutes());
+}
+
+/** Records the query of each request to a path. */
+function watch(path: string) {
+  const seen: URLSearchParams[] = [];
+  server.use(
+    http.get(path, ({ request }) => {
+      seen.push(new URL(request.url).searchParams);
+      return undefined;
+    }),
+  );
+  return seen;
+}
+
+const tabs = () => within(screen.getByRole('navigation', { name: copy.page.sections }));
+
+const footer = (table: HTMLElement) => {
+  const foot = table.querySelector('tfoot');
+  if (!foot) throw new Error('no footer');
+  return foot;
+};
+
+describe('Reports (Phase 9)', () => {
+  afterEach(() => {
+    capabilities.categoryReport = false;
+    capabilities.salesSeriesGroups = false;
+  });
+
+  it('shows sales per day this month with the server total in the footer', async () => {
+    const totals = watch('*/reports/dashboard');
+    open('/reports');
+    const table = await screen.findByRole('table', { name: copy.sales.caption });
+    const month = thisMonth(new Date());
+    const dashboard = await repos.reports.dashboard(month);
+    expect(within(footer(table)).getByText(formatUsd(dashboard.period.revenue.usd))).toBeInTheDocument();
+    expect(within(footer(table)).getByText(formatUsd(dashboard.period.profit.total.usd))).toBeInTheDocument();
+    expect(totals.at(-1)?.get('from')).toBe(month.from);
+    expect(totals.at(-1)?.get('to')).toBe(month.to);
+    // Week / month grouping is fake-only (BF-07): not offered on the real API.
+    expect(screen.queryByRole('group', { name: copy.sales.group })).not.toBeInTheDocument();
+  });
+
+  it('groups by week when the server supports it', async () => {
+    capabilities.salesSeriesGroups = true;
+    const series = watch('*/reports/sales-series');
+    const user = userEvent.setup();
+    open('/reports');
+    await screen.findByRole('table', { name: copy.sales.caption });
+    await user.click(screen.getByRole('button', { name: copy.sales.week }));
+    await waitFor(() => {
+      expect(series.at(-1)?.get('group')).toBe('week');
+    });
+    expect((await screen.findAllByText(/^أسبوع /)).length).toBeGreaterThan(0);
+  });
+
+  it('sends a custom range and refuses a reversed one without calling the server', async () => {
+    const sellers = watch('*/reports/sellers');
+    const user = userEvent.setup();
+    open('/reports/sellers');
+    await screen.findByRole('table', { name: copy.sellers.caption });
+    await user.selectOptions(screen.getByLabelText(copy.range.preset), 'custom');
+    fireEvent.change(screen.getByLabelText(copy.range.from), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText(copy.range.to), { target: { value: '2026-11-30' } });
+    await waitFor(() => {
+      expect(sellers.at(-1)?.get('from')).toBe('2026-11-01');
+    });
+    expect(sellers.at(-1)?.get('to')).toBe('2026-11-30');
+    expect(screen.getByText(/من 1 تشرين الثاني 2026 إلى 30 تشرين الثاني 2026/)).toBeInTheDocument();
+
+    const calls = sellers.length;
+    fireEvent.change(screen.getByLabelText(copy.range.from), { target: { value: '2026-12-10' } });
+    expect(await screen.findAllByText(copy.range.invalid)).not.toHaveLength(0);
+    expect(screen.queryByRole('table', { name: copy.sellers.caption })).not.toBeInTheDocument();
+    expect(sellers).toHaveLength(calls);
+  });
+
+  it('keeps the period when switching reports', async () => {
+    const user = userEvent.setup();
+    open('/reports?range=last30');
+    await screen.findByRole('table', { name: copy.sales.caption });
+    await user.click(tabs().getByRole('link', { name: copy.page.customers }));
+    expect(await screen.findByRole('table', { name: copy.customers.caption })).toBeInTheDocument();
+    expect(screen.getByLabelText(copy.range.preset)).toHaveValue('last30');
+  });
+
+  it('ranks top products by quantity or by profit, without a total', async () => {
+    const products = watch('*/reports/top-products');
+    const user = userEvent.setup();
+    open('/reports/products');
+    const byQuantity = await screen.findByRole('table', { name: copy.products.caption(false) });
+    expect(byQuantity.querySelector('tfoot')).toBeNull();
+    expect(products.at(-1)?.get('sort')).toBe('quantity');
+    await user.click(screen.getByRole('button', { name: copy.products.byProfit }));
+    expect(await screen.findByRole('table', { name: copy.products.caption(true) })).toBeInTheDocument();
+    expect(products.at(-1)?.get('sort')).toBe('profit');
+  });
+
+  it('hides the categories report until the server has it (BF-41)', async () => {
+    open('/reports/categories');
+    expect(await screen.findByText(copy.categories.unavailable)).toBeInTheDocument();
+    expect(tabs().queryByRole('link', { name: copy.page.categories })).not.toBeInTheDocument();
+  });
+
+  it('shows sales per main category on the fake API', async () => {
+    capabilities.categoryReport = true;
+    open('/reports/categories');
+    const table = await screen.findByRole('table', { name: copy.categories.caption });
+    expect(within(table).getByRole('rowheader', { name: 'أسنان' })).toBeInTheDocument();
+    expect(within(table).getAllByRole('row')).toHaveLength(1 + 6 + 1);
+  });
+
+  it('values the stock at cost from the server', async () => {
+    open('/reports/inventory');
+    const table = await screen.findByRole('table', { name: copy.inventory.caption });
+    const inventory = await repos.stock.inventory();
+    expect(within(footer(table)).getByText(formatUsd(inventory.stock_value.at_cost.usd))).toBeInTheDocument();
+  });
+
+  it('lists open debts with the server summary and filters overdue ones', async () => {
+    const debts = watch('*/reports/debts');
+    const user = userEvent.setup();
+    open('/reports/debts');
+    await screen.findByRole('table', { name: copy.debts.caption });
+    const { summary } = await repos.debts.invoices({
+      page: 1,
+      customer: '',
+      overdue: false,
+      sort: 'remaining',
+    });
+    const remaining = screen.getByText(copy.debts.remaining, { selector: 'dt' }).nextElementSibling;
+    expect(remaining).toHaveTextContent(formatUsd(summary.remaining.usd));
+    await user.click(screen.getByLabelText(copy.debts.overdueOnly));
+    await waitFor(() => {
+      expect(debts.at(-1)?.get('overdue')).toBe('1');
+    });
+  });
+
+  it('shows the error state and retries', { timeout: 15000 }, async () => {
+    // Fails the first load and its two automatic GET retries.
+    let failures = 3;
+    server.use(
+      http.get('*/reports/sellers', () => {
+        if (failures === 0) return undefined;
+        failures -= 1;
+        return new Response(null, { status: 500 });
+      }),
+    );
+    const user = userEvent.setup();
+    open('/reports/sellers');
+    await user.click(await screen.findByRole('button', { name: 'إعادة المحاولة' }, { timeout: 8000 }));
+    expect(await screen.findByRole('table', { name: copy.sellers.caption })).toBeInTheDocument();
+  });
+
+  it('prints the report', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    open('/reports');
+    await screen.findByRole('table', { name: copy.sales.caption });
+    await user.click(screen.getByRole('button', { name: copy.page.print }));
+    expect(print).toHaveBeenCalledOnce();
+  });
+});
