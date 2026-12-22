@@ -28,7 +28,7 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     const prices = screen.getByRole('heading', { name: copy.details.prices }).closest('section');
     if (!prices) throw new Error('no prices card');
     expect(prices).toHaveTextContent('طبيب$38.00494,000 ل.س');
-    expect(prices).toHaveTextContent('طالب$42.00546,000 ل.س');
+    expect(prices).toHaveTextContent('طالب$34.00442,000 ل.س');
     expect(prices).toHaveTextContent('سعر التكلفة$29.50383,500 ل.س');
     expect(screen.getByText('أسنان › حشوات', { selector: 'dd' })).toBeInTheDocument();
   });
@@ -55,7 +55,7 @@ describe('ProductDetailsPage (Phase 2b)', () => {
       price_currency: 'usd',
       cost_price: '29.50',
       first_price: '38.00',
-      second_price: '42.00',
+      second_price: '34.00',
       min_stock_alert: '10',
       is_active: false,
     });

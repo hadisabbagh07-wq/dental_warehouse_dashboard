@@ -1,0 +1,12 @@
+import { env } from './env';
+
+/**
+ * Features the real API doesn't support yet. They are shown only on the fake API, so the
+ * dashboard never offers a filter that the server would silently ignore (Saleh, 2026-12-22).
+ * Each one names its Backend follow-up; switch it on when the backend ships it.
+ * Mutable only so tests can cover both states.
+ */
+export const capabilities = {
+  /** `GET /products?is_active=` — BF-11. */
+  productStatusFilter: env.useFakeData,
+};

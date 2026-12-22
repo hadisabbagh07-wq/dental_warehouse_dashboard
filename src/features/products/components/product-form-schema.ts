@@ -102,7 +102,8 @@ export function formToRequest(values: ProductFormOutput, mode: 'create' | 'edit'
 
 /**
  * `PUT` body that changes only `is_active`: every other field is sent back exactly as the server
- * gave it (USD decimal strings). Null when `prices.cost` is missing (it is required by PUT).
+ * gave it, prices always in USD (never SYP), so no price shifts. Null when `prices.cost` is
+ * missing (it is required by PUT). Replaced by `PATCH /products/{id}` `{ is_active }` after BF-34.
  */
 export function activeToggleRequest(product: Product, active: boolean): ProductRequest | null {
   const cost = product.prices.cost;

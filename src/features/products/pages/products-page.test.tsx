@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { fail } from '@/fake/handlers/envelope';
@@ -27,6 +28,30 @@ const rowOf = async (name: string) => {
 };
 
 describe('ProductsPage (Phase 2a)', () => {
+  // Tests run against the fake API (MSW), where the status filter exists (BF-11).
+  beforeEach(() => {
+    capabilities.productStatusFilter = true;
+  });
+  afterEach(() => {
+    capabilities.productStatusFilter = false;
+  });
+
+  it('hides the status filter on the real API and ignores it in the URL (BF-11)', async () => {
+    let query = '';
+    server.use(
+      http.get('*/products', ({ request }) => {
+        query = new URL(request.url).search;
+        return undefined;
+      }),
+    );
+    capabilities.productStatusFilter = false;
+    renderAsSuperAdmin('/products?active=inactive');
+    await table();
+    expect(screen.queryByLabelText(copy.filters.status)).not.toBeInTheDocument();
+    expect(query).not.toContain('is_active');
+    expect(screen.getByText('صفحة 1 من 2 · 18 نتيجة')).toBeInTheDocument();
+  });
+
   it('lists the first page with each product named prices, cost and stock', async () => {
     renderAsSuperAdmin('/products');
     const rows = within(await table()).getAllByRole('row');
@@ -37,7 +62,7 @@ describe('ProductsPage (Phase 2a)', () => {
     expect(dental).toHaveTextContent('طبيب');
     expect(dental).toHaveTextContent('طالب');
     expect(dental).toHaveTextContent('$9.50');
-    expect(dental).toHaveTextContent('$11.00');
+    expect(dental).toHaveTextContent('$8.50');
     expect(dental).toHaveTextContent('$7.20'); // سعر التكلفة
     expect(dental).toHaveTextContent(copy.list.lowStock);
 

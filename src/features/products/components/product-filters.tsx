@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { capabilities } from '@/app/capabilities';
 import { ar } from '@/core/i18n/ar';
 import { CheckboxField } from '@/core/ui/checkbox-field';
 import { TextField } from '@/core/ui/field';
@@ -107,19 +108,21 @@ export function ProductFilters({ filters, categories, onChange }: ProductFilters
           setMaker(event.target.value);
         }}
       />
-      <SelectField
-        label={copy.status}
-        value={shown.active}
-        onChange={(event) => {
-          const value = event.target.value;
-          change({ active: value === 'active' || value === 'inactive' ? value : 'all' });
-        }}
-        options={[
-          { value: 'all', label: ar.common.all },
-          { value: 'active', label: productsCopy.status.active },
-          { value: 'inactive', label: productsCopy.status.inactive },
-        ]}
-      />
+      {capabilities.productStatusFilter && (
+        <SelectField
+          label={copy.status}
+          value={shown.active}
+          onChange={(event) => {
+            const value = event.target.value;
+            change({ active: value === 'active' || value === 'inactive' ? value : 'all' });
+          }}
+          options={[
+            { value: 'all', label: ar.common.all },
+            { value: 'active', label: productsCopy.status.active },
+            { value: 'inactive', label: productsCopy.status.inactive },
+          ]}
+        />
+      )}
       <CheckboxField
         label={copy.lowStock}
         checked={shown.lowStock}
