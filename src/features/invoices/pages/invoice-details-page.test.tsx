@@ -61,7 +61,10 @@ describe('InvoiceDetailsPage (Phase 5)', () => {
   it('shows returns, the replacement link and no actions on a replaced invoice', async () => {
     renderAsSuperAdmin('/invoices/6');
     await lines();
-    expect(screen.getAllByRole('link', { name: 'INV-202612-00007' })[0]).toHaveAttribute('href', '/invoices/7');
+    expect(screen.getAllByRole('link', { name: 'INV-202612-00007' })[0]).toHaveAttribute(
+      'href',
+      '/invoices/7',
+    );
     expect(screen.getByText(copy.returned(1))).toBeVisible();
     expect(await screen.findByText('RET-202612-00001')).toBeVisible();
     expect(screen.getByText('إبر تخدير 27G × 1')).toBeVisible();
