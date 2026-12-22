@@ -169,6 +169,24 @@ describe('createApiClient', () => {
     expect(calls).toBe(1);
   });
 
+  it('never retries a PATCH and returns its message', async () => {
+    let calls = 0;
+    server.use(
+      http.patch(`${BASE}/write`, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json(failBody(503, 'unavailable', 'الخادم مشغول.'), { status: 503 })
+          : HttpResponse.json({ ...okBody(1), message: 'تم التعديل.' });
+      }),
+    );
+    const { client } = setup();
+    expect((await caught(client.patchWithMessage('/write', { schema: z.unknown() }))).status).toBe(503);
+    expect(calls).toBe(1);
+    await expect(client.patchWithMessage('/write', { schema: z.unknown() })).resolves.toMatchObject({
+      message: 'تم التعديل.',
+    });
+  });
+
   it('never retries a write after a network error', async () => {
     let calls = 0;
     server.use(

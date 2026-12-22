@@ -3,6 +3,7 @@ import { authHandlers } from './auth';
 import { categoriesHandlers } from './categories';
 import { debtsHandlers } from './debts';
 import { exchangeRatesHandlers } from './exchange-rates';
+import { invoicesHandlers } from './invoices';
 import { productsHandlers } from './products';
 import { purchasesHandlers } from './purchases';
 import { reportsHandlers } from './reports';
@@ -17,6 +18,7 @@ export const handlers: HttpHandler[] = [
   ...categoriesHandlers,
   ...debtsHandlers,
   ...exchangeRatesHandlers,
+  ...invoicesHandlers,
   ...productsHandlers,
   ...purchasesHandlers,
   ...reportsHandlers,

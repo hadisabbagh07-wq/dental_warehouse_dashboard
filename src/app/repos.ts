@@ -2,6 +2,7 @@ import { HttpAuthRepo } from '@/features/auth/repo/HttpAuthRepo';
 import { HttpCategoriesRepo } from '@/features/categories/repo/HttpCategoriesRepo';
 import { HttpDebtsRepo } from '@/features/debts/repo/HttpDebtsRepo';
 import { HttpExchangeRatesRepo } from '@/features/exchange-rates/repo/HttpExchangeRatesRepo';
+import { HttpInvoicesRepo } from '@/features/invoices/repo/HttpInvoicesRepo';
 import { HttpProductsRepo } from '@/features/products/repo/HttpProductsRepo';
 import { HttpPurchasesRepo } from '@/features/purchases/repo/HttpPurchasesRepo';
 import { HttpReportsRepo } from '@/features/reports/repo/HttpReportsRepo';
@@ -17,6 +18,7 @@ export const repos = {
   categories: new HttpCategoriesRepo(apiClient),
   debts: new HttpDebtsRepo(apiClient),
   exchangeRates: new HttpExchangeRatesRepo(apiClient),
+  invoices: new HttpInvoicesRepo(apiClient),
   products: new HttpProductsRepo(apiClient),
   purchases: new HttpPurchasesRepo(apiClient),
   reports: new HttpReportsRepo(apiClient),

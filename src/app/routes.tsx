@@ -2,6 +2,8 @@ import type { RouteObject } from 'react-router';
 import { AuthGate } from '@/features/auth/components/auth-gate';
 import { LoginPage } from '@/features/auth/pages/login-page';
 import { CategoriesPage } from '@/features/categories/pages/categories-page';
+import { InvoiceDetailsPage } from '@/features/invoices/pages/invoice-details-page';
+import { InvoicesPage } from '@/features/invoices/pages/invoices-page';
 import { OverviewPage } from '@/features/overview/pages/overview-page';
 import { ProductDetailsPage } from '@/features/products/pages/product-details-page';
 import { EditProductPage, NewProductPage } from '@/features/products/pages/product-form-page';
@@ -37,6 +39,13 @@ const built: Record<string, RouteObject> = {
       { path: 'purchases', element: <PurchasesPage /> },
       { path: 'purchases/new', element: <NewPurchasePage /> },
       { path: 'purchases/:id', element: <PurchaseDetailsPage /> },
+    ],
+  },
+  '/invoices': {
+    path: 'invoices',
+    children: [
+      { index: true, element: <InvoicesPage /> },
+      { path: ':id', element: <InvoiceDetailsPage /> },
     ],
   },
 };

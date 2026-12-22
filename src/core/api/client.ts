@@ -48,6 +48,11 @@ export interface ApiClient {
     path: string,
     options: RequestOptions<T>,
   ): Promise<WithMessage<z.output<T>>>;
+  /** `PATCH`, returning the server's `message` too. Never retried. */
+  patchWithMessage<T extends z.ZodType>(
+    path: string,
+    options: RequestOptions<T>,
+  ): Promise<WithMessage<z.output<T>>>;
   /** Like `delete`, but also returns the server's `message`. */
   deleteWithMessage<T extends z.ZodType>(
     path: string,
@@ -182,6 +187,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     put: async (path, o) => (await request('PUT', path, o)).data,
     putWithMessage: (path, o) => request('PUT', path, o),
     deleteWithMessage: (path, o) => request('DELETE', path, o),
+    patchWithMessage: (path, o) => request('PATCH', path, o),
     delete: async (path, o) => (await request('DELETE', path, o)).data,
   };
 }
