@@ -17,7 +17,7 @@ export const SLOW_LOGIN_EMAIL = 'slow@example.com';
 /** Laravel throttles login to 5 attempts a minute. */
 export const LOGIN_ATTEMPTS_PER_MINUTE = 5;
 
-export const fakeUsers: readonly FakeUser[] = [
+const SEED: readonly FakeUser[] = [
   {
     id: 1,
     name: 'المدير العام',
@@ -56,7 +56,34 @@ export const fakeUsers: readonly FakeUser[] = [
   },
 ];
 
-const state = { loginAttempts: 0, revoked: new Set<string>() };
+/** The users table (mutable: the users page adds and edits users). `reset()` restores the seed. */
+export const fakeUsers: FakeUser[] = SEED.map((user) => ({ ...user }));
+
+export const ROLE_LABEL: Readonly<Record<string, string>> = {
+  super_admin: 'سوبر أدمن',
+  admin: 'أدمن (ريسبشن)',
+  worker: 'وركر (بائع)',
+};
+
+const state = {
+  loginAttempts: 0,
+  revoked: new Set<string>(),
+  /** Passwords set by the super admin (BF-20); everyone else uses FAKE_PASSWORD. */
+  passwords: new Map<number, string>(),
+};
+
+export const usersDb = {
+  all: () => fakeUsers,
+  find: (id: number) => fakeUsers.find((user) => user.id === id),
+  create(user: Omit<FakeUser, 'id'>, password: string): FakeUser {
+    const created = { id: Math.max(0, ...fakeUsers.map((row) => row.id)) + 1, ...user };
+    fakeUsers.push(created);
+    state.passwords.set(created.id, password);
+    return created;
+  },
+  setPassword: (id: number, password: string) => state.passwords.set(id, password),
+  passwordOf: (user: FakeUser) => state.passwords.get(user.id) ?? FAKE_PASSWORD,
+};
 
 export const authDb = {
   findByEmail: (email: string) => fakeUsers.find((u) => u.email === email.trim().toLowerCase()),
@@ -65,7 +92,9 @@ export const authDb = {
   userForToken(token: string | null): FakeUser | undefined {
     if (token === null || state.revoked.has(token)) return undefined;
     const match = /^fake\|(\d+)\|/.exec(token);
-    return match ? fakeUsers.find((u) => String(u.id) === match[1]) : undefined;
+    const user = match ? fakeUsers.find((u) => String(u.id) === match[1]) : undefined;
+    // Target (BF-39): deactivating a user revokes every token they hold.
+    return user?.is_active ? user : undefined;
   },
   revoke: (token: string) => state.revoked.add(token),
   /** Counts failed logins; true once the limit is reached. */
@@ -77,5 +106,7 @@ export const authDb = {
   reset() {
     state.loginAttempts = 0;
     state.revoked.clear();
+    state.passwords.clear();
+    fakeUsers.splice(0, fakeUsers.length, ...SEED.map((user) => ({ ...user })));
   },
 };

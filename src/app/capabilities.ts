@@ -17,4 +17,6 @@ export const capabilities = {
   customerType: env.useFakeData,
   /** `GET /customers?has_debt=1|0` and `debt` on each list row — BF-37. */
   customerDebt: env.useFakeData,
+  /** `POST /users/{id}/password` (the super admin sets a user's password) — BF-20. */
+  resetUserPassword: env.useFakeData,
 };
