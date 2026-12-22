@@ -34,6 +34,7 @@ export const invoicesCopy = {
   payment: {
     paid: 'مدفوعة',
     unpaid: 'غير مدفوعة',
+    partial: 'مدفوعة جزئياً',
     overdue: 'متأخرة',
   },
   details: {

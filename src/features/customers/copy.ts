@@ -87,6 +87,7 @@ export const customersCopy = {
     total: 'الإجمالي',
     invoicePaid: 'المدفوع',
     due: 'المتبقي',
+    partial: 'مدفوعة جزئياً',
     payments: 'الدفعات',
     paymentsEmpty: 'لم يدفع هذا الزبون أي دفعة بعد.',
     paidAt: 'التاريخ',

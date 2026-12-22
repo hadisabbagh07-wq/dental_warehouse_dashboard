@@ -16,7 +16,7 @@ import {
   RATE,
   timestamp,
 } from '../ledger';
-import { cents, minorHalfUp, pairJson, sypToUsdCents, toAmount, zeroPair } from '../money';
+import { minorHalfUp, pairJson, sypToUsdCents, toAmount, zeroPair } from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
@@ -28,6 +28,7 @@ const PAYMENT_LABEL: Record<string, string> = {
   paid: 'مدفوعة',
 };
 const AMOUNT = /^\d{1,9}(\.\d{1,4})?$/;
+const withCommas = (text: string) => text.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 function paged<T>(params: URLSearchParams, items: readonly T[]) {
   const perPage = Number.parseInt(params.get('per_page') ?? '15', 10);
@@ -170,7 +171,7 @@ export const debtsHandlers: HttpHandler[] = [
     return ok(paged(params, rows));
   }),
 
-  // A payment on one invoice. More than the remaining goes to the customer's store credit.
+  // A payment on one invoice: any amount up to the remaining (a debt can be paid in installments).
   http.post(`${API}/invoices/:id/payments`, async ({ request, params }) => {
     const denied = requireUser(request);
     if (denied) return denied;
@@ -195,14 +196,18 @@ export const debtsHandlers: HttpHandler[] = [
     const { dueUsd, dueMinor } = paymentOf(invoice);
     if (dueUsd === 0n) return fail(422, 'validation_failed', 'الفاتورة مدفوعة بالكامل.');
     const minor = minorHalfUp(amount);
+    // Like v12: more than the remaining is refused (no store credit from an invoice payment).
+    const tooMuch = currency === 'syp' ? minor > dueMinor.syp : minor > dueUsd;
+    if (tooMuch) {
+      const message = `المبلغ أكبر من المتبقي على الفاتورة (${plain(dueUsd)} $ = ${withCommas(plain(dueMinor.syp))} ل.س).`;
+      return fail(422, 'validation_failed', message, { amount: [message] });
+    }
     // Paying the SYP remaining exactly settles the invoice (no rounding left behind).
     const usd = currency === 'syp' ? (minor === dueMinor.syp ? dueUsd : sypToUsdCents(minor, RATE)) : minor;
-    const onInvoice = usd > dueUsd ? dueUsd : usd;
-    const customer = customerById(invoice.customer_id);
-    if (usd > dueUsd && customer) customer.credit_usd = toAmount(cents(customer.credit_usd) + usd - dueUsd);
     const payment: FakeInvoicePayment = {
       id: invoicesDb.nextPaymentId(),
-      usd: toAmount(onInvoice),
+      usd: toAmount(usd),
+      typed: toAmount(minor),
       currency: currency as 'usd' | 'syp',
       method: method as FakeInvoicePayment['method'],
       paid_at: timestamp(),
@@ -211,7 +216,7 @@ export const debtsHandlers: HttpHandler[] = [
       is_voided: false,
       voided_at: null,
       void_reason: null,
-      shared: usd > dueUsd,
+      shared: false,
     };
     invoice.payments.push(payment);
     const json = paymentEntityJson(payment, [invoice]);

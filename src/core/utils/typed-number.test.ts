@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normaliseTypedNumber } from './typed-number';
+import { asTypedDecimal, normaliseTypedNumber } from './typed-number';
 
 describe('normaliseTypedNumber', () => {
   it.each([
@@ -9,5 +9,16 @@ describe('normaliseTypedNumber', () => {
     ['abc', 'abc'],
   ])('%s → %s', (input, expected) => {
     expect(normaliseTypedNumber(input)).toBe(expected);
+  });
+});
+
+describe('asTypedDecimal', () => {
+  it.each([
+    ['78000.00', '78000'],
+    ['2.50', '2.5'],
+    ['0.05', '0.05'],
+    ['1200', '1200'],
+  ])('%s → %s', (input, expected) => {
+    expect(asTypedDecimal(input)).toBe(expected);
   });
 });

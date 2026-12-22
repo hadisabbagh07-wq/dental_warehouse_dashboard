@@ -6,6 +6,7 @@ import { Dialog } from '@/core/ui/dialog';
 import { TextField } from '@/core/ui/field';
 import { Segmented } from '@/core/ui/segmented';
 import { useToast } from '@/core/ui/use-toast';
+import { asTypedDecimal } from '@/core/utils/typed-number';
 import { normaliseTypedNumber } from '@/core/utils/typed-number';
 import type { Invoice } from '../api/schemas';
 import { invoicesCopy } from '../copy';
@@ -18,8 +19,7 @@ const PRICE = /^\d{1,9}(\.\d{1,4})?$/;
 
 type Currency = 'usd' | 'syp';
 
-/** "78000.00" → "78000", "2.50" → "2.5": the same decimal, written as a person would type it. */
-const asTyped = (decimal: string) => (decimal.includes('.') ? decimal.replace(/\.?0+$/, '') : decimal);
+const asTyped = asTypedDecimal;
 
 /** The server's current selling prices in one currency, as typed text (never recomputed). */
 const pricesIn = (invoice: Invoice, currency: Currency) =>

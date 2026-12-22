@@ -44,8 +44,9 @@ describe('InvoicesPage (Phase 5)', () => {
     expect(rows[8]?.textContent).toContain('مستبدلة بفاتورة جديدة');
     expect(rows[8]?.textContent).not.toContain('غير مدفوعة');
     expect(rows[13]?.textContent).toContain('متأخرة');
-    // partial (old data, handoff [3]) shows the server's own summary, never a label of ours.
+    // partial (a debt paid in part) shows "مدفوعة جزئياً" and the server's own summary.
     expect(rows[9]?.textContent).toContain('دفع 50 من 107.50 $');
+    expect(rows[9]?.textContent).toContain('مدفوعة جزئياً');
     expect(screen.getByRole('link', { name: 'INV-202612-00014' })).toHaveAttribute('href', '/invoices/14');
   });
 

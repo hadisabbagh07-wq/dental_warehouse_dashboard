@@ -19,6 +19,12 @@ function renderAsSuperAdmin(path: string) {
 
 const rowsOf = (table: HTMLElement) => within(table).getAllByRole('row').slice(1);
 
+const rowWith = (number: string) => {
+  const row = screen.getByText(number).closest('tr');
+  if (!row) throw new Error(`no row for ${number}`);
+  return row;
+};
+
 describe('DebtsPage (Phase 6)', () => {
   it('shows the server’s totals, aging buckets and the biggest debtors first', async () => {
     renderAsSuperAdmin('/debts');
@@ -42,7 +48,7 @@ describe('DebtsPage (Phase 6)', () => {
     );
   });
 
-  it('records the whole remaining amount of an invoice, in SYP as the server sent it', async () => {
+  it('records part of a debt: the amount starts at the remaining and can be edited', async () => {
     let body: unknown;
     server.use(
       http.post('*/invoices/:id/payments', async ({ request }) => {
@@ -57,17 +63,81 @@ describe('DebtsPage (Phase 6)', () => {
     await user.click(screen.getByRole('button', { name: copy.invoices.pay('INV-202612-00009') }));
     const dialog = await screen.findByRole('dialog', { name: copy.pay.title('INV-202612-00009') });
     expect(dialog).toHaveTextContent(copy.pay.body('عيادة النور'));
-    await user.click(within(dialog).getByRole('button', { name: copy.pay.syp }));
+    expect(dialog).not.toHaveTextContent('لا توجد دفعات جزئية');
+    const amount = within(dialog).getByLabelText(copy.pay.amount(copy.pay.usd));
+    expect(amount).toHaveValue('223');
+    await user.clear(amount);
+    await user.type(amount, '100');
     await user.selectOptions(within(dialog).getByLabelText(copy.pay.method), 'تحويل بنكي');
     await user.click(within(dialog).getByRole('button', { name: copy.pay.confirm('INV-202612-00009') }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(body).toEqual({ amount: '2899000.00', currency: 'syp', method: 'bank_transfer' });
+    expect(body).toEqual({ amount: '100', currency: 'usd', method: 'bank_transfer' });
+    // Still a debt, with the server's new remaining and "مدفوعة جزئياً".
+    await waitFor(() => {
+      expect(rowWith('INV-202612-00009')).toHaveTextContent('$123.00');
+    });
+    expect(rowWith('INV-202612-00009')).toHaveTextContent(copy.invoices.partial);
+    expect(rowsOf(screen.getByRole('table', { name: copy.invoices.caption }))).toHaveLength(8);
+  });
+
+  it('pays the whole remaining with "كامل المتبقي", in SYP as the server sent it', async () => {
+    let body: unknown;
+    server.use(
+      http.post('*/invoices/:id/payments', async ({ request }) => {
+        body = await request.clone().json();
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/debts/invoices');
+    await user.click(await screen.findByRole('button', { name: copy.invoices.pay('INV-202612-00009') }));
+    const dialog = await screen.findByRole('dialog', { name: copy.pay.title('INV-202612-00009') });
+    await user.click(within(dialog).getByRole('button', { name: copy.pay.syp }));
+    const amount = within(dialog).getByLabelText(copy.pay.amount(copy.pay.syp));
+    expect(amount).toHaveValue('2899000');
+    await user.clear(amount);
+    await user.type(amount, '0');
+    await user.click(within(dialog).getByRole('button', { name: copy.pay.confirm('INV-202612-00009') }));
+    expect(await within(dialog).findByText(copy.pay.amountInvalid)).toBeVisible();
+    expect(body).toBeUndefined();
+    await user.click(within(dialog).getByRole('button', { name: copy.pay.fill }));
+    expect(amount).toHaveValue('2899000');
+    await user.click(within(dialog).getByRole('button', { name: copy.pay.confirm('INV-202612-00009') }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(body).toEqual({ amount: '2899000', currency: 'syp', method: 'cash' });
     await waitFor(() => {
       expect(rowsOf(screen.getByRole('table', { name: copy.invoices.caption }))).toHaveLength(7);
     });
     expect(await screen.findByRole('region', { name: copy.summary.label })).toHaveTextContent('$686.00');
+  });
+
+  it('shows the server’s message under the amount when it is more than the remaining', async () => {
+    let calls = 0;
+    server.use(
+      http.post('*/invoices/:id/payments', () => {
+        calls += 1;
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/debts/invoices');
+    await user.click(await screen.findByRole('button', { name: copy.invoices.pay('INV-202612-00009') }));
+    const dialog = await screen.findByRole('dialog', { name: copy.pay.title('INV-202612-00009') });
+    const amount = within(dialog).getByLabelText(copy.pay.amount(copy.pay.usd));
+    await user.clear(amount);
+    await user.type(amount, '223.01');
+    const confirm = within(dialog).getByRole('button', { name: copy.pay.confirm('INV-202612-00009') });
+    await user.click(confirm);
+    const message = 'المبلغ أكبر من المتبقي على الفاتورة (223 $ = 2,899,000 ل.س).';
+    expect(await within(dialog).findByText(message)).toBeVisible();
+    expect(amount).toHaveAccessibleDescription(expect.stringContaining(message) as string);
+    // A field error can be fixed and sent again; it is never retried on its own.
+    expect(confirm).toBeEnabled();
+    expect(calls).toBe(1);
   });
 
   it('shows the server’s refusal in the payment dialog and is never retried', async () => {

@@ -16,15 +16,22 @@ export function InvoiceStatusPill({ invoice }: { invoice: Pick<InvoiceSummary, '
 }
 
 /**
- * Paid / unpaid, plus "متأخرة" when overdue. `partial` (old data, handoff [3]) shows the server's
- * own summary text, never a label of ours.
+ * Paid / unpaid / partly paid (a debt paid in installments, with the server's own summary of what
+ * was paid), plus "متأخرة" when overdue. An unknown status shows the server's summary only.
  */
 export function PaymentPill({ payment }: { payment: InvoiceSummary['payment'] }) {
   if (payment.status === 'paid') return <Pill tone="success">{invoicesCopy.payment.paid}</Pill>;
-  if (payment.status === 'unpaid')
+  if (payment.status === 'unpaid' || payment.status === 'partial')
     return (
       <span className="flex flex-wrap gap-1">
-        <Pill tone="warning">{invoicesCopy.payment.unpaid}</Pill>
+        {payment.status === 'unpaid' ? (
+          <Pill tone="warning">{invoicesCopy.payment.unpaid}</Pill>
+        ) : (
+          <>
+            <Pill tone="primary">{invoicesCopy.payment.partial}</Pill>
+            <span className="text-sm text-muted">{payment.summary}</span>
+          </>
+        )}
         {payment.is_overdue && <Pill tone="danger">{invoicesCopy.payment.overdue}</Pill>}
       </span>
     );

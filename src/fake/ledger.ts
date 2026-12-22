@@ -80,7 +80,7 @@ export function paymentEntityJson(payment: FakeInvoicePayment, holders: readonly
     customer: customer ? { id: customer.id, name: customer.name } : null,
     received_by: person(payment.received_by),
     currency: payment.currency,
-    amount: raw(payment.currency === 'usd' ? toAmount(value.usd) : pounds(value.syp)),
+    amount: raw(payment.typed ?? (payment.currency === 'usd' ? toAmount(value.usd) : pounds(value.syp))),
     value: pairJson(value),
     exchange_rate: raw(RATE.toString()),
     method: payment.method,

@@ -126,8 +126,8 @@ export const debtInvoicesSchema = z.object({
 });
 
 /**
- * "تسجيل الدفعة" on one invoice: always the whole remaining amount, in the currency chosen (no
- * partial payment, D9). `amount` is the server's own remaining text, never worked out here.
+ * "تسجيل دفعة" on one invoice: any amount up to the remaining (a debt is paid in installments;
+ * only the sale itself has no partial payment, [3]). `amount` is sent exactly as typed.
  */
 export const payInvoiceRequestSchema = z.object({
   amount: z.string().regex(/^\d{1,12}(\.\d{1,4})?$/),

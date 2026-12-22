@@ -142,15 +142,13 @@ export function DebtInvoicesSection() {
                     </span>
                   </td>
                   <td className="hidden py-3 pe-4 desktop:table-cell">
-                    <span className="flex flex-col items-start gap-1">
-                      <MoneyStack value={row.total} />
-                      {row.payment_status !== 'unpaid' && (
-                        <span className="text-muted">{row.payment_status_label}</span>
-                      )}
-                    </span>
+                    <MoneyStack value={row.total} />
                   </td>
                   <td className="py-3 pe-4">
-                    <MoneyStack value={row.remaining} strong />
+                    <span className="flex flex-col items-start gap-1">
+                      <MoneyStack value={row.remaining} strong />
+                      {row.payment_status === 'partial' && <Pill tone="primary">{copy.partial}</Pill>}
+                    </span>
                   </td>
                   <td className="py-3 text-end">
                     <Button

@@ -4,19 +4,27 @@ import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { Dialog } from '@/core/ui/dialog';
 import { TextField } from '@/core/ui/field';
-import { Money } from '@/core/ui/money';
 import { MoneyStack } from '@/core/ui/money-stack';
 import { Segmented } from '@/core/ui/segmented';
 import { SelectField } from '@/core/ui/select-field';
 import { useActionError } from '@/core/ui/use-action-error';
 import { useToast } from '@/core/ui/use-toast';
+import { asTypedDecimal, normaliseTypedNumber } from '@/core/utils/typed-number';
 import type { DebtInvoice } from '../api/schemas';
 import { debtsCopy } from '../copy';
 import { usePayInvoice } from '../hooks/use-debts';
 
 const copy = debtsCopy.pay;
+type Currency = 'usd' | 'syp';
 type Method = 'cash' | 'card' | 'bank_transfer';
 const METHODS: readonly Method[] = ['cash', 'card', 'bank_transfer'];
+/** A positive decimal, sent exactly as typed (the server converts and checks the remaining). */
+const AMOUNT = /^\d{1,12}(\.\d{1,4})?$/;
+const isAmount = (text: string) => AMOUNT.test(text) && /[1-9]/.test(text);
+
+/** The server's remaining in one currency, as a person would type it. */
+const remainingIn = (invoice: DebtInvoice, currency: Currency) =>
+  asTypedDecimal(String(invoice.remaining[currency]));
 
 interface PayInvoiceDialogProps {
   invoice: DebtInvoice | null;
@@ -24,15 +32,19 @@ interface PayInvoiceDialogProps {
 }
 
 /**
- * "تسجيل دفعة" on one invoice (`POST /invoices/{id}/payments`): always the whole remaining amount,
- * the server's own figure in the chosen currency (no partial payment, D9). Never retried.
+ * "تسجيل دفعة" on one invoice (`POST /invoices/{id}/payments`): a debt is paid in one or more
+ * payments, so any amount up to the remaining. The amount starts at the server's remaining and is
+ * sent exactly as typed; "more than the remaining" is the server's call and its message is shown.
+ * Never retried.
  */
 export function PayInvoiceDialog({ invoice, onClose }: PayInvoiceDialogProps) {
   const pay = usePayInvoice();
   const toast = useToast();
   const error = useActionError();
-  const [currency, setCurrency] = useState<'usd' | 'syp'>('usd');
+  const [currency, setCurrency] = useState<Currency>('usd');
   const [method, setMethod] = useState<Method>('cash');
+  const [amount, setAmount] = useState('');
+  const [invalid, setInvalid] = useState(false);
   const [note, setNote] = useState('');
   // The content stays while the dialog closes.
   const [shown, setShown] = useState(invoice);
@@ -40,6 +52,8 @@ export function PayInvoiceDialog({ invoice, onClose }: PayInvoiceDialogProps) {
     setShown(invoice);
     setCurrency('usd');
     setMethod('cash');
+    setAmount(remainingIn(invoice, 'usd'));
+    setInvalid(false);
     setNote('');
     error.reset();
   }
@@ -50,27 +64,35 @@ export function PayInvoiceDialog({ invoice, onClose }: PayInvoiceDialogProps) {
     onClose();
   };
 
+  const fill = (to: Currency) => {
+    if (!shown) return;
+    setAmount(remainingIn(shown, to));
+    setInvalid(false);
+    error.reset();
+  };
+
   const save = async () => {
     if (!shown) return;
+    const typed = normaliseTypedNumber(amount);
+    if (!isAmount(typed)) {
+      setInvalid(true);
+      return;
+    }
     error.reset();
     try {
       const { message } = await pay.mutateAsync({
         invoiceId: shown.invoice_id,
-        request: {
-          amount: shown.remaining[currency],
-          currency,
-          method,
-          ...(note.trim() === '' ? {} : { note: note.trim() }),
-        },
+        request: { amount: typed, currency, method, ...(note.trim() === '' ? {} : { note: note.trim() }) },
       });
       toast.success(message);
       onClose();
     } catch (failure) {
-      error.take(failure, ['currency', 'method', 'note']);
+      error.take(failure, ['amount', 'currency', 'method', 'note']);
     }
   };
 
   const number = shown?.invoice_number ?? '';
+  const currencyName = currency === 'usd' ? copy.usd : copy.syp;
   return (
     <Dialog
       open={invoice !== null}
@@ -98,7 +120,10 @@ export function PayInvoiceDialog({ invoice, onClose }: PayInvoiceDialogProps) {
                   { value: 'usd', label: copy.usd },
                   { value: 'syp', label: copy.syp },
                 ]}
-                onChange={setCurrency}
+                onChange={(next) => {
+                  setCurrency(next);
+                  fill(next);
+                }}
               />
             </div>
             <SelectField
@@ -111,14 +136,32 @@ export function PayInvoiceDialog({ invoice, onClose }: PayInvoiceDialogProps) {
               }}
             />
           </div>
-          <p className="flex items-center justify-between gap-4 text-sm">
-            <span className="text-muted">{copy.amount}</span>
-            <Money
-              className="text-lg font-bold text-ink"
-              value={shown.remaining[currency]}
-              currency={currency}
+          <div className="flex items-start gap-3">
+            <TextField
+              className="flex-1 [&_input]:text-end"
+              label={copy.amount(currencyName)}
+              hint={copy.amountHint}
+              inputMode="decimal"
+              dir="ltr"
+              autoComplete="off"
+              value={amount}
+              error={invalid ? copy.amountInvalid : error.field('amount')}
+              onChange={(event) => {
+                setAmount(event.target.value);
+                setInvalid(false);
+                error.reset();
+              }}
             />
-          </p>
+            <Button
+              variant="secondary"
+              className="mt-8"
+              onClick={() => {
+                fill(currency);
+              }}
+            >
+              {copy.fill}
+            </Button>
+          </div>
           <TextField
             label={copy.note}
             value={note}

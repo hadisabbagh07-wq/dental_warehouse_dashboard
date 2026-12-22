@@ -92,7 +92,10 @@ function OpenInvoices({ account }: { account: Account }) {
                 <MoneyStack value={invoice.paid} />
               </td>
               <td className="py-3">
-                <MoneyStack value={invoice.due} strong />
+                <span className="flex flex-col items-start gap-1">
+                  <MoneyStack value={invoice.due} strong />
+                  {invoice.payment_status === 'partial' && <Pill tone="primary">{copy.partial}</Pill>}
+                </span>
               </td>
             </tr>
           ))}

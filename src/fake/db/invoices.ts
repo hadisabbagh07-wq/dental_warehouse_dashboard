@@ -30,6 +30,8 @@ export interface FakeInvoicePayment {
   currency: 'usd' | 'syp';
   method: 'cash' | 'card' | 'bank_transfer';
   paid_at: string;
+  /** The amount as typed, in its own currency (else worked out from `usd`). */
+  typed?: string;
   /** User id of whoever took the money. */
   received_by: number;
   note: string | null;

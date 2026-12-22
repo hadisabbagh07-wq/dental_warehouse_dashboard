@@ -135,9 +135,47 @@ describe('fake debts and payments API (one ledger)', () => {
     expect(items(voidedList.json.data).map((row) => row['id'])).toEqual([id]);
   });
 
-  it('puts an over-payment into store credit and refuses a paid invoice or a bad body', async () => {
-    await call('POST', '/invoices/12/payments', { amount: '70', currency: 'usd', method: 'card' });
-    expect((await call('GET', '/customers/101/account')).text).toContain('"credit":{"usd":22.00');
+  it('takes a debt in installments: part, then the rest, and refuses more than the remaining', async () => {
+    const before = await call('GET', '/invoices/9');
+    expect(before.text).toContain('"due":{"usd":223.00,"syp":2899000.00}');
+    const part = await call('POST', '/invoices/9/payments', {
+      amount: '100',
+      currency: 'usd',
+      method: 'cash',
+    });
+    expect(part.status).toBe(201);
+    expect(part.text).toContain('"amount":100.00');
+    const partly = await call('GET', '/invoices/9');
+    expect(partly.text).toContain('"due":{"usd":123.00,"syp":1599000.00}');
+    expect(partly.text).toContain('"status":"partial"');
+    const over = await call('POST', '/invoices/9/payments', {
+      amount: '123.01',
+      currency: 'usd',
+      method: 'cash',
+    });
+    expect(over.status).toBe(422);
+    expect(over.json.message).toBe('المبلغ أكبر من المتبقي على الفاتورة (123 $ = 1,599,000 ل.س).');
+    expect(over.json.data).toMatchObject({
+      error_code: 'validation_failed',
+      errors: { amount: [over.json.message] },
+    });
+    const rest = await call('POST', '/invoices/9/payments', {
+      amount: '1599000',
+      currency: 'syp',
+      method: 'card',
+    });
+    expect(rest.status).toBe(201);
+    const paid = await call('GET', '/invoices/9');
+    expect(paid.text).toContain('"due":{"usd":0.00,"syp":0.00}');
+    expect(paid.text).toContain('"status":"paid"');
+  });
+
+  it('refuses a paid invoice or a bad body, and never turns a payment into store credit', async () => {
+    expect(
+      (await call('POST', '/invoices/12/payments', { amount: '70', currency: 'usd', method: 'card' })).status,
+    ).toBe(422);
+    await call('POST', '/invoices/12/payments', { amount: '63', currency: 'usd', method: 'card' });
+    expect((await call('GET', '/customers/101/account')).text).toContain('"credit":{"usd":15.00');
     const again = await call('POST', '/invoices/12/payments', {
       amount: '1',
       currency: 'usd',

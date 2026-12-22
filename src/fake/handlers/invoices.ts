@@ -62,7 +62,7 @@ function paymentJson(payment: FakeInvoicePayment) {
     payment_id: payment.id,
     amount: pairJson(value),
     currency: payment.currency,
-    original_amount: raw(payment.currency === 'usd' ? payment.usd : pounds(value.syp)),
+    original_amount: raw(payment.typed ?? (payment.currency === 'usd' ? payment.usd : pounds(value.syp))),
     method: payment.method,
     paid_at: payment.paid_at,
     is_voided: payment.is_voided,
