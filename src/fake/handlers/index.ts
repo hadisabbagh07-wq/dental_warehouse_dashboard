@@ -9,6 +9,7 @@ import { productsHandlers } from './products';
 import { purchasesHandlers } from './purchases';
 import { reportsHandlers } from './reports';
 import { stockHandlers } from './stock';
+import { usersHandlers } from './users';
 
 /**
  * MSW handlers, one file per feature (added slice by slice). Paths must match docs/api_contract.md
@@ -25,4 +26,5 @@ export const handlers: HttpHandler[] = [
   ...purchasesHandlers,
   ...reportsHandlers,
   ...stockHandlers,
+  ...usersHandlers,
 ];

@@ -8,6 +8,7 @@ import { HttpProductsRepo } from '@/features/products/repo/HttpProductsRepo';
 import { HttpPurchasesRepo } from '@/features/purchases/repo/HttpPurchasesRepo';
 import { HttpReportsRepo } from '@/features/reports/repo/HttpReportsRepo';
 import { HttpStockRepo } from '@/features/stock/repo/HttpStockRepo';
+import { HttpUsersRepo } from '@/features/users/repo/HttpUsersRepo';
 import { apiClient } from './api';
 
 /**
@@ -25,4 +26,5 @@ export const repos = {
   purchases: new HttpPurchasesRepo(apiClient),
   reports: new HttpReportsRepo(apiClient),
   stock: new HttpStockRepo(apiClient),
+  users: new HttpUsersRepo(apiClient),
 };

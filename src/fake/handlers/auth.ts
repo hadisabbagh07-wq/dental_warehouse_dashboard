@@ -1,5 +1,5 @@
 import { delay, http, type HttpHandler } from 'msw';
-import { authDb, FAKE_PASSWORD, SLOW_LOGIN_EMAIL } from '../db/users';
+import { authDb, SLOW_LOGIN_EMAIL, usersDb } from '../db/users';
 import { API, bearerToken, fail, ok } from './envelope';
 import { UNAUTHENTICATED } from './session';
 
@@ -20,7 +20,8 @@ export const authHandlers: HttpHandler[] = [
     if (first?.[0] !== undefined) return fail(422, 'validation_failed', first[0], errors);
 
     const user = authDb.findByEmail(email);
-    if (!user || password !== FAKE_PASSWORD) {
+    // A deactivated account can't sign in (v12 has no example of its refusal: BF-39).
+    if (!user || !user.is_active || password !== usersDb.passwordOf(user)) {
       authDb.failedAttempt();
       return fail(401, 'invalid_credentials', 'بيانات الدخول غير صحيحة.');
     }

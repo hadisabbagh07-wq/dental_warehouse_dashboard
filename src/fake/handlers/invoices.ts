@@ -3,7 +3,7 @@ import { customerById, PRICE_TIER_LABEL } from '../db/customers';
 import { type FakeInvoice, type FakeInvoiceLine, type FakeInvoicePayment, invoicesDb } from '../db/invoices';
 import { productsDb } from '../db/products';
 import { stockMovementsDb } from '../db/stock-movements';
-import { authDb, fakeUsers } from '../db/users';
+import { authDb } from '../db/users';
 import {
   activePayments,
   paymentEntityJson,
@@ -497,25 +497,5 @@ export const invoicesHandlers: HttpHandler[] = [
     }
     if (body['notes'] !== undefined) invoice.notes = text(body['notes']) || null;
     return saved(request, invoice);
-  }),
-
-  http.get(`${API}/users`, ({ request }) => {
-    const denied = requireUser(request);
-    if (denied) return denied;
-    if (!isSuperAdmin(request)) return fail(403, 'forbidden', FORBIDDEN);
-    return ok(
-      paged(
-        request,
-        fakeUsers.map(({ id, name, email, phone, role, role_label, is_active }) => ({
-          id,
-          name,
-          email,
-          phone,
-          role,
-          role_label,
-          is_active,
-        })),
-      ),
-    );
   }),
 ];

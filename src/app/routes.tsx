@@ -4,6 +4,7 @@ import { LoginPage } from '@/features/auth/pages/login-page';
 import { CategoriesPage } from '@/features/categories/pages/categories-page';
 import { CustomerDetailsPage } from '@/features/customers/pages/customer-details-page';
 import { CustomersPage } from '@/features/customers/pages/customers-page';
+import { UsersPage } from '@/features/users/pages/users-page';
 import { DebtInvoicesPage, DebtorsPage, DebtsLayout, PaymentsPage } from '@/features/debts/pages/debts-page';
 import { InvoiceDetailsPage } from '@/features/invoices/pages/invoice-details-page';
 import { InvoicesPage } from '@/features/invoices/pages/invoices-page';
@@ -67,6 +68,7 @@ const built: Record<string, RouteObject> = {
       { path: 'payments', element: <PaymentsPage /> },
     ],
   },
+  '/users': { path: 'users', element: <UsersPage /> },
 };
 
 const pageRoutes: RouteObject[] = [
