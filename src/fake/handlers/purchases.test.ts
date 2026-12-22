@@ -55,6 +55,19 @@ describe('fake purchases API (v12 rules)', () => {
     expect((await call('POST', '/purchases/4/cancel'))?.status).toBe(422);
   });
 
+  it('refuses to cancel a partly sold purchase and changes nothing', async () => {
+    productsDb.update(2, { stock_quantity: 50 });
+    const response = await call('POST', '/purchases/1/cancel');
+    expect(response?.status).toBe(422);
+    const body = (await response?.json()) as { message: string; data: { error_code: string } };
+    expect(body.data.error_code).toBe('insufficient_stock');
+    expect(body.message).toBe('المخزون غير كافٍ للمنتج «باراسيتامول 500 ملغ» (المتاح: 50).');
+    expect(productsDb.find(2)?.stock_quantity).toBe(50);
+    expect(productsDb.find(3)?.stock_quantity).toBe(300);
+    const details = (await (await call('GET', '/purchases/1'))?.json()) as { data: { status: string } };
+    expect(details.data.status).toBe('final');
+  });
+
   it('refuses zero prices, a future date and an unknown barcode', async () => {
     const response = await call('POST', '/purchases', {
       supplier_name: 'مورد',

@@ -101,8 +101,12 @@ describe('PurchaseDetailsPage (Phase 4b)', () => {
     expect(calls).toBe(1);
   });
 
-  it("shows the server's refusal (stock already sold) and only lets you go back", async () => {
+  it('refuses to cancel a partly sold purchase (bought 200, 50 left): server message, only "تراجع"', async () => {
     productsDb.update(2, { stock_quantity: 50 });
+    let calls = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/purchases/1/cancel')) calls += 1;
+    });
     const user = userEvent.setup();
     renderAsSuperAdmin('/stock/purchases/1');
     await user.click(await screen.findByRole('button', { name: copy.details.cancel }));
@@ -116,6 +120,13 @@ describe('PurchaseDetailsPage (Phase 4b)', () => {
     );
     expect(confirm).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: copy.details.keep })).toBeEnabled();
+    await user.click(confirm);
+    expect(calls).toBe(1);
+    server.events.removeAllListeners('request:start');
+    expect(productsDb.find(2)?.stock_quantity).toBe(50);
+    await user.click(within(dialog).getByRole('button', { name: copy.details.keep }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: copy.details.cancel })).toBeEnabled();
   });
 
   it('a cancelled purchase says who cancelled it and offers no cancel', async () => {
