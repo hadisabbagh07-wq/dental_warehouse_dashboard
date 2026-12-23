@@ -57,3 +57,41 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  deploy:
+    # Production deploy to Cloudflare Pages (docs/deployment.md). Only for main, only after both
+    # check jobs pass, and only once the repository variable DEPLOY_ENABLED is 'true'.
+    name: deploy (Cloudflare Pages)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    needs: [check, e2e]
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      VITE_API_BASE_URL: ${{ vars.PROD_API_BASE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # .env.production holds the other values (no fake data, no gallery, bearer auth).
+      - run: npm run build
+      - run: node scripts/check-bundle.mjs
+      - run: node scripts/write-headers.mjs
+      # Hidden source maps stay private: kept as a CI artifact, never uploaded to the site.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-maps-${{ github.sha }}
+          path: dist/**/*.map
+          retention-days: 30
+      - run: find dist -name '*.map' -delete
+      - run: >-
+          npx --yes wrangler@4.177.0 pages deploy dist --project-name=dental-admin --branch=main
+          --commit-hash=${{ github.sha }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
