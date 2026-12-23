@@ -23,7 +23,8 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       target: ['chrome114', 'edge114', 'firefox135', 'safari18.4'],
-      sourcemap: true,
+      // Maps are built for debugging but not linked from the bundle, and the deploy doesn't upload them.
+      sourcemap: 'hidden',
     },
     server: { port: 5173, strictPort: true },
     preview: { port: 4173, strictPort: true },

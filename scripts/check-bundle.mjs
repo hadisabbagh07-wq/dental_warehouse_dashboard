@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The production bundle must not contain the gallery, MSW or fake data (ADR-0004).
+// The production bundle must not contain the gallery, MSW or fake data (ADR-0004), nor link source maps.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { listFiles, read, rel, report, ROOT } from './lib/files.mjs';
@@ -24,6 +24,10 @@ for (const file of files) {
   const text = read(file);
   for (const [needle, label] of FORBIDDEN) {
     if (text.includes(needle)) problems.push(`${rel(file)} contains ${label} ("${needle}")`);
+  }
+  // Source maps are hidden (vite build.sourcemap = 'hidden'): no file may point to one.
+  if (/\.(js|css)$/.test(file) && text.includes('sourceMappingURL=')) {
+    problems.push(`${rel(file)} links a source map (sourceMappingURL)`);
   }
 }
 
