@@ -73,6 +73,44 @@ describe('Reports (Phase 9)', () => {
     expect((await screen.findAllByText(/^أسبوع /)).length).toBeGreaterThan(0);
   });
 
+  it('keeps the week labels on the week rows while the month rows load', async () => {
+    capabilities.salesSeriesGroups = true;
+    const gate = { open: (): void => undefined };
+    const monthHeld = new Promise((resolve) => {
+      gate.open = () => {
+        resolve(true);
+      };
+    });
+    server.use(
+      http.get('*/reports/sales-series', async ({ request }) => {
+        if (new URL(request.url).searchParams.get('group') === 'month') await monthHeld;
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    open('/reports');
+    await screen.findByRole('table', { name: copy.sales.caption });
+    await user.click(screen.getByRole('button', { name: copy.sales.week }));
+    await screen.findAllByText(/^أسبوع /);
+    await user.click(screen.getByRole('button', { name: copy.sales.month }));
+    const table = screen.getByRole('table', { name: copy.sales.caption });
+    const body = () => {
+      const tbody = table.querySelector('tbody');
+      if (!tbody) throw new Error('no table body');
+      return tbody;
+    };
+    const names = () =>
+      within(body())
+        .getAllByRole('rowheader')
+        .map((th) => th.textContent);
+    expect(names().length).toBeGreaterThan(0);
+    expect(names().every((name) => name.startsWith('أسبوع '))).toBe(true);
+    gate.open();
+    await waitFor(() => {
+      expect(names().some((name) => name.startsWith('أسبوع '))).toBe(false);
+    });
+  });
+
   it('sends a custom range and refuses a reversed one without calling the server', async () => {
     const sellers = watch('*/reports/sellers');
     const user = userEvent.setup();

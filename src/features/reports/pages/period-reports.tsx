@@ -51,6 +51,9 @@ function periodLabel(period: string, group: SeriesGroup): string {
 function SalesReport({ range }: { range: DateRange }) {
   const [group, setGroup] = useState<SeriesGroup>('day');
   const series = useSalesSeries(range, group);
+  // While a new grouping loads, the previous rows stay on screen: label them with their own grouping.
+  const [shownGroup, setShownGroup] = useState(group);
+  if (series.data !== undefined && !series.isPlaceholderData && shownGroup !== group) setShownGroup(group);
   const totals = useDashboard(range);
   const queries = [series, totals];
   return (
@@ -85,7 +88,7 @@ function SalesReport({ range }: { range: DateRange }) {
             nameHeader={copy.sales.period}
             rows={(series.data ?? []).map((row) => ({
               key: row.period,
-              name: <span className="whitespace-nowrap">{periodLabel(row.period, group)}</span>,
+              name: <span className="whitespace-nowrap">{periodLabel(row.period, shownGroup)}</span>,
               row,
             }))}
             total={totals.data?.period}
