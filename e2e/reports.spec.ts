@@ -7,6 +7,8 @@ async function settle(page: Page) {
   await page.evaluate(() => {
     window.scrollTo(0, 0);
   });
+  // A tab's colour transition after a click must end before axe measures contrast.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
 }
 
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'أقسام التقارير' });
