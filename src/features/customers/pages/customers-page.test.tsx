@@ -26,26 +26,24 @@ const rows = async () =>
     .slice(1);
 
 describe('CustomersPage (Phase 6)', () => {
-  // Tests run against the fake API, where customer type ([10]) and debt (BF-37) exist.
+  // Tests run against the fake API, where the debt filter (BF-37) exists.
   beforeEach(() => {
-    capabilities.customerType = true;
     capabilities.customerDebt = true;
   });
   afterEach(() => {
-    capabilities.customerType = false;
     capabilities.customerDebt = false;
   });
 
-  it('lists customers newest first with type, phone and the server’s debt', async () => {
+  it('lists customers newest first with phone and the server’s debt', async () => {
     renderAsSuperAdmin('/customers');
     const list = await rows();
     expect(list).toHaveLength(8);
-    expect(list[0]?.textContent).toBe('صيدلية الشامصيدلية الشام المركزيةصيدلي0944000111$48.00624,000 ل.س');
+    expect(list[0]?.textContent).toBe('صيدلية الشامصيدلية الشام المركزية0944000111$48.00624,000 ل.س');
     expect(list[1]?.textContent).toContain(copy.list.noDebt);
     expect(screen.getByRole('link', { name: 'عيادة النور' })).toHaveAttribute('href', '/customers/103');
   });
 
-  it('sends search, type and debt to the server and offers to clear an empty result', async () => {
+  it('sends search and debt to the server and offers to clear an empty result', async () => {
     let params: URLSearchParams | undefined;
     server.use(
       http.get('*/customers', ({ request }) => {
@@ -56,13 +54,13 @@ describe('CustomersPage (Phase 6)', () => {
     const user = userEvent.setup();
     renderAsSuperAdmin('/customers');
     await table();
-    await user.selectOptions(screen.getByLabelText(copy.list.type), copy.types.doctor);
     await user.selectOptions(screen.getByLabelText(copy.list.debt), copy.list.debtWith);
     await user.type(screen.getByLabelText(copy.list.search), 'النور');
     await waitFor(() => {
       expect(params?.get('search')).toBe('النور');
     });
-    expect(Object.fromEntries(params ?? [])).toMatchObject({ type: 'doctor', has_debt: '1' });
+    expect(Object.fromEntries(params ?? [])).toMatchObject({ has_debt: '1' });
+    expect(params?.has('type')).toBe(false);
     await waitFor(async () => {
       expect(await rows()).toHaveLength(1);
     });
@@ -72,8 +70,7 @@ describe('CustomersPage (Phase 6)', () => {
     expect(await rows()).toHaveLength(8);
   });
 
-  it('hides type and debt on the real API and never sends them ([10], BF-37)', async () => {
-    capabilities.customerType = false;
+  it('hides the debt filter on the real API and sends no type or price tier (BF-37)', async () => {
     capabilities.customerDebt = false;
     let query = '';
     let body: unknown;
@@ -90,13 +87,14 @@ describe('CustomersPage (Phase 6)', () => {
     const user = userEvent.setup();
     renderAsSuperAdmin('/customers?type=doctor&debt=with');
     await table();
-    expect(screen.queryByLabelText(copy.list.type)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(copy.list.debt)).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: copy.list.owes })).not.toBeInTheDocument();
     expect(query).not.toContain('type');
+    expect(query).not.toContain('price_tier');
     expect(query).not.toContain('has_debt');
     await user.click(screen.getByRole('button', { name: copy.list.add }));
     const dialog = await screen.findByRole('dialog', { name: copy.form.newTitle });
-    expect(within(dialog).queryByLabelText(copy.form.type)).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/نوع/)).not.toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(copy.form.name), 'زبون');
     await user.click(within(dialog).getByRole('button', { name: copy.form.create }));
     await waitFor(() => {
@@ -122,14 +120,13 @@ describe('CustomersPage (Phase 6)', () => {
     await user.click(within(dialog).getByRole('button', { name: copy.form.create }));
     expect(await within(dialog).findByText(copy.form.nameRequired)).toBeVisible();
     await user.type(within(dialog).getByLabelText(copy.form.name), 'د. سامي');
-    await user.selectOptions(within(dialog).getByLabelText(copy.form.type), copy.types.student);
     await user.type(within(dialog).getByLabelText(new RegExp(copy.form.phone)), '٠٩١١ ٠٠٠ ٠٠٠');
     await user.click(within(dialog).getByRole('button', { name: copy.form.create }));
     expect(await within(dialog).findByText('رقم الهاتف مستخدم.')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: copy.form.create }));
     expect(await screen.findByRole('heading', { level: 1, name: 'د. سامي' })).toBeVisible();
     const created = customersDb.all()[0];
-    expect(created).toMatchObject({ name: 'د. سامي', type: 'student', phone: '0911000000' });
+    expect(created).toMatchObject({ name: 'د. سامي', phone: '0911000000' });
   });
 
   it('edits a customer from the table', async () => {
@@ -138,7 +135,6 @@ describe('CustomersPage (Phase 6)', () => {
     await table();
     await user.click(screen.getByRole('button', { name: copy.list.edit('رنا العلي') }));
     const dialog = await screen.findByRole('dialog', { name: copy.form.editTitle('رنا العلي') });
-    expect(within(dialog).getByLabelText(copy.form.type)).toHaveValue('public');
     await user.type(within(dialog).getByLabelText(new RegExp(copy.form.address)), 'دمشق');
     await user.click(within(dialog).getByRole('button', { name: copy.form.save }));
     await waitFor(() => {

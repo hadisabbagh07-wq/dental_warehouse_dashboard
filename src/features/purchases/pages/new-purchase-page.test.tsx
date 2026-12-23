@@ -33,7 +33,7 @@ function captureBody() {
 
 const f = copy.form;
 const Z350 = 'كومبوزيت ضوئي فيلتك Z350';
-const TUBES = 'أنابيب جمع الدم EDTA'; // LAB-012, labs: جملة / مفرق
+const TUBES = 'أنابيب جمع الدم EDTA'; // LAB-012, labs: طبيب / عموم
 
 async function addBySearch(user: ReturnType<typeof userEvent.setup>, text: string, name: string) {
   await user.type(screen.getByLabelText(f.search), text);
@@ -66,8 +66,8 @@ describe('NewPurchasePage (Phase 4b)', () => {
     await screen.findByRole('button', { name: f.save });
     await user.type(screen.getByLabelText(f.code), 'LAB-012{Enter}');
     const tubes = await screen.findByRole('group', { name: f.lineOf(TUBES) });
-    expect(within(tubes).getByLabelText(f.newPrice('جملة', 'دولار'))).toBeVisible();
-    expect(within(tubes).getByLabelText(f.newPrice('مفرق', 'دولار'))).toBeVisible();
+    expect(within(tubes).getByLabelText(f.newPrice('طبيب', 'دولار'))).toBeVisible();
+    expect(within(tubes).getByLabelText(f.newPrice('عموم', 'دولار'))).toBeVisible();
     await user.type(screen.getByLabelText(f.code), 'NOPE{Enter}');
     expect(await screen.findByText(f.codeNotFound)).toBeVisible();
     await user.clear(screen.getByLabelText(f.code));

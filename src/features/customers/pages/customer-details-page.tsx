@@ -1,7 +1,6 @@
 import { ArrowRight, Pencil, Trash2, UserX } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { capabilities } from '@/app/capabilities';
 import { isApiError } from '@/core/api';
 import { formatDate } from '@/core/dates';
 import { ar } from '@/core/i18n/ar';
@@ -15,7 +14,6 @@ import type { Customer } from '../api/schemas';
 import { CustomerAccount } from '../components/customer-account';
 import { CustomerDialog } from '../components/customer-dialog';
 import { CustomerPayments } from '../components/customer-payments';
-import { CustomerTypePill } from '../components/customer-type-pill';
 import { DeleteCustomerDialog } from '../components/delete-customer-dialog';
 import { customersCopy } from '../copy';
 import { useCustomer } from '../hooks/use-customers';
@@ -39,11 +37,6 @@ function CustomerInfo({ customer }: { customer: Customer }) {
     <Card>
       <CardHeader title={copy.info} />
       <dl className="grid grid-cols-3 gap-6 desktop:grid-cols-6">
-        {capabilities.customerType && (
-          <Info label={copy.type}>
-            <CustomerTypePill type={customer.type} label={customer.type_label} />
-          </Info>
-        )}
         <Info label={copy.shopName}>{orNone(customer.shop_name)}</Info>
         <Info label={copy.phone}>
           {customer.phone === null || customer.phone === '' ? (

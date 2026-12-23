@@ -6,7 +6,6 @@ import { Button } from '@/core/ui/button';
 import { MoneyStack } from '@/core/ui/money-stack';
 import type { CustomerListItem } from '../api/schemas';
 import { customersCopy } from '../copy';
-import { CustomerTypePill } from './customer-type-pill';
 
 const copy = customersCopy.list;
 
@@ -18,7 +17,6 @@ interface CustomersTableProps {
 
 /** Customers, newest first; the name opens the account page. Debts come from the server (BF-37). */
 export function CustomersTable({ customers, onEdit, onDelete }: CustomersTableProps) {
-  const showType = capabilities.customerType;
   const showDebt = capabilities.customerDebt;
   return (
     <div className="overflow-x-auto">
@@ -29,11 +27,6 @@ export function CustomersTable({ customers, onEdit, onDelete }: CustomersTablePr
             <th scope="col" className="py-2 pe-4 text-start font-medium">
               {copy.name}
             </th>
-            {showType && (
-              <th scope="col" className="py-2 pe-4 text-start font-medium">
-                {copy.type}
-              </th>
-            )}
             <th scope="col" className="py-2 pe-4 text-start font-medium">
               {copy.phone}
             </th>
@@ -63,11 +56,6 @@ export function CustomersTable({ customers, onEdit, onDelete }: CustomersTablePr
                   )}
                 </span>
               </th>
-              {showType && (
-                <td className="py-3 pe-4">
-                  <CustomerTypePill type={customer.type} label={customer.type_label} />
-                </td>
-              )}
               <td className="py-3 pe-4 text-ink">
                 {customer.phone === null || customer.phone === '' ? (
                   <span className="text-muted">—</span>

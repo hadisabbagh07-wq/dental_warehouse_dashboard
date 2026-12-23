@@ -319,6 +319,7 @@ function seed() {
       status: row.status ?? 'final',
       customer_id: customer,
       seller_id: row.seller,
+      // v12 invoice-level tier: what the seller picked on these sample invoices (not derived from the customer).
       price_tier: customer === 107 || customer === 110 ? 'second' : 'first',
       finalized_at: row.date,
       due_date: row.due ?? null,

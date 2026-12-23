@@ -10,7 +10,7 @@ async function settle(page: Page) {
 }
 
 test.describe('customers (Phase 6)', () => {
-  test('customers list with type and debt', async ({ page, consoleErrors }) => {
+  test('customers list with debt', async ({ page, consoleErrors }) => {
     await signIn(page);
     await page.getByRole('navigation').getByRole('link', { name: 'الزبائن' }).click();
     await expect(page.getByRole('table', { name: 'الزبائن' })).toBeVisible();

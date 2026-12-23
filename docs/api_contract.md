@@ -77,8 +77,7 @@ Network failure / timeout → `ApiError{ kind: 'network' }` + offline banner. On
 | `user.role`                        | `super_admin`, `admin`, `worker`                                                                                                                                                                                                                                                                                                                |
 | `category.key` (main only)         | `human`, `labs`, `dental`, `pharmacists`, `braces`, `medical_devices`; `null` on subcategories                                                                                                                                                                                                                                                  |
 | `category.type`                    | `category` (main), `subcategory`                                                                                                                                                                                                                                                                                                                |
-| `price_tier`                       | `first`, `second` (customer, invoice; per line is **[target]**, [10])                                                                                                                                                                                                                                                                           |
-| `customer.type`                    | **[target]** `doctor`, `student`, `pharmacist`, `lab`, `public` (+ `type_label`), [10]                                                                                                                                                                                                                                                          |
+| `price_tier`                       | `first`, `second`. Per line = the seller's choice (**[target]**, [10]); on the customer and the invoice v12 still sends it, the dashboard ignores it                                                                                                                                                                                            |
 | `invoice.status`                   | `draft`, `final`, `replaced`, `cancelled`                                                                                                                                                                                                                                                                                                       |
 | `payment.status`, `payment_status` | `paid`, `unpaid`, `partial` (a debt paid in part, the normal state between installments). Never offered as a choice on a sale or in "تغيير حالة الدفع" ([3]). The dashboard shows `partial` as "مدفوعة جزئياً" (Saleh's wording, as in the mobile app; v12's `payment_status_label` says "دفعة جزئية", BF-40) next to the server's own `summary` |
 | `payment.method`                   | `cash`, `card`, `bank_transfer`                                                                                                                                                                                                                                                                                                                 |
@@ -176,11 +175,11 @@ Two selling prices per product, `prices.first` and `prices.second`, named by the
 | ------------------------------------------ | ------- | -------- |
 | `human`                                    | طبيب    | عموم     |
 | `dental`                                   | طبيب    | طالب     |
-| `labs`                                     | جملة    | مفرق     |
+| `labs`                                     | طبيب    | عموم     |
 | `pharmacists`, `braces`, `medical_devices` | صيدلي   | عموم     |
 | missing or unknown                         | سعر 1   | سعر 2    |
 
-Never show "السعر الأول/الثاني" (v12's `tier_label`). `prices.cost` is always **"سعر التكلفة"** (super admin only), never "جملة".
+Never show "السعر الأول/الثاني" (v12's `tier_label`). `prices.cost` is always **"سعر التكلفة"** (super admin only), never "جملة". Labs was جملة / مفرق until 22 Dec 2026 (same as the mobile app now). The seller picks first or second on each line; no price is derived from the customer.
 
 ### `GET /products` [real] — Products page table, low-stock widget, purchase product picker
 
@@ -263,16 +262,16 @@ No body in v12. Removes the purchased quantities from stock again (`422 insuffic
 ## 6. Customers
 
 v12 `Customer = { id, name, shop_name|null, price_tier: first|second, price_tier_label, phone, address|null, notes|null, created_at }`.
-**[target] Customer type** (**[10] Customer type and per-line price**): `type: doctor | student | pharmacist | lab | public` + `type_label`, no `price_tier`, `?type=` filter. The dashboard customer form and table are built on the target on the fake API; v12 answers `422` on `type`.
+**No customer type** (Saleh, 22 Dec 2026, same as the mobile app): no type field, column, filter or badge. Nothing about price comes from the customer, so v12's `price_tier` / `price_tier_label` are not shown and not sent (the server keeps its default).
 
 ### `GET /customers` [real] — Customers page; invoice customer picker (`search`, `per_page=10`)
 
-Query `page, per_page, search` (name / shop_name / phone), `price_tier` (v12) / `type` ([target]). Paged `Customer[]`.
-The type field, column and `?type=` filter are shown only where the server has them (`capabilities.customerType`, [10]); on v12 the form sends no `type` and the server keeps its default price tier. **[fake-only] BF-37**: `has_debt=1|0` filter and `debt: MoneyPair` on each list row ("الدين" column), behind `capabilities.customerDebt`.
+Query `page, per_page, search` (name / shop_name / phone). Paged `Customer[]`. The dashboard never sends `price_tier`.
+**[fake-only] BF-37**: `has_debt=1|0` filter and `debt: MoneyPair` on each list row ("الدين" column), behind `capabilities.customerDebt`.
 
 ### `GET /customers/{id}` [real] — Customer page header
 
-### `POST /customers` [real] — "حفظ الزبون" (new). Body `{ name, type, shop_name?, phone, address?, notes? }` ([target]; v12: `price_tier`)
+### `POST /customers` [real] — "حفظ الزبون" (new). Body `{ name, shop_name?, phone, address?, notes? }` (no `price_tier`)
 
 ### `PUT /customers/{id}` [real] — "حفظ الزبون" (edit). Same body.
 
@@ -389,8 +388,8 @@ Query `status, customer_name, customer_id, seller_id, overdue=1, sort=remaining|
 
 ### `GET /reports/debtors` [real] — Overview "أكبر المدينين", Debts page: by customer
 
-Paged `{ customer: { id, name, shop_name, phone, type?, type_label? }, open_invoices, unpaid_invoices, partial_invoices, total, paid, remaining: MoneyPair, summary, oldest_invoice_at }`.
-Sorted by remaining, largest first (v12 sample). The "نوع الزبون" column shows `customer.type_label` ([target], BF-16 on top of [10]) or "—".
+Paged `{ customer: { id, name, shop_name, phone }, open_invoices, unpaid_invoices, partial_invoices, total, paid, remaining: MoneyPair, summary, oldest_invoice_at }`.
+Sorted by remaining, largest first (v12 sample). No customer type column.
 
 ---
 
@@ -483,7 +482,7 @@ Query `days` (default 60), `limit`. `data: Array<{ product: Product, stock_quant
 | تنبيهات المخزون + "فاتورة شراء"                | `GET /products?low_stock=1&per_page=4` (count = `pagination.total`) | real                            |
 | الديون total + debtor count                    | `GET /debts` → `summary`                                            | real                            |
 | Aging bar + 3 buckets                          | `GET /debts` → `summary.aging`                                      | **BF-22**                       |
-| أكبر المدينين                                  | `GET /reports/debtors?per_page=4`                                   | real (type BF-16 + [10], BF-13) |
+| أكبر المدينين                                  | `GET /reports/debtors?per_page=4`                                   | real (BF-13)                    |
 | أداء العمال                                    | `GET /reports/sellers`                                              | real (share BF-05, edits BF-06) |
 | سعر الدولار (30 days) + latest changes         | `GET /exchange-rates`; change `GET /reports/dashboard`              | real (BF-08, BF-09)             |
 | Sidebar "الديون" badge                         | `GET /debts` → `summary.overdue_invoices`                           | real                            |
@@ -496,23 +495,23 @@ Each item is built on the fake API first (marked `[fake-only]` / `[target]`, lis
 
 ### Shared with the mobile app (`docs/backend_handoff.md`, names and numbers as there)
 
-| #         | Name (handoff)                                                                | Dashboard impact                                                                                             |
-| --------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [10]      | Customer type and per-line price (HIGH)                                       | Customer form/table on `type` ([target]); invoice lines show their price name only with `items[].price_tier` |
-| [1]       | Drafts: seller cancels, drafts expire (HIGH)                                  | None (mobile sale flow)                                                                                      |
-| [4]       | Paid SYP stays as paid                                                        | Invoice and debts pages show server values; SYP decimals appear until fixed                                  |
-| [5]       | SYP product prices rounded to 10                                              | Products show server values (`665` until fixed)                                                              |
-| [2]       | Purchase costs hidden from admin                                              | None (super admin sees costs)                                                                                |
-| [3]       | No partial payment at sale                                                    | Sale is full or debt; a debt may be paid in installments; `partial` shown with the server label              |
-| [11]      | A debt needs a customer                                                       | "دين" not offered on walk-in invoices                                                                        |
-| [6]       | Admin can't cancel a final invoice                                            | None (super admin only)                                                                                      |
-| [7]       | Fixed main categories                                                         | No "add main category" in the dashboard                                                                      |
-| [8]       | Main category key on lines and search                                         | Price names on invoice lines and search results                                                              |
-| [9]       | USD with 2 decimals (low)                                                     | Display already rounds half-up (BF-01)                                                                       |
-| Also open | `DELETE /invoices/{id}/items/{item_id}`                                       | Remove a line from a final invoice ([fake-only])                                                             |
-| Also open | `PATCH /invoices/{id}` `{"customer_id": null}`                                | Take the customer off an invoice                                                                             |
-| Also open | `Idempotency-Key` header on money POSTs                                       | Until then nothing but GET is retried                                                                        |
-| Also open | Distinct `error_code` for the shared-payment `422` and `return_window_closed` | Until then the dashboard shows the message                                                                   |
+| #         | Name (handoff)                                                                | Dashboard impact                                                                                                                                                        |
+| --------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [10]      | Customer type and per-line price (HIGH)                                       | **Narrowed 22 Dec 2026:** no customer type; only the per-line `price_tier` the seller picks remains. Invoice lines show their price name only with `items[].price_tier` |
+| [1]       | Drafts: seller cancels, drafts expire (HIGH)                                  | None (mobile sale flow)                                                                                                                                                 |
+| [4]       | Paid SYP stays as paid                                                        | Invoice and debts pages show server values; SYP decimals appear until fixed                                                                                             |
+| [5]       | SYP product prices rounded to 10                                              | Products show server values (`665` until fixed)                                                                                                                         |
+| [2]       | Purchase costs hidden from admin                                              | None (super admin sees costs)                                                                                                                                           |
+| [3]       | No partial payment at sale                                                    | Sale is full or debt; a debt may be paid in installments; `partial` shown with the server label                                                                         |
+| [11]      | A debt needs a customer                                                       | "دين" not offered on walk-in invoices                                                                                                                                   |
+| [6]       | Admin can't cancel a final invoice                                            | None (super admin only)                                                                                                                                                 |
+| [7]       | Fixed main categories                                                         | No "add main category" in the dashboard                                                                                                                                 |
+| [8]       | Main category key on lines and search                                         | Price names on invoice lines and search results                                                                                                                         |
+| [9]       | USD with 2 decimals (low)                                                     | Display already rounds half-up (BF-01)                                                                                                                                  |
+| Also open | `DELETE /invoices/{id}/items/{item_id}`                                       | Remove a line from a final invoice ([fake-only])                                                                                                                        |
+| Also open | `PATCH /invoices/{id}` `{"customer_id": null}`                                | Take the customer off an invoice                                                                                                                                        |
+| Also open | `Idempotency-Key` header on money POSTs                                       | Until then nothing but GET is retried                                                                                                                                   |
+| Also open | Distinct `error_code` for the shared-payment `422` and `return_window_closed` | Until then the dashboard shows the message                                                                                                                              |
 
 ### Dashboard only
 
@@ -533,7 +532,7 @@ Priority: **P1** blocks a planned page, **P2** blocks part of a widget, **P3** n
 | BF-13 | P3  | `oldest_invoice_at` as ISO 8601 with offset                                                                                                                                                                                                                               | debtors widget                | —                                                                                                                                                                                                                       |
 | BF-14 | P2  | Update and remove the product image                                                                                                                                                                                                                                       | product form                  | `POST /products/{id}` multipart with `_method=PUT`                                                                                                                                                                      |
 | BF-15 | P3  | Line cost / profit on invoice details (super admin)                                                                                                                                                                                                                       | invoice page                  | `unit_cost`, `line_profit` on items                                                                                                                                                                                     |
-| BF-16 | P2  | Customer type on debtors (after [10]); main category key on top-products                                                                                                                                                                                                  | overview widgets              | `customer.type`, `type_label`; `category_key`                                                                                                                                                                           |
+| BF-16 | P2  | Main category key on top-products (the customer-type part was dropped on 22 Dec 2026)                                                                                                                                                                                     | overview widgets              | `category_key`                                                                                                                                                                                                          |
 | BF-17 | P3  | Item shape of `reports/dashboard.low_stock`                                                                                                                                                                                                                               | low-stock widget              | `Product` subset                                                                                                                                                                                                        |
 | BF-18 | P3  | Product unit (علبة، قطعة…)                                                                                                                                                                                                                                                | product widgets, product form | `unit` on `Product`                                                                                                                                                                                                     |
 | BF-19 | P3  | Users list `search`, `role`, `is_active` filters                                                                                                                                                                                                                          | users page                    | query params                                                                                                                                                                                                            |

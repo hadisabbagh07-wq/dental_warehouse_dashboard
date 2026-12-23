@@ -49,12 +49,11 @@ describe('OverviewPage – debts', () => {
     if (!first?.oldest_invoice_at) throw new Error('no debtors');
     expect(rows[0]).toHaveTextContent(first.customer.name);
     expect(rows[0]).toHaveTextContent(formatUsd(first.remaining.usd));
-    expect(rows[0]).toHaveTextContent(first.customer.type_label ?? '');
     expect(rows[0]).toHaveTextContent(daysText(daysSince(first.oldest_invoice_at, new Date())));
     expect(within(debts).getByRole('link', { name: copy.debts.all })).toHaveAttribute('href', '/debts');
   });
 
-  it('works without the fake-only aging and customer type fields (real API today)', async () => {
+  it('works without the fake-only aging field (real API today)', async () => {
     signIn();
     const summary = await repos.debts.summary();
     const realSummary: Partial<typeof summary> = { ...summary };
@@ -79,7 +78,7 @@ describe('OverviewPage – debts', () => {
     );
     renderOverview();
     const table = await screen.findByRole('table', { name: copy.debts.debtorsTitle });
-    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('—');
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('عيادة النور');
     expect(card(copy.debts.title)).not.toHaveTextContent(copy.debts.buckets.lt30);
   });
 

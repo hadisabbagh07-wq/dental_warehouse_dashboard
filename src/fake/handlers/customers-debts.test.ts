@@ -33,16 +33,17 @@ async function call(method: string, path: string, body?: unknown, userIndex = 0)
 type Row = Record<string, unknown>;
 const items = (data: Record<string, unknown>) => data['items'] as Row[];
 
-describe('fake customers API (target type, BF-37 debt)', () => {
-  it('filters by search, type and debt, and sends each row’s debt', async () => {
+describe('fake customers API (v12 shape, no type; BF-37 debt)', () => {
+  it('filters by search and debt, sends each row’s debt and no type', async () => {
     const all = await call('GET', '/customers?per_page=50');
     expect(items(all.json.data)).toHaveLength(8);
-    const pharmacists = await call('GET', '/customers?type=pharmacist');
-    expect(items(pharmacists.json.data).map((row) => row['name'])).toEqual(['صيدلية الشام', 'صيدلية الحياة']);
+    expect(items(all.json.data).every((row) => !('type' in row) && !('type_label' in row))).toBe(true);
+    const search = await call('GET', '/customers?search=صيدلية');
+    expect(items(search.json.data).map((row) => row['name'])).toEqual(['صيدلية الشام', 'صيدلية الحياة']);
     const owing = await call('GET', '/customers?has_debt=1&per_page=50');
     expect(items(owing.json.data).map((row) => row['id'])).not.toContain(110);
     expect((await call('GET', '/customers?has_debt=0')).json.data['items']).toEqual([
-      expect.objectContaining({ id: 110, type_label: 'عموم' }),
+      expect.objectContaining({ id: 110, name: 'رنا العلي' }),
     ]);
     expect((await call('GET', '/customers?search=0977')).text).toContain(
       '"debt":{"usd":57.50,"syp":747500.00}',
@@ -50,23 +51,22 @@ describe('fake customers API (target type, BF-37 debt)', () => {
   });
 
   it('creates, updates and deletes; refuses a missing name and a customer with invoices', async () => {
-    const missing = await call('POST', '/customers', { type: 'doctor', phone: '0911' });
+    const missing = await call('POST', '/customers', { phone: '0911' });
     expect(missing.status).toBe(422);
     expect(missing.json.data['errors']).toEqual({ name: ['اسم الزبون مطلوب.'] });
     const created = await call('POST', '/customers', {
       name: 'د. سامي',
-      type: 'student',
       phone: '0911000000',
     });
     expect(created.status).toBe(201);
     const id = created.json.data['id'] as number;
-    expect(created.json.data).toMatchObject({ type: 'student', type_label: 'طالب', price_tier: 'second' });
+    expect(created.json.data).toMatchObject({ name: 'د. سامي', phone: '0911000000' });
+    expect(created.json.data).not.toHaveProperty('type');
     const updated = await call('PUT', `/customers/${String(id)}`, {
       name: 'د. سامي',
-      type: 'lab',
       phone: '',
     });
-    expect(updated.json.data).toMatchObject({ type: 'lab', phone: '' });
+    expect(updated.json.data).toMatchObject({ name: 'د. سامي', phone: '' });
     expect((await call('DELETE', `/customers/${String(id)}`)).json.message).toBe('تم الحذف بنجاح.');
     expect(customersDb.find(id)).toBeNull();
     const refused = await call('DELETE', '/customers/103');

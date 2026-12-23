@@ -9,20 +9,14 @@ const paginationSchema = z.object({
   total: intSchema,
 });
 
-/** Target customer types (handoff [10], D3). */
-export const CUSTOMER_TYPES = ['doctor', 'student', 'pharmacist', 'lab', 'public'] as const;
-export type CustomerType = (typeof CUSTOMER_TYPES)[number];
-
 /**
- * v12 `Customer` plus the target `type` / `type_label` ([10]: fake-only until the backend ships it).
- * v12's `price_tier` is still read but never shown: the dashboard speaks of customer types.
+ * v12 `Customer`. Customers have no type and no price: the seller picks the price on each line
+ * (Saleh, 22 Dec 2026), so v12's `price_tier` is neither read nor sent.
  */
 export const customerSchema = z.object({
   id: intSchema,
   name: z.string(),
   shop_name: z.string().nullable(),
-  type: z.string().optional(),
-  type_label: z.string().optional(),
   phone: z.string().nullable(),
   address: z.string().nullable(),
   notes: z.string().nullable(),
@@ -36,10 +30,9 @@ export const customerPageSchema = z.object({
   pagination: paginationSchema,
 });
 
-/** `POST /customers`, `PUT /customers/{id}`. `type` only where the server has it ([10]). */
+/** `POST /customers`, `PUT /customers/{id}`. */
 export const customerRequestSchema = z.object({
   name: z.string().trim().min(1).max(255),
-  type: z.enum(CUSTOMER_TYPES).optional(),
   shop_name: z.string().nullable(),
   phone: z.string(),
   address: z.string().nullable(),
@@ -73,7 +66,6 @@ export const accountSchema = z.object({
 export interface CustomerFilters {
   page: number;
   search: string;
-  type: 'all' | CustomerType;
   debt: 'all' | 'with' | 'without';
 }
 

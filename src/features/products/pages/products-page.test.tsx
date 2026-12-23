@@ -67,8 +67,8 @@ describe('ProductsPage (Phase 2a)', () => {
     expect(dental).toHaveTextContent(copy.list.lowStock);
 
     const labs = await rowOf('أنابيب جمع الدم EDTA');
-    expect(labs).toHaveTextContent('جملة');
-    expect(labs).toHaveTextContent('مفرق');
+    expect(labs).toHaveTextContent('طبيب');
+    expect(labs).toHaveTextContent('عموم');
     expect(labs).not.toHaveTextContent(copy.list.lowStock);
     expect(screen.queryByText(/السعر الأول|السعر الثاني/)).not.toBeInTheDocument();
   });

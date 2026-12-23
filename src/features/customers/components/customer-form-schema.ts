@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { normaliseTypedNumber } from '@/core/utils/typed-number';
-import { CUSTOMER_TYPES, type Customer, type CustomerRequest, type CustomerType } from '../api/schemas';
+import type { Customer, CustomerRequest } from '../api/schemas';
 import { customersCopy } from '../copy';
 
 const copy = customersCopy.form;
@@ -8,7 +8,6 @@ const copy = customersCopy.form;
 /** The customer form. Only the name is required (as on the server); the phone keeps digits only. */
 export const customerFormSchema = z.object({
   name: z.string().trim().min(1, copy.nameRequired).max(255),
-  type: z.enum(CUSTOMER_TYPES),
   shop_name: z.string().trim().max(255),
   phone: z
     .string()
@@ -21,13 +20,9 @@ export const customerFormSchema = z.object({
 export type CustomerFormInput = z.input<typeof customerFormSchema>;
 export type CustomerFormOutput = z.output<typeof customerFormSchema>;
 
-const isType = (value: string | undefined): value is CustomerType =>
-  CUSTOMER_TYPES.some((type) => type === value);
-
 export function customerToForm(customer: Customer | null): CustomerFormInput {
   return {
     name: customer?.name ?? '',
-    type: isType(customer?.type) ? customer.type : 'doctor',
     shop_name: customer?.shop_name ?? '',
     phone: customer?.phone ?? '',
     address: customer?.address ?? '',
@@ -37,11 +32,10 @@ export function customerToForm(customer: Customer | null): CustomerFormInput {
 
 const orNull = (text: string) => (text === '' ? null : text);
 
-/** `POST` / `PUT /customers` body. The repo drops `type` where the server has none yet ([10]). */
+/** `POST` / `PUT /customers` body. */
 export function formToRequest(values: CustomerFormOutput): CustomerRequest {
   return {
     name: values.name,
-    type: values.type,
     shop_name: orNull(values.shop_name),
     phone: values.phone,
     address: orNull(values.address),
