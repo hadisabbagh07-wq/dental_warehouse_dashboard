@@ -1,9 +1,11 @@
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
+import { ar } from '@/core/i18n/ar';
 import { productsDb } from '@/fake/db/products';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { fail } from '@/fake/handlers/envelope';
@@ -26,8 +28,8 @@ async function fillNewProduct(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText(copy.name), 'شريط قياس السكر');
   await user.type(screen.getByLabelText(copy.manufacturer), 'أكيو');
   await user.selectOptions(screen.getByLabelText(copy.mainCategory), 'مخابر');
-  await user.type(screen.getByLabelText('جملة ($)'), '12.5');
-  await user.type(screen.getByLabelText('مفرق ($)'), '١٤٫٧٥');
+  await user.type(screen.getByLabelText('طبيب ($)'), '12.5');
+  await user.type(screen.getByLabelText('عموم ($)'), '١٤٫٧٥');
   await user.type(screen.getByLabelText('سعر التكلفة ($)'), '9.1234');
 }
 
@@ -146,6 +148,7 @@ describe('Product form (Phase 2b)', () => {
   });
 
   it('sends a new image with the fake-only multipart update (BF-14)', async () => {
+    capabilities.productImageChange = true;
     let method: string | null = null;
     server.use(
       http.post('*/products/:id', async ({ request }) => {
@@ -163,5 +166,16 @@ describe('Product form (Phase 2b)', () => {
     expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();
     expect(method).toBe('PUT');
     expect(productsDb.find(1)?.image_url).toMatch(/^data:image\/png/);
+  });
+});
+
+describe('Product form on the real API today', () => {
+  it('says changing the image is not available yet (BF-14), and a new product can still send one', async () => {
+    renderAsSuperAdmin('/products/1/edit');
+    expect(await screen.findByText(`${copy.imageChange}: ${ar.unavailable}`)).toBeInTheDocument();
+    expect(screen.queryByLabelText(`${copy.image} ${copy.optional}`)).not.toBeInTheDocument();
+    cleanup();
+    renderAsSuperAdmin('/products/new');
+    expect(await screen.findByLabelText(`${copy.image} ${copy.optional}`)).toBeInTheDocument();
   });
 });

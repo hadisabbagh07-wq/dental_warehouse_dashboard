@@ -1,16 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { capabilities } from '@/app/capabilities';
 import { isApiError } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
 import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { Dialog } from '@/core/ui/dialog';
 import { TextField } from '@/core/ui/field';
-import { SelectField } from '@/core/ui/select-field';
 import { useToast } from '@/core/ui/use-toast';
-import { CUSTOMER_TYPES, type Customer } from '../api/schemas';
+import type { Customer } from '../api/schemas';
 import { customersCopy } from '../copy';
 import { useCreateCustomer, useUpdateCustomer } from '../hooks/use-customers';
 import {
@@ -22,7 +20,7 @@ import {
 } from './customer-form-schema';
 
 const copy = customersCopy.form;
-const FIELDS = ['name', 'type', 'shop_name', 'phone', 'address', 'notes'] as const;
+const FIELDS = ['name', 'shop_name', 'phone', 'address', 'notes'] as const;
 type Field = (typeof FIELDS)[number];
 const isField = (key: string): key is Field => (FIELDS as readonly string[]).includes(key);
 
@@ -72,7 +70,7 @@ function CustomerForm({ customer, onDone, onCancel, onPendingChange }: CustomerF
         for (const [key, messages] of Object.entries(error.fieldErrors)) {
           const message = messages[0];
           if (message === undefined) continue;
-          if (isField(key) && (key !== 'type' || capabilities.customerType)) {
+          if (isField(key)) {
             form.setError(key, { type: 'server', message }, { shouldFocus: first });
             first = false;
           } else unknown.push(message);
@@ -96,15 +94,6 @@ function CustomerForm({ customer, onDone, onCancel, onPendingChange }: CustomerF
         error={errors.name?.message}
         {...form.register('name')}
       />
-      {capabilities.customerType && (
-        <SelectField
-          label={copy.type}
-          hint={copy.typeHint}
-          error={errors.type?.message}
-          options={CUSTOMER_TYPES.map((type) => ({ value: type, label: customersCopy.types[type] }))}
-          {...form.register('type')}
-        />
-      )}
       <TextField
         label={optional(copy.shopName)}
         autoComplete="off"
@@ -152,7 +141,7 @@ interface CustomerDialogProps {
   onSaved?: (customer: Customer) => void;
 }
 
-/** "زبون جديد" / "تعديل …": name, type ([10]), shop, phone, address, notes. */
+/** "زبون جديد" / "تعديل …": name, shop, phone, address, notes. */
 export function CustomerDialog({ target, onClose, onSaved }: CustomerDialogProps) {
   const [pending, setPending] = useState(false);
   // The title stays while the dialog closes.

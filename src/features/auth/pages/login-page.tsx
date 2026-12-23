@@ -1,3 +1,4 @@
+import { connectionProblem } from '@/app/connection';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, Package } from 'lucide-react';
 import { useState } from 'react';
@@ -154,6 +155,8 @@ export function LoginPage() {
 function alertFor(error: unknown, setFieldError: (field: Field, message: string) => void): FormAlert | null {
   if (error instanceof NotSuperAdminError) return NOT_SUPER_ADMIN;
   if (!isApiError(error)) return { tone: 'danger', body: String(error) };
+  const unreachable = connectionProblem(error);
+  if (unreachable) return { tone: 'danger', ...unreachable };
   if (error.is(429)) return { tone: 'warning', title: authCopy.tooManyTitle, body: error.message };
   if (error.is(401, 'invalid_credentials')) {
     return { tone: 'danger', title: authCopy.wrongCredentialsTitle, body: error.message };

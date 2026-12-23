@@ -15,26 +15,19 @@ import type { CustomersRepo } from './CustomersRepo';
 
 export const CUSTOMERS_PER_PAGE = 15;
 
-/** Query params of `GET /customers`. Type ([10]) and debt (BF-37) only where the server has them. */
+/** Query params of `GET /customers`. Debt (BF-37) only where the server has it. */
 export function customerListParams(filters: CustomerFilters) {
   return {
     page: filters.page,
     per_page: CUSTOMERS_PER_PAGE,
     ...(filters.search === '' ? {} : { search: filters.search }),
-    ...(capabilities.customerType && filters.type !== 'all' ? { type: filters.type } : {}),
     ...(capabilities.customerDebt && filters.debt !== 'all'
       ? { has_debt: filters.debt === 'with' ? 1 : 0 }
       : {}),
   };
 }
 
-/** Never sends `type` to a server that refuses it ([10]); it then keeps its default price tier. */
-const body = (request: CustomerRequest) => {
-  const parsed = customerRequestSchema.parse(request);
-  if (capabilities.customerType) return parsed;
-  const { name, shop_name, phone, address, notes } = parsed;
-  return { name, shop_name, phone, address, notes };
-};
+const body = (request: CustomerRequest) => customerRequestSchema.parse(request);
 
 const withSignal = (signal?: AbortSignal) => (signal ? { signal } : {});
 

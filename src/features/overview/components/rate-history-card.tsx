@@ -1,3 +1,4 @@
+import { capabilities } from '@/app/capabilities';
 import { History } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -39,7 +40,7 @@ export function RateHistoryCard({ className }: { className?: string | undefined 
   const history = useRateHistory(since);
   // Fake-only until BF-09: the server's change of the rate over the same 30 days.
   const dashboard = useDashboard(useMemo(() => lastNDays(DAYS, now), [now]));
-  const change = dashboard.data?.exchange_rate?.change ?? null;
+  const change = capabilities.rateChange ? (dashboard.data?.exchange_rate?.change ?? null) : null;
 
   const view = useMemo(() => (history.data ? windowOf(history.data, since) : null), [history.data, since]);
   const points = useMemo<Point[]>(() => {

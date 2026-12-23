@@ -1,8 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
-import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { customersDb } from '@/fake/db/customers';
 import { authDb, fakeUsers } from '@/fake/db/users';
@@ -23,17 +22,11 @@ const tile = (label: string) => {
 };
 
 describe('CustomerDetailsPage (Phase 6)', () => {
-  beforeEach(() => {
-    capabilities.customerType = true;
-  });
-  afterEach(() => {
-    capabilities.customerType = false;
-  });
-
   it('shows the details, the server’s balance with store credit, open invoices and payments', async () => {
     renderAsSuperAdmin('/customers/101');
     expect(await screen.findByRole('heading', { level: 1, name: 'د. ليلى حداد' })).toBeVisible();
-    expect(screen.getByText('طبيب')).toBeVisible();
+    // Customers have no type (Saleh, 22 Dec 2026).
+    expect(screen.queryByText('النوع')).not.toBeInTheDocument();
     expect(await screen.findByText(copy.details.netBalance)).toBeVisible();
     expect(tile(copy.details.netBalance)).toHaveTextContent('$48.00');
     expect(tile(copy.details.outstanding)).toHaveTextContent('$63.00');
@@ -62,7 +55,6 @@ describe('CustomerDetailsPage (Phase 6)', () => {
     const customer = customersDb.create(
       {
         name: 'زبون مؤقت',
-        type: 'public',
         price_tier: 'second',
         shop_name: null,
         phone: '',

@@ -87,7 +87,6 @@ export const overviewCopy = {
     customers: (n: number) => customersText(n),
     debtorsTitle: 'أكبر المدينين',
     customer: 'الزبون',
-    type: 'نوع الزبون',
     debt: 'الدين',
     oldest: 'أقدم فاتورة',
     empty: 'لا ديون مفتوحة. كل الفواتير مدفوعة.',

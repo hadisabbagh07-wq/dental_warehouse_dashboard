@@ -69,6 +69,7 @@ export const productsCopy = {
     pricesSection: 'الأسعار',
     stockSection: 'المخزون',
     imageSection: 'الصورة',
+    imageChange: 'تغيير صورة المنتج',
     name: 'اسم المنتج',
     code: 'رمز المنتج',
     codeHint: 'اتركه فارغاً ليولّده الخادم تلقائياً.',

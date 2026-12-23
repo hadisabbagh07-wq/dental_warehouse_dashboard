@@ -1,6 +1,7 @@
 /**
  * Fake users (dev, e2e and tests only). Shapes follow the Postman samples. All passwords are the
- * fake value "password". Scenario: `slow@example.com` never gets an answer (loading screenshots).
+ * fake value "password". Scenarios: `slow@example.com` never gets an answer (loading screenshots); `unreachable@example.com`
+ * fails like an unreachable server.
  */
 export interface FakeUser {
   id: number;
@@ -14,6 +15,8 @@ export interface FakeUser {
 
 export const FAKE_PASSWORD = 'password';
 export const SLOW_LOGIN_EMAIL = 'slow@example.com';
+/** Scenario: the request gets no answer at all, as when the server is down or CORS blocks it. */
+export const UNREACHABLE_LOGIN_EMAIL = 'unreachable@example.com';
 /** Laravel throttles login to 5 attempts a minute. */
 export const LOGIN_ATTEMPTS_PER_MINUTE = 5;
 

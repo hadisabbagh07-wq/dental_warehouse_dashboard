@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { apiHost } from '@/app/env';
 import { ar } from '@/core/i18n/ar';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { fail, ok } from '@/fake/handlers/envelope';
@@ -74,7 +75,8 @@ describe('AuthGate', () => {
     try {
       window.dispatchEvent(new Event('offline'));
       renderAuth('/');
-      expect(await screen.findByText(ar.api.network)).toBeInTheDocument();
+      expect(await screen.findByText(ar.api.networkTitle)).toBeInTheDocument();
+      expect(screen.getByText(ar.api.networkHelp(apiHost()))).toBeInTheDocument();
       expect(screen.getByText(ar.states.offline)).toBeInTheDocument();
     } finally {
       Object.defineProperty(window.navigator, 'onLine', { value: true, configurable: true });

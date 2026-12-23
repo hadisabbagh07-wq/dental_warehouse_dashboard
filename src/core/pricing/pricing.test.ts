@@ -24,7 +24,7 @@ describe('core/pricing', () => {
   it.each([
     ['human', 'طبيب', 'عموم'],
     ['dental', 'طبيب', 'طالب'],
-    ['labs', 'جملة', 'مفرق'],
+    ['labs', 'طبيب', 'عموم'],
     ['pharmacists', 'صيدلي', 'عموم'],
     ['braces', 'صيدلي', 'عموم'],
     ['medical_devices', 'صيدلي', 'عموم'],

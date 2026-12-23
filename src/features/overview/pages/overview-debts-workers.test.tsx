@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { repos } from '@/app/repos';
 import { appRoutes } from '@/app/routes';
 import { daysSince, thisMonth } from '@/core/dates';
@@ -31,6 +32,10 @@ function card(title: string) {
 }
 
 describe('OverviewPage – debts', () => {
+  beforeEach(() => {
+    capabilities.debtAging = true;
+  });
+
   it('shows the server total, aging buckets and the biggest debtors', async () => {
     signIn();
     const [summary, debtors] = await Promise.all([repos.debts.summary(), repos.debts.topDebtors(4)]);
@@ -49,12 +54,11 @@ describe('OverviewPage – debts', () => {
     if (!first?.oldest_invoice_at) throw new Error('no debtors');
     expect(rows[0]).toHaveTextContent(first.customer.name);
     expect(rows[0]).toHaveTextContent(formatUsd(first.remaining.usd));
-    expect(rows[0]).toHaveTextContent(first.customer.type_label ?? '');
     expect(rows[0]).toHaveTextContent(daysText(daysSince(first.oldest_invoice_at, new Date())));
     expect(within(debts).getByRole('link', { name: copy.debts.all })).toHaveAttribute('href', '/debts');
   });
 
-  it('works without the fake-only aging and customer type fields (real API today)', async () => {
+  it('works without the fake-only aging field (real API today)', async () => {
     signIn();
     const summary = await repos.debts.summary();
     const realSummary: Partial<typeof summary> = { ...summary };
@@ -79,7 +83,7 @@ describe('OverviewPage – debts', () => {
     );
     renderOverview();
     const table = await screen.findByRole('table', { name: copy.debts.debtorsTitle });
-    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('—');
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('عيادة النور');
     expect(card(copy.debts.title)).not.toHaveTextContent(copy.debts.buckets.lt30);
   });
 
@@ -114,6 +118,10 @@ describe('OverviewPage – debts', () => {
 });
 
 describe('OverviewPage – workers', () => {
+  beforeEach(() => {
+    capabilities.sellerShareAndEdits = true;
+  });
+
   it('shows each worker with server invoices, sales, share and price edits', async () => {
     signIn();
     const sellers = await repos.reports.sellers(thisMonth(new Date()));
@@ -151,6 +159,10 @@ describe('OverviewPage – workers', () => {
 });
 
 describe('OverviewPage – rate history', () => {
+  beforeEach(() => {
+    capabilities.rateChange = true;
+  });
+
   it('shows the current rate, the server change and the latest changes', async () => {
     signIn();
     renderOverview();

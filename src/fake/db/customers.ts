@@ -1,17 +1,15 @@
 /**
- * Fake customers (dev, e2e and tests only). v12 shape plus the target `type` (handoff [10]).
+ * Fake customers (dev, e2e and tests only), v12 shape. Customers have no type; v12's `price_tier` is
+ * still sent (as v12 does) but the dashboard ignores it: the seller picks the price on each line.
  * Debts, balances and credit are worked out from the invoices (src/fake/ledger.ts), never stored here,
  * except `credit_usd`: store credit left by returns and over-payments.
  */
-export type CustomerType = 'student' | 'doctor' | 'pharmacist' | 'public' | 'lab';
-
 export interface FakeCustomer {
   id: number;
   name: string;
   shop_name: string | null;
   price_tier: 'first' | 'second';
   phone: string;
-  type: CustomerType;
   address: string | null;
   notes: string | null;
   created_at: string;
@@ -19,50 +17,37 @@ export interface FakeCustomer {
   credit_usd: string;
 }
 
-export const CUSTOMER_TYPE_LABEL: Record<CustomerType, string> = {
-  doctor: 'طبيب',
-  student: 'طالب',
-  pharmacist: 'صيدلي',
-  lab: 'مخبر',
-  public: 'عموم',
-};
-
 export const PRICE_TIER_LABEL = { first: 'السعر الأول', second: 'السعر الثاني' } as const;
-
-/** Students and the public buy at the second price (until [10] lets the type decide). */
-export const tierOfType = (type: CustomerType): 'first' | 'second' =>
-  type === 'student' || type === 'public' ? 'second' : 'first';
 
 type Row = [
   id: number,
   name: string,
   shop: string | null,
   phone: string,
-  type: CustomerType,
+  tier: 'first' | 'second',
   address: string | null,
   credit?: string | undefined,
   notes?: string,
 ];
 
 const ROWS: Row[] = [
-  [100, 'صيدلية الحياة', 'صيدلية الحياة', '0933111222', 'pharmacist', 'دمشق، المزة'],
-  [101, 'د. ليلى حداد', 'عيادة حداد للأسنان', '0944222333', 'doctor', 'دمشق، أبو رمانة', '15.00'],
-  [102, 'مركز الابتسامة', 'مركز الابتسامة لطب الأسنان', '0955333444', 'doctor', 'دمشق، الشعلان'],
-  [103, 'عيادة النور', null, '0966444555', 'doctor', 'ريف دمشق، جرمانا', undefined, 'يدفع آخر الشهر.'],
-  [104, 'مخبر الشفاء', 'مخبر الشفاء للتحاليل', '0977555666', 'lab', 'دمشق، باب توما'],
-  [107, 'أحمد الخطيب', null, '0922888999', 'student', null, undefined, 'طالب سنة رابعة طب أسنان.'],
-  [110, 'رنا العلي', null, '0955121212', 'public', null],
-  [111, 'صيدلية الشام', 'صيدلية الشام المركزية', '0944000111', 'pharmacist', 'حمص، الإنشاءات'],
+  [100, 'صيدلية الحياة', 'صيدلية الحياة', '0933111222', 'first', 'دمشق، المزة'],
+  [101, 'د. ليلى حداد', 'عيادة حداد للأسنان', '0944222333', 'first', 'دمشق، أبو رمانة', '15.00'],
+  [102, 'مركز الابتسامة', 'مركز الابتسامة لطب الأسنان', '0955333444', 'first', 'دمشق، الشعلان'],
+  [103, 'عيادة النور', null, '0966444555', 'first', 'ريف دمشق، جرمانا', undefined, 'يدفع آخر الشهر.'],
+  [104, 'مخبر الشفاء', 'مخبر الشفاء للتحاليل', '0977555666', 'first', 'دمشق، باب توما'],
+  [107, 'أحمد الخطيب', null, '0922888999', 'second', null, undefined, 'طالب سنة رابعة طب أسنان.'],
+  [110, 'رنا العلي', null, '0955121212', 'second', null],
+  [111, 'صيدلية الشام', 'صيدلية الشام المركزية', '0944000111', 'first', 'حمص، الإنشاءات'],
 ];
 
 function seed(): FakeCustomer[] {
-  return ROWS.map(([id, name, shop, phone, type, address, credit, notes], index) => ({
+  return ROWS.map(([id, name, shop, phone, tier, address, credit, notes], index) => ({
     id,
     name,
     shop_name: shop,
-    price_tier: tierOfType(type),
+    price_tier: tier,
     phone,
-    type,
     address,
     notes: notes ?? null,
     created_at: `2026-10-${String(index + 1).padStart(2, '0')}T09:00:00+00:00`,

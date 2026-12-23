@@ -1,3 +1,4 @@
+import { capabilities } from '@/app/capabilities';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { type FieldPath, useForm, useWatch } from 'react-hook-form';
@@ -12,6 +13,7 @@ import { Card, CardHeader } from '@/core/ui/card';
 import { CheckboxField } from '@/core/ui/checkbox-field';
 import { TextField } from '@/core/ui/field';
 import { FileField } from '@/core/ui/file-field';
+import { Unavailable } from '@/core/ui/unavailable';
 import { Segmented } from '@/core/ui/segmented';
 import { SelectField } from '@/core/ui/select-field';
 import type { CategoryTree } from '@/features/categories/api/schemas';
@@ -245,15 +247,20 @@ export function ProductForm({ mode, product, categories, pending, onSubmit, canc
 
         <Card className="desktop:col-span-2">
           <CardHeader title={copy.imageSection} />
-          <FileField
-            label={`${copy.image} ${copy.optional}`}
-            chooseLabel={copy.chooseImage}
-            emptyText={copy.noImageChosen}
-            hint={product?.image_url ? copy.imageReplaceHint : copy.imageHint}
-            accept="image/jpeg,image/png,image/webp"
-            error={imageError}
-            onFile={setImage}
-          />
+          {mode === 'edit' && !capabilities.productImageChange ? (
+            // Changing the image of an existing product needs BF-14; a new product sends it on create.
+            <Unavailable what={copy.imageChange} />
+          ) : (
+            <FileField
+              label={`${copy.image} ${copy.optional}`}
+              chooseLabel={copy.chooseImage}
+              emptyText={copy.noImageChosen}
+              hint={product?.image_url ? copy.imageReplaceHint : copy.imageHint}
+              accept="image/jpeg,image/png,image/webp"
+              error={imageError}
+              onFile={setImage}
+            />
+          )}
         </Card>
       </div>
 

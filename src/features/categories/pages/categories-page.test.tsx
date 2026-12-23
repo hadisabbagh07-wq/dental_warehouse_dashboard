@@ -64,7 +64,7 @@ describe('CategoriesPage (Phase 3)', () => {
       'مواد طبع1نشطة',
       'أجهزة1نشطة',
     ]);
-    expect(await card('مخابر')).toHaveTextContent('جملةمفرق');
+    expect(await card('مخابر')).toHaveTextContent('طبيبعموم');
     // Main categories are fixed: no add or delete for them anywhere on the page.
     expect(screen.queryByRole('button', { name: /إضافة فئة رئيسية|حذف أسنان/ })).toBeNull();
   });

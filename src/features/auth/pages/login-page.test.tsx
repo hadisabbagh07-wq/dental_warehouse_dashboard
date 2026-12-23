@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { apiHost } from '@/app/env';
 import { SESSION_KEY } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
 import { authDb } from '@/fake/db/users';
@@ -123,7 +124,7 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText(authCopy.password)).toHaveFocus();
   });
 
-  it('shows the network message when the server cannot be reached, and never retries the login', async () => {
+  it('says the server can’t be reached (down or CORS), naming it, and never retries the login', async () => {
     let calls = 0;
     server.use(
       http.post('*/auth/login', () => {
@@ -133,7 +134,10 @@ describe('LoginPage', () => {
     );
     renderAuth('/login');
     await fillAndSubmit('superadmin@example.com', 'password');
-    expect(await screen.findByRole('alert')).toHaveTextContent(ar.api.network);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(ar.api.networkTitle);
+    expect(alert).toHaveTextContent(ar.api.networkHelp(apiHost()));
+    expect(alert).toHaveTextContent('CORS');
     expect(calls).toBe(1);
   });
 

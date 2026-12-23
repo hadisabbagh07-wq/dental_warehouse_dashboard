@@ -1,7 +1,7 @@
 /**
  * Price names (Postman v12 + Saleh's Phase 0d rules). The ONE table of selling-price labels:
- * every page that names `prices.first` / `prices.second` (or an invoice line's `price_tier`)
- * asks this module. Framework-free; the server stays the authority for every amount.
+ * every page that names `prices.first` / `prices.second` asks this module. The seller picks
+ * the price on each line; nothing is derived from the customer (Saleh, 22 Dec 2026). Framework-free; the server stays the authority for every amount.
  */
 
 /** The six fixed main categories (`category.key`); subcategories have `key: null`. */
@@ -25,7 +25,7 @@ export interface PriceNames {
 const NAMES: Record<MainCategoryKey, PriceNames> = {
   human: { first: 'طبيب', second: 'عموم' },
   dental: { first: 'طبيب', second: 'طالب' },
-  labs: { first: 'جملة', second: 'مفرق' },
+  labs: { first: 'طبيب', second: 'عموم' },
   pharmacists: { first: 'صيدلي', second: 'عموم' },
   braces: { first: 'صيدلي', second: 'عموم' },
   medical_devices: { first: 'صيدلي', second: 'عموم' },
@@ -34,7 +34,7 @@ const NAMES: Record<MainCategoryKey, PriceNames> = {
 /** For a missing or unknown key. Never "السعر الأول/الثاني". */
 export const GENERIC_PRICE_NAMES: PriceNames = { first: 'سعر 1', second: 'سعر 2' };
 
-/** `prices.cost`: always this name, never "جملة" (that is the labs first price). */
+/** `prices.cost`: always this name, never "جملة". */
 export const COST_PRICE_NAME = 'سعر التكلفة';
 
 export function isMainCategoryKey(key: unknown): key is MainCategoryKey {

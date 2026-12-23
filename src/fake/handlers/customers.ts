@@ -1,24 +1,14 @@
 import { http, type HttpHandler } from 'msw';
-import {
-  CUSTOMER_TYPE_LABEL,
-  type CustomerType,
-  customersDb,
-  type FakeCustomer,
-  PRICE_TIER_LABEL,
-  tierOfType,
-} from '../db/customers';
+import { customersDb, type FakeCustomer, PRICE_TIER_LABEL } from '../db/customers';
 import { invoicesDb } from '../db/invoices';
 import { authDb } from '../db/users';
 import { accountOf, allPayments, paymentEntityJson, timestamp } from '../ledger';
 import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
-/** Customers (docs/api_contract.md §6) on the target shape: `type` instead of `price_tier` ([10]). */
+/** Customers (docs/api_contract.md §6), v12 shape. No customer type; `price_tier` is v12's, ignored by the UI. */
 const NOT_FOUND = 'الزبون غير موجود.';
 const FORBIDDEN = 'ليس لديك صلاحية لتنفيذ هذا الإجراء.';
-const TYPES = Object.keys(CUSTOMER_TYPE_LABEL) as CustomerType[];
-
-const isType = (value: unknown): value is CustomerType => TYPES.includes(value as CustomerType);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const optional = (value: unknown) => text(value) || null;
 const canManage = (request: Request) => {
@@ -46,12 +36,9 @@ export function customerJson(customer: FakeCustomer) {
     id: customer.id,
     name: customer.name,
     shop_name: customer.shop_name,
-    // v12 fields, kept while [10] is open.
+    // v12 sends these; the dashboard neither shows nor sends them (no price from the customer).
     price_tier: customer.price_tier,
     price_tier_label: PRICE_TIER_LABEL[customer.price_tier],
-    // Target fields (handoff [10]).
-    type: customer.type,
-    type_label: CUSTOMER_TYPE_LABEL[customer.type],
     phone: customer.phone,
     address: customer.address,
     notes: customer.notes,
@@ -71,19 +58,19 @@ const readBody = async (request: Request) => (await request.json().catch(() => (
 function validate(body: Body) {
   const errors: Record<string, string[]> = {};
   if (text(body['name']) === '') errors['name'] = ['اسم الزبون مطلوب.'];
-  if ('price_tier' in body && !('type' in body)) errors['type'] = ['نوع الزبون مطلوب.'];
-  else if (!isType(body['type'])) errors['type'] = ['نوع الزبون غير صحيح.'];
+  if ('price_tier' in body && body['price_tier'] !== 'first' && body['price_tier'] !== 'second') {
+    errors['price_tier'] = ['فئة السعر لازم تكون: first أو second.'];
+  }
   if (text(body['phone']).length > 30) errors['phone'] = ['رقم الهاتف طويل جداً.'];
   const first = Object.values(errors)[0]?.[0];
   return first === undefined ? null : fail(422, 'validation_failed', first, errors);
 }
 
-function fields(body: Body) {
-  const type = body['type'] as CustomerType;
+function fields(body: Body, current?: FakeCustomer) {
+  const tier = body['price_tier'];
   return {
     name: text(body['name']),
-    type,
-    price_tier: tierOfType(type),
+    price_tier: tier === 'first' || tier === 'second' ? tier : (current?.price_tier ?? 'first'),
     shop_name: optional(body['shop_name']),
     phone: text(body['phone']),
     address: optional(body['address']),
@@ -97,7 +84,6 @@ export const customersHandlers: HttpHandler[] = [
     if (denied) return denied;
     const params = new URL(request.url).searchParams;
     const search = params.get('search')?.trim() ?? '';
-    const type = params.get('type') ?? '';
     const hasDebt = params.get('has_debt') ?? '';
     const list = customersDb
       .all()
@@ -108,7 +94,6 @@ export const customersHandlers: HttpHandler[] = [
           (c.shop_name ?? '').includes(search) ||
           c.phone.includes(search),
       )
-      .filter((c) => type === '' || c.type === type)
       .filter((c) => {
         if (hasDebt === '') return true;
         const owes = accountOf(c.id).outstandingUsd > 0n;
@@ -144,7 +129,7 @@ export const customersHandlers: HttpHandler[] = [
     const body = await readBody(request);
     const invalid = validate(body);
     if (invalid) return invalid;
-    Object.assign(customer, fields(body));
+    Object.assign(customer, fields(body, customer));
     return ok(customerJson(customer), 'تم التعديل بنجاح.');
   }),
 

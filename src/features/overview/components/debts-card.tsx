@@ -1,3 +1,4 @@
+import { capabilities } from '@/app/capabilities';
 import { Wallet } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -84,7 +85,7 @@ function DebtsBody({ summary, debtors }: { summary: DebtsSummary; debtors: Debto
         <span className="text-sm text-muted">{copy.total(summary.debtors_count)}</span>
       </p>
 
-      {summary.aging && summary.aging.length > 0 && (
+      {capabilities.debtAging && summary.aging && summary.aging.length > 0 && (
         <>
           <ProportionBar
             segments={summary.aging.map((b) => ({
@@ -123,9 +124,6 @@ function DebtsBody({ summary, debtors }: { summary: DebtsSummary; debtors: Debto
               {copy.customer}
             </th>
             <th scope="col" className="py-2 text-start font-medium">
-              {copy.type}
-            </th>
-            <th scope="col" className="py-2 text-start font-medium">
               {copy.debt}
             </th>
             <th scope="col" className="py-2 text-start font-medium">
@@ -141,7 +139,6 @@ function DebtsBody({ summary, debtors }: { summary: DebtsSummary; debtors: Debto
                 <th scope="row" className="py-3 text-start font-semibold text-ink">
                   {d.customer.name}
                 </th>
-                <td className="py-3 text-muted">{d.customer.type_label ?? '—'}</td>
                 <td className="py-3 font-bold text-ink">
                   <Money value={d.remaining.usd} currency="usd" />
                 </td>

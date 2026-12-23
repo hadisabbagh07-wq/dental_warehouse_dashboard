@@ -1,3 +1,4 @@
+import { capabilities } from '@/app/capabilities';
 import { useMemo, useState } from 'react';
 import {
   Bar,
@@ -51,7 +52,8 @@ function Amount({ row, currency, field }: { row: ReportRow; currency: Currency; 
 
 /** "المبيعات وصافي الربح" (Option B): grouped bars, oldest on the right, current period darker. */
 export function SalesChart({ className }: { className?: string | undefined }) {
-  const [group, setGroup] = useState<PeriodGroup>('week');
+  // Weekly / monthly totals need BF-07; the real API gives days only.
+  const [group, setGroup] = useState<PeriodGroup>(capabilities.salesSeriesGroups ? 'week' : 'day');
   const [currency, setCurrency] = useState<Currency>('syp');
   const { range, starts } = useMemo(() => recentPeriods(group, PERIOD_COUNT[group], new Date()), [group]);
   const series = useSalesSeries(range, group);
@@ -82,16 +84,18 @@ export function SalesChart({ className }: { className?: string | undefined }) {
         title={copy.title}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Segmented
-              label={copy.groupLabel}
-              value={group}
-              onChange={setGroup}
-              options={[
-                { value: 'day', label: copy.day },
-                { value: 'week', label: copy.week },
-                { value: 'month', label: copy.month },
-              ]}
-            />
+            {capabilities.salesSeriesGroups && (
+              <Segmented
+                label={copy.groupLabel}
+                value={group}
+                onChange={setGroup}
+                options={[
+                  { value: 'day', label: copy.day },
+                  { value: 'week', label: copy.week },
+                  { value: 'month', label: copy.month },
+                ]}
+              />
+            )}
             <Segmented
               label={copy.currencyLabel}
               value={currency}

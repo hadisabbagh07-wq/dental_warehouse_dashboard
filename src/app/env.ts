@@ -24,3 +24,8 @@ export const env = {
   authMode: parsed.VITE_AUTH_MODE,
   galleryEnabled: parsed.VITE_ENABLE_GALLERY === 'true',
 } as const;
+
+/** The API server's host, named in "تعذّر الاتصال بالخادم" (the fake API shares the page's host). */
+export function apiHost(): string {
+  return env.apiBaseUrl === '' ? globalThis.location.host : new URL(env.apiBaseUrl).host;
+}

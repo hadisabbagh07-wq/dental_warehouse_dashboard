@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { repos } from '@/app/repos';
 import { appRoutes } from '@/app/routes';
 import { thisMonth, thisWeek } from '@/core/dates';
@@ -179,6 +180,10 @@ describe('OverviewPage – exchange rate', () => {
 });
 
 describe('OverviewPage – sales chart', () => {
+  beforeEach(() => {
+    capabilities.salesSeriesGroups = true;
+  });
+
   function table() {
     return screen.getByRole('table', { name: copy.chart.tableCaption, hidden: true });
   }

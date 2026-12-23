@@ -1,3 +1,4 @@
+import { capabilities } from '@/app/capabilities';
 import { isApiError } from '@/core/api';
 import { ProportionBar } from '@/core/charts/proportion-bar';
 import { ar } from '@/core/i18n/ar';
@@ -67,7 +68,7 @@ export function DebtsSummary() {
           <span className="text-sm text-danger-text">{copy.overdueInvoices(data.overdue_invoices)}</span>
         </Tile>
       </section>
-      {data.aging && data.aging.length > 0 && (
+      {capabilities.debtAging && data.aging && data.aging.length > 0 && (
         <Card className="flex flex-col gap-4">
           <CardHeader title={copy.aging} description={copy.agingHint} />
           <ProportionBar

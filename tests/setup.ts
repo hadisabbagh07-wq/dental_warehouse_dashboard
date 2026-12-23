@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { server } from '@/fake/node';
 import { resetFakeDb } from '@/fake/reset';
 
@@ -26,6 +27,9 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   };
 }
 
+// Tests run as on the real API (every fake-only feature off) unless a test turns one on.
+const realApiCapabilities = { ...capabilities };
+
 // Every test runs against MSW; an unhandled request is a test failure, never a real network call.
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
@@ -36,6 +40,7 @@ afterEach(() => {
   resetFakeDb();
   transport.clear();
   window.sessionStorage.clear();
+  Object.assign(capabilities, realApiCapabilities);
 });
 afterAll(() => {
   server.close();

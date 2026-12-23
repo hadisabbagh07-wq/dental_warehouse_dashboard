@@ -31,7 +31,7 @@ test.describe('reports (Phase 9)', () => {
     await expect(page.getByRole('rowheader', { name: /^أسبوع / }).first()).toBeVisible();
     await page.getByLabel('الفترة', { exact: true }).selectOption('last90');
     await page.getByRole('button', { name: 'شهري' }).click();
-    await expect(page.getByRole('rowheader', { name: /أيلول 2026/ })).toBeVisible();
+    await expect(page.getByRole('rowheader', { name: 'أيلول 2026', exact: true })).toBeVisible();
     await shot(page, 'المبيعات حسب الفترة', 'reports-sales-month.png');
 
     await page.getByLabel('الفترة', { exact: true }).selectOption('custom');

@@ -20,7 +20,7 @@ import { useCustomers } from '../hooks/use-customers';
 
 const copy = customersCopy.list;
 
-/** الزبائن (Phase 6): search, type ([10]) and debt (BF-37) filters; add, edit and delete. */
+/** الزبائن (Phase 6): search and debt (BF-37) filters; add, edit and delete. */
 export function CustomersPage() {
   const { filters, update, clear } = useCustomerFilters();
   const customers = useCustomers(filters);
