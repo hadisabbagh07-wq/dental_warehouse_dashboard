@@ -2,6 +2,8 @@ import type { ApiClient } from '@/core/api';
 import type { DateRange } from '@/core/dates';
 import { reportEndpoints } from '../api/endpoints';
 import {
+  categoriesReportSchema,
+  customersReportSchema,
   dashboardSchema,
   salesSeriesSchema,
   sellersSchema,
@@ -46,6 +48,22 @@ export class HttpReportsRepo implements ReportsRepo {
   sellers(range: DateRange, signal?: AbortSignal) {
     return this.#client.get(reportEndpoints.sellers, {
       schema: sellersSchema,
+      params: { from: range.from, to: range.to },
+      ...(signal ? { signal } : {}),
+    });
+  }
+
+  customers(range: DateRange, limit: number, signal?: AbortSignal) {
+    return this.#client.get(reportEndpoints.customers, {
+      schema: customersReportSchema,
+      params: { from: range.from, to: range.to, limit },
+      ...(signal ? { signal } : {}),
+    });
+  }
+
+  categories(range: DateRange, signal?: AbortSignal) {
+    return this.#client.get(reportEndpoints.categories, {
+      schema: categoriesReportSchema,
       params: { from: range.from, to: range.to },
       ...(signal ? { signal } : {}),
     });

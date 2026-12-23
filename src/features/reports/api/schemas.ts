@@ -49,6 +49,16 @@ export const sellersSchema = z.array(
   }),
 );
 
+/** `GET /reports/customers` (top customers by sales). */
+export const customersReportSchema = z.array(
+  reportRowSchema.extend({ customer_id: intSchema, customer_name: z.string() }),
+);
+
+/** BF-41 (fake-only): `GET /reports/categories`, sales per main category key. */
+export const categoriesReportSchema = z.array(
+  reportRowSchema.extend({ category_key: z.string().nullable(), category_name: z.string() }),
+);
+
 /** BF-21 (fake-only): products without a sale for N days. */
 export const stagnantProductsSchema = z.array(
   z.object({
@@ -63,6 +73,8 @@ export type TopProducts = z.infer<typeof topProductsSchema>;
 export type StagnantProducts = z.infer<typeof stagnantProductsSchema>;
 export type TopProductsSort = 'quantity' | 'profit';
 export type ReportRow = z.infer<typeof reportRowSchema>;
+export type CustomersReport = z.infer<typeof customersReportSchema>;
+export type CategoriesReport = z.infer<typeof categoriesReportSchema>;
 export type Dashboard = z.infer<typeof dashboardSchema>;
 export type SalesSeries = z.infer<typeof salesSeriesSchema>;
 export type SeriesGroup = 'day' | 'week' | 'month';

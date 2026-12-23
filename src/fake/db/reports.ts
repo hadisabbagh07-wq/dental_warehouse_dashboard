@@ -169,12 +169,61 @@ function part(t: Totals, weight: number, rest: Totals | null): Totals {
   const w = BigInt(weight);
   const scale = (p: MoneyPairMinor) => ({ usd: (p.usd * w) / 100n, syp: (p.syp * w) / 100n });
   return {
-    invoices: Math.floor((t.invoices * weight) / 100),
-    units: Math.floor((t.units * weight) / 100),
+    invoices: rest ? t.invoices - rest.invoices : Math.floor((t.invoices * weight) / 100),
+    units: rest ? t.units - rest.units : Math.floor((t.units * weight) / 100),
     revenue: rest ? subPair(t.revenue, rest.revenue) : scale(t.revenue),
     listRevenue: rest ? subPair(t.listRevenue, rest.listRevenue) : scale(t.listRevenue),
     cost: rest ? subPair(t.cost, rest.cost) : scale(t.cost),
   };
+}
+
+/** Fake top customers (weights of the period's sales; they add up to 100). */
+const CUSTOMERS = [
+  { id: 103, name: 'عيادة النور', weight: 24 },
+  { id: 101, name: 'د. ليلى حداد', weight: 19 },
+  { id: 107, name: 'مخبر الشفاء', weight: 17 },
+  { id: 110, name: 'صيدلية الحياة', weight: 15 },
+  { id: 104, name: 'مركز الابتسامة', weight: 13 },
+  { id: 111, name: 'صيدلية الشام', weight: 8 },
+  { id: 100, name: 'أحمد الخطيب', weight: 4 },
+] as const;
+
+/** Fake sales per main category key (BF-41); weights add up to 100. */
+const CATEGORIES = [
+  { key: 'dental', name: 'أسنان', weight: 38 },
+  { key: 'human', name: 'بشري', weight: 21 },
+  { key: 'labs', name: 'مخابر', weight: 16 },
+  { key: 'pharmacists', name: 'صيادلة', weight: 11 },
+  { key: 'medical_devices', name: 'أجهزة طبية', weight: 9 },
+  { key: 'braces', name: 'مشدات', weight: 5 },
+] as const;
+
+function periodTotals(from: string, to: string, today: string): Totals {
+  let totals = emptyTotals();
+  for (const day of daysBetween(from, to < today ? to : today)) {
+    const figures = dayFigures(day);
+    if (figures) totals = add(totals, figures);
+  }
+  return totals;
+}
+
+/** Splits the range's totals by weight; the last part takes the rest, so the parts add up exactly. */
+function split<T extends { weight: number }>(totals: Totals, parts: readonly T[]) {
+  let others = emptyTotals();
+  return parts.map((item, index) => {
+    const last = index === parts.length - 1;
+    const t = part(totals, item.weight, last ? others : null);
+    if (!last) {
+      others = {
+        invoices: others.invoices + t.invoices,
+        units: others.units + t.units,
+        revenue: addPair(others.revenue, t.revenue),
+        listRevenue: addPair(others.listRevenue, t.listRevenue),
+        cost: addPair(others.cost, t.cost),
+      };
+    }
+    return { item, totals: t };
+  });
 }
 
 export const reportsDb = {
@@ -183,23 +232,8 @@ export const reportsDb = {
    * add up to the period's. `share_percent` (BF-05) and `price_edits_count` (BF-06) are fake-only.
    */
   sellers(from: string, to: string, today: string) {
-    let totals = emptyTotals();
-    for (const day of daysBetween(from, to < today ? to : today)) {
-      const figures = dayFigures(day);
-      if (figures) totals = add(totals, figures);
-    }
-    let others = emptyTotals();
-    return SELLERS.map((seller, index) => {
-      const last = index === SELLERS.length - 1;
-      const t = part(totals, seller.weight, last ? others : null);
-      if (!last) {
-        others = {
-          ...others,
-          revenue: addPair(others.revenue, t.revenue),
-          listRevenue: addPair(others.listRevenue, t.listRevenue),
-          cost: addPair(others.cost, t.cost),
-        };
-      }
+    const totals = periodTotals(from, to, today);
+    return split(totals, SELLERS).map(({ item: seller, totals: t }) => {
       const share = marginPercent(t.revenue.usd, totals.revenue.usd);
       return {
         ...reportRow(t),
@@ -209,6 +243,21 @@ export const reportsDb = {
         price_edits_count: seller.priceEdits,
       };
     });
+  },
+  /** `GET /reports/customers`: biggest buyers first (they add up to the period's sales). */
+  customers(from: string, to: string, today: string, limit: number) {
+    return split(periodTotals(from, to, today), CUSTOMERS)
+      .filter(({ totals: t }) => t.invoices > 0 || t.revenue.usd > 0n)
+      .slice(0, limit)
+      .map(({ item, totals: t }) => ({ ...reportRow(t), customer_id: item.id, customer_name: item.name }));
+  },
+  /** [fake-only] BF-41 `GET /reports/categories`: sales per main category key. */
+  categories(from: string, to: string, today: string) {
+    return split(periodTotals(from, to, today), CATEGORIES).map(({ item, totals: t }) => ({
+      ...reportRow(t),
+      category_key: item.key,
+      category_name: item.name,
+    }));
   },
   topProducts(
     products: readonly { id: number; name: string; firstUsdCents: bigint; costUsdCents: bigint }[],

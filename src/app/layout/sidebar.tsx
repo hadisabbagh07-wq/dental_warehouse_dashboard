@@ -12,7 +12,7 @@ import { type NavItem, navItems } from './nav-items';
 /** Floating dark sidebar (Option B): brand, navigation, signed-in user + logout. */
 export function Sidebar() {
   return (
-    <aside className="sticky top-0 h-dvh shrink-0 p-shell">
+    <aside className="sticky top-0 h-dvh shrink-0 p-shell print:hidden">
       <div className="flex h-full w-60 flex-col gap-6 overflow-y-auto rounded-sidebar bg-sidebar p-4 text-sidebar-ink">
         <div className="flex items-center gap-3 px-2 pt-2">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary">

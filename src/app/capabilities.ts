@@ -47,4 +47,6 @@ export const capabilities = {
   rateChange: onFake,
   /** `aging` on `GET /debts` (debt by age) — BF-22. */
   debtAging: onFake,
+  /** `GET /reports/categories` (sales per main category) — BF-41. */
+  categoryReport: onFake,
 };

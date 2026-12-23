@@ -44,3 +44,21 @@ export function useStagnantProducts(days: number, limit: number) {
     queryFn: ({ signal }) => repos.reports.stagnantProducts(days, limit, signal),
   });
 }
+
+export function useCustomersReport(range: DateRange, limit: number) {
+  return useQuery({
+    queryKey: reportKeys.customers(range, limit),
+    queryFn: ({ signal }) => repos.reports.customers(range, limit, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Fake-only until BF-41 (`capabilities.categoryReport`). */
+export function useCategoriesReport(range: DateRange, enabled: boolean) {
+  return useQuery({
+    queryKey: reportKeys.categories(range),
+    queryFn: ({ signal }) => repos.reports.categories(range, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}

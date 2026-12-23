@@ -102,6 +102,13 @@
     outline-offset: 2px;
   }
 
+  /* Reports print on white paper (Phase 9); the page chrome is hidden with print:hidden. */
+  @media print {
+    html {
+      background-color: var(--color-surface);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

@@ -21,6 +21,15 @@ import { StockPage } from '@/features/stock/pages/stock-page';
 import { AppShell } from './layout/app-shell';
 import { navItems } from './layout/nav-items';
 import { NotFoundPage } from './not-found-page';
+import {
+  CategoriesReportPage,
+  CustomersReportPage,
+  ProductsReportPage,
+  SalesReportPage,
+  SellersReportPage,
+} from '@/features/reports/pages/period-reports';
+import { ReportsLayout } from '@/features/reports/pages/reports-layout';
+import { DebtsReportPage, InventoryReportPage } from '@/features/reports/pages/state-reports';
 import { StubPage } from './stub-page';
 
 /** One route per sidebar item (stubs until each phase lands), plus not-found. */
@@ -67,6 +76,19 @@ const built: Record<string, RouteObject> = {
       { index: true, element: <DebtorsPage /> },
       { path: 'invoices', element: <DebtInvoicesPage /> },
       { path: 'payments', element: <PaymentsPage /> },
+    ],
+  },
+  '/reports': {
+    path: 'reports',
+    element: <ReportsLayout />,
+    children: [
+      { index: true, element: <SalesReportPage /> },
+      { path: 'sellers', element: <SellersReportPage /> },
+      { path: 'customers', element: <CustomersReportPage /> },
+      { path: 'categories', element: <CategoriesReportPage /> },
+      { path: 'products', element: <ProductsReportPage /> },
+      { path: 'inventory', element: <InventoryReportPage /> },
+      { path: 'debts', element: <DebtsReportPage /> },
     ],
   },
   '/users': { path: 'users', element: <UsersPage /> },
