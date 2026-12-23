@@ -1,3 +1,5 @@
+import { ar } from '@/core/i18n/ar';
+import { connectionProblem } from '@/app/connection';
 import { LoaderCircle } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
@@ -35,7 +37,8 @@ export function AuthGate() {
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 p-6">
         <OfflineBanner />
         <ErrorState
-          message={me.error.message}
+          message={connectionProblem(me.error)?.body ?? me.error.message}
+          {...(connectionProblem(me.error) ? { title: ar.api.networkTitle } : {})}
           retrying={me.isFetching}
           onRetry={() => {
             void me.refetch();

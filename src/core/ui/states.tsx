@@ -30,18 +30,20 @@ export function EmptyState({ icon: Icon, title, description, action, className }
 interface ErrorStateProps {
   /** The server's Arabic message when there is one. */
   message: string;
+  /** Defaults to "حدث خطأ"-style generic title. */
+  title?: string;
   onRetry: () => void;
   retrying?: boolean;
   className?: string;
 }
 
-export function ErrorState({ message, onRetry, retrying = false, className }: ErrorStateProps) {
+export function ErrorState({ message, title, onRetry, retrying = false, className }: ErrorStateProps) {
   return (
     <div role="alert" className={cn('flex flex-col items-center gap-3 px-6 py-8 text-center', className)}>
       <span className="flex size-12 items-center justify-center rounded-full bg-danger-tint text-danger-text">
         <TriangleAlert className="size-6" aria-hidden="true" />
       </span>
-      <p className="text-md font-bold text-ink">{ar.states.errorTitle}</p>
+      <p className="text-md font-bold text-ink">{title ?? ar.states.errorTitle}</p>
       <p className="max-w-sm text-sm text-muted">{message}</p>
       <Button variant="secondary" size="sm" onClick={onRetry} loading={retrying}>
         {ar.states.retry}

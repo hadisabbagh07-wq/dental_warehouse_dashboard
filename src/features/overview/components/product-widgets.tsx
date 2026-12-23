@@ -1,3 +1,7 @@
+import { capabilities } from '@/app/capabilities';
+import { Card, CardHeader } from '@/core/ui/card';
+import { cn } from '@/core/ui/cn';
+import { Unavailable } from '@/core/ui/unavailable';
 import { useMemo } from 'react';
 import { daysSince, thisMonth } from '@/core/dates';
 import { formatPercent } from '@/core/money';
@@ -67,8 +71,20 @@ export function MostProfitableCard() {
   );
 }
 
-/** "منتجات راكدة": no sale for 60+ days (fake-only until BF-21). */
+/** "منتجات راكدة": no sale for 60+ days (fake-only until BF-21: a short note on the real API). */
 export function StagnantProductsCard({ className }: { className?: string }) {
+  if (!capabilities.stagnantProducts) {
+    return (
+      <Card className={cn('flex flex-col gap-4', className)}>
+        <CardHeader title={copy.stagnantTitle} description={copy.stagnantSubtitle} />
+        <Unavailable />
+      </Card>
+    );
+  }
+  return <StagnantProductsList className={className} />;
+}
+
+function StagnantProductsList({ className }: { className?: string | undefined }) {
   const now = useMemo(() => new Date(), []);
   const query = useStagnantProducts(STAGNANT_DAYS, LIMIT);
   return (

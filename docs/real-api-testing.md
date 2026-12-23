@@ -1,0 +1,185 @@
+# Testing the dashboard against the real API
+
+How to run the dashboard on your machine against the live Laravel server, what the backend must allow (CORS), and a checklist to go through page by page.
+
+> ⚠️ **The live server holds real data.** The actions marked **🔴 changes real data** create, change or delete records, and some can't be undone. Try them only on **test records you created for this** (a test product, a test customer, a test invoice, a test user). Never on real customers, real invoices or the real exchange rate during working hours.
+
+## 1. Setup
+
+1. Install and start once, as usual: `npm ci`.
+2. Create **`.env.development.local`** in the repo root. It is git-ignored; never commit it.
+
+   ```dotenv
+   VITE_API_BASE_URL=https://distinguished-strength-production-e0e9a5e5.up.railway.app/api/v1
+   VITE_USE_FAKE_DATA=false
+   VITE_AUTH_MODE=bearer
+   VITE_ENABLE_GALLERY=false
+   ```
+
+   Use `.env.development.local`, **not** `.env.local`. Vite gives `.env.development` (which sets `VITE_USE_FAKE_DATA=true`) priority over `.env.local`, so a plain `.env.local` would silently keep the fake data. `.env.development.local` wins over both.
+
+3. Run `npm run dev` and open **http://localhost:5173**. The dashboard must be opened at exactly this address, because the backend's CORS list names it.
+4. Sign in with a **super admin** account of the live server. Admin and worker accounts are refused with "هذه اللوحة مخصصة للمدير العام فقط" (by design).
+5. To go back to the fake data, delete `.env.development.local` (or set `VITE_USE_FAKE_DATA=true`) and restart `npm run dev`.
+
+The token stays in memory + `sessionStorage` (ADR-0003). Closing the tab signs you out.
+
+### See the "real API" look without the server
+
+In fake mode, run this in the browser console, then reload:
+
+```js
+sessionStorage.setItem('dw:simulate-real-api', '1');
+```
+
+Every fake-only feature then behaves as it does on the real API (section 4). To undo it: `sessionStorage.removeItem('dw:simulate-real-api')`, then reload.
+
+## 2. CORS: what the backend must add
+
+The browser calls the API from another origin (`http://localhost:5173` → `*.up.railway.app`), so Laravel must answer CORS. Without it, every request fails before it reaches Laravel. The dashboard then shows **"تعذّر الاتصال بالخادم"**, with the server's host and a hint about CORS (the browser doesn't tell the page which of the two it was).
+
+In `config/cors.php` (Laravel 11+, `php artisan config:publish cors` if the file is missing):
+
+```php
+return [
+    'paths' => ['api/*'],
+    'allowed_methods' => ['*'],
+    'allowed_origins' => ['http://localhost:5173'],   // + the dashboard's real domain later
+    'allowed_origins_patterns' => [],
+    'allowed_headers' => ['*'],
+    'exposed_headers' => [],
+    'max_age' => 0,
+    'supports_credentials' => false,                  // bearer token, no cookies
+];
+```
+
+Then `php artisan config:clear` (or redeploy) on Railway.
+
+Check the answer to a preflight request:
+
+```bash
+curl -i -X OPTIONS \
+  -H 'Origin: http://localhost:5173' \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: authorization,content-type,accept-language' \
+  https://distinguished-strength-production-e0e9a5e5.up.railway.app/api/v1/auth/login
+```
+
+The response must include `Access-Control-Allow-Origin: http://localhost:5173`, and allow the method and those headers.
+
+The dashboard sends these headers: `Authorization`, `Accept`, `Accept-Language`, and `Content-Type` (JSON or multipart). It sends no cookies.
+
+## 3. Checklist per page
+
+For each line: what to try → what you should see. **🔴** = changes real data (test records only). If something differs, note the page, what you did, and the Arabic message shown.
+
+Every page should also have:
+
+- a loading skeleton
+- an empty state that says what to do next
+- an error state with "إعادة المحاولة"
+- an offline banner when the network drops
+
+A server error must show the server's Arabic message, never a blank page.
+
+### Login (`/login`)
+
+- Wrong password → the server's Arabic "invalid credentials" message, and the fields are kept.
+- An admin or worker account → refused with "هذه اللوحة مخصصة للمدير العام فقط", and nothing stays signed in.
+- Server down, wrong `VITE_API_BASE_URL` or CORS missing → "تعذّر الاتصال بالخادم" with the host and the CORS hint.
+- Super admin → the overview. Reload the tab: you stay signed in. Close the tab and open it again: you're signed out.
+
+### Overview (`/`)
+
+- KPI row (today / week / month / profit) → server totals in USD and SYP.
+- Sales chart → **14 days**, with no day/week/month switch (BF-07). The SYP/USD switch works.
+- "سعر الدولار" card → the current rate. "السجل الكامل" opens `/exchange-rates`.
+- Rate history card → step line and latest changes; no "+N خلال 30 يوماً" (BF-09).
+- Best sellers / most profitable → this month's top products.
+- "منتجات راكدة" → "غير متاح بعد من الخادم." (BF-21).
+- Debts card → total and biggest debtors; no aging buckets (BF-22).
+- Workers → invoices and sales only; no share or price-edit columns (BF-05, BF-06).
+- Low stock → server list; "فاتورة شراء" opens the purchase form.
+
+### Products (`/products`)
+
+- Search (Arabic with or without hamza, code, barcode), main category, subcategory, manufacturer, low stock → the list follows. There is no status filter (BF-11).
+- Price names follow the main category (dental طبيب / طالب, labs and human طبيب / عموم, the others صيدلي / عموم). Cost is "سعر التكلفة".
+- Product page → prices, stock, movements.
+- **🔴** "منتج جديد" → saved with prices exactly as typed. An image can be attached on create.
+- **🔴** "تعديل المنتج" → saved. The image block says "تغيير صورة المنتج: غير متاح بعد من الخادم." (BF-14).
+- **🔴** Activate / deactivate → the status changes (re-sends the product, BF-34).
+- **🔴** Delete → the server refuses a product with sales and shows its message; a test product without sales is deleted.
+
+### Categories (`/categories`)
+
+- Six fixed main categories with their price names; no "add main category" and no delete on them.
+- **🔴** Rename a main category, or change its description, order or active flag.
+- **🔴** Add / rename / delete a test subcategory. Deleting one with products is refused (icon disabled, "انقل منتجاتها أولاً").
+
+### Stock & purchases (`/stock`, `/stock/purchases`)
+
+- Inventory summary and the stock list; low stock only.
+- **🔴** "إضافة مخزون" on a test product → stock goes up (v12 only adds; reason sent as `note`).
+- Purchases list and details.
+- **🔴** New purchase → saved with the server totals. "تحديث سعر التكلفة" on changes the product cost.
+- **🔴** Cancel a purchase → the server refuses if its stock was already sold, and its message is shown.
+
+### Invoices (`/invoices`)
+
+- Filters: number, customer, seller, status. No date range or payment-status filter (BF-04).
+- Details: lines, totals, payments, returns. A replaced invoice links to its replacement.
+- No "حذف … من الفاتورة" on lines (line delete is fake-only).
+- **🔴** "تغيير حالة الدفع" paid ↔ unpaid (reason required).
+- **🔴** Line edits on a final invoice: quantity, price, customer, notes (reason required).
+- **🔴** Cancel → refused while it has payments ("إلغاء الدفعات" first) or returns. On a test invoice without payments it is cancelled.
+- **🔴** "إلغاء الدفعة" (void a payment, reason required) → can't be undone.
+
+### Customers (`/customers`)
+
+- Search by name, shop or phone. No customer type anywhere, no debt filter and no debt column (BF-37).
+- Customer page → balance, store credit, open invoices, payments.
+- **🔴** New / edit a test customer → no type or price-tier field is sent.
+- **🔴** Delete → refused for a customer with invoices (server message); a test customer without invoices is deleted.
+
+### Debts (`/debts`)
+
+- Totals, debtors, invoices with debt, payments. No aging block (BF-22).
+- **🔴** "تسجيل دفعة" on a test invoice → any amount up to the remaining. More than the remaining is refused with the server's message under the field. Partly paid shows "مدفوعة جزئياً".
+- **🔴** Void a payment (reason required) → can't be undone.
+
+### Exchange rate (`/exchange-rates`)
+
+- History table and 90-day chart, with who changed the rate and when.
+- **🔴🔴 "تعديل السعر"** → re-prices **every product in SYP** and updates open drafts on the live server. Try it only when nobody is selling, and set the old rate back right after. A rate more than 10% away from the current one shows the typo warning first.
+
+### Users (`/users`)
+
+- List with roles "سوبر أدمن" / "أدمن" / "عامل". Your own row can't be deactivated, and your own role can't be edited.
+- No "تغيير كلمة المرور" button (BF-20).
+- **🔴** New admin / worker (test account) → saved.
+- **🔴** Deactivate a test user → they can't sign in. Check that their mobile app session ends too (BF-39).
+
+### Reports (`/reports`, after PR #22 is merged)
+
+- Sales per day, by worker, by customer, top products, inventory at cost, open debts. Footer totals come from the server.
+- No weekly / monthly grouping (BF-07) and no categories tab (BF-41).
+- "طباعة التقرير" → the browser print preview without the sidebar, tabs or filters.
+
+## 4. Fake-only features and how they look on the real API
+
+| Feature                                     | Follow-up           | On the real API                       |
+| ------------------------------------------- | ------------------- | ------------------------------------- |
+| Product status filter                       | BF-11               | hidden                                |
+| Change a product's image                    | BF-14               | "غير متاح بعد من الخادم." in the form |
+| Invoice date range + payment-status filters | BF-04               | hidden                                |
+| Delete an invoice line                      | handoff "Also open" | hidden                                |
+| Customer debt filter + column               | BF-37               | hidden                                |
+| Change a user's password                    | BF-20               | hidden                                |
+| Weekly / monthly sales totals               | BF-07               | hidden (days only)                    |
+| Worker share and price edits                | BF-05, BF-06        | columns hidden                        |
+| Stagnant products                           | BF-21               | "غير متاح بعد من الخادم." in the card |
+| Debt aging buckets                          | BF-22               | hidden                                |
+| Rate change over 30 days                    | BF-09               | hidden                                |
+
+The switches live in `src/app/capabilities.ts`. Turn a feature on there once the backend ships its follow-up.

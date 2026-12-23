@@ -1,3 +1,4 @@
+import { capabilities } from '@/app/capabilities';
 import { Wallet } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -84,7 +85,7 @@ function DebtsBody({ summary, debtors }: { summary: DebtsSummary; debtors: Debto
         <span className="text-sm text-muted">{copy.total(summary.debtors_count)}</span>
       </p>
 
-      {summary.aging && summary.aging.length > 0 && (
+      {capabilities.debtAging && summary.aging && summary.aging.length > 0 && (
         <>
           <ProportionBar
             segments={summary.aging.map((b) => ({

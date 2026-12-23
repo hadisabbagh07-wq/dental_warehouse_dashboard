@@ -1,3 +1,4 @@
+import { capabilities } from '@/app/capabilities';
 import { Users } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -23,6 +24,8 @@ export function WorkersCard() {
   const range = useMemo(() => thisMonth(new Date()), []);
   const query = useSellers(range);
   const rows = query.data;
+  // Share (BF-05) and price edits (BF-06) don't exist on the real API yet: no empty columns.
+  const extra = capabilities.sellerShareAndEdits;
 
   return (
     <Card>
@@ -66,12 +69,16 @@ export function WorkersCard() {
               <th scope="col" className="py-2 text-start font-medium">
                 {copy.sales}
               </th>
-              <th scope="col" className="py-2 text-start font-medium">
-                {copy.share}
-              </th>
-              <th scope="col" className="py-2 text-start font-medium">
-                {copy.priceEdits}
-              </th>
+              {extra && (
+                <th scope="col" className="py-2 text-start font-medium">
+                  {copy.share}
+                </th>
+              )}
+              {extra && (
+                <th scope="col" className="py-2 text-start font-medium">
+                  {copy.priceEdits}
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -95,29 +102,33 @@ export function WorkersCard() {
                   </p>
                   <p className="text-muted tabular-nums">{formatSyp(row.revenue.syp)}</p>
                 </td>
-                <td className="py-3">
-                  {row.share_percent == null ? (
-                    '—'
-                  ) : (
-                    <span className="flex items-center gap-3">
-                      <ProportionBar
-                        track
-                        className="w-40"
-                        segments={[{ key: 'share', percent: row.share_percent, className: 'fill-primary' }]}
-                      />
-                      <span className="text-muted tabular-nums">{formatPercent(row.share_percent)}</span>
-                    </span>
-                  )}
-                </td>
-                <td className="py-3">
-                  {row.price_edits_count === undefined ? (
-                    '—'
-                  ) : (
-                    <Pill tone={row.price_edits_count > MANY_EDITS ? 'warning' : 'neutral'}>
-                      {copy.edits(row.price_edits_count)}
-                    </Pill>
-                  )}
-                </td>
+                {extra && (
+                  <td className="py-3">
+                    {row.share_percent == null ? (
+                      '—'
+                    ) : (
+                      <span className="flex items-center gap-3">
+                        <ProportionBar
+                          track
+                          className="w-40"
+                          segments={[{ key: 'share', percent: row.share_percent, className: 'fill-primary' }]}
+                        />
+                        <span className="text-muted tabular-nums">{formatPercent(row.share_percent)}</span>
+                      </span>
+                    )}
+                  </td>
+                )}
+                {extra && (
+                  <td className="py-3">
+                    {row.price_edits_count === undefined ? (
+                      '—'
+                    ) : (
+                      <Pill tone={row.price_edits_count > MANY_EDITS ? 'warning' : 'neutral'}>
+                        {copy.edits(row.price_edits_count)}
+                      </Pill>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
