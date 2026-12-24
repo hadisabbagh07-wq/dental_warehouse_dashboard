@@ -6,3 +6,6 @@ test-results
 package-lock.json
 e2e/__screenshots__
 docs/design
+
+# Backend developer's file, kept exactly as received (source of truth for v13)
+docs/api_changes_backend.md
