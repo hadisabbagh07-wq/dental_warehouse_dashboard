@@ -87,7 +87,7 @@ function ProductDetails({ product }: { product: Product }) {
           <Info label={copy.code}>
             <bdi dir="ltr">{product.product_code}</bdi>
           </Info>
-          <Info label={copy.manufacturer}>{product.manufacturer}</Info>
+          <Info label={copy.manufacturer}>{product.manufacturer ?? ar.common.none}</Info>
           <Info label={copy.category}>{categoryPath(product.category)}</Info>
           <Info label={copy.barcode}>
             {product.barcode === null ? ar.common.none : <bdi dir="ltr">{product.barcode}</bdi>}

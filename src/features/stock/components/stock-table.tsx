@@ -51,7 +51,8 @@ export function StockTable({ products, onAdd }: StockTableProps) {
                     {product.name}
                   </Link>
                   <span className="text-muted">
-                    <bdi dir="ltr">{product.product_code}</bdi> · {product.manufacturer}
+                    <bdi dir="ltr">{product.product_code}</bdi>
+                    {product.manufacturer === null ? null : ` · ${product.manufacturer}`}
                   </span>
                 </span>
               </th>

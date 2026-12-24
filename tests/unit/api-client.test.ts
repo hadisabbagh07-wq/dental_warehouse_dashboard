@@ -112,6 +112,31 @@ describe('createApiClient', () => {
     }
   });
 
+  it('logs the path of each field that broke the schema, never its value', async () => {
+    server.use(
+      http.get(`${BASE}/products`, () =>
+        HttpResponse.json(
+          okBody({
+            items: [
+              { name: 'شاش', manufacturer: 'سري-123' },
+              { name: 'قطن', manufacturer: null },
+            ],
+          }),
+        ),
+      ),
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { client } = setup();
+    const schema = z.object({ items: z.array(z.object({ name: z.string(), manufacturer: z.string() })) });
+    const error = await caught(client.get('/products', { schema, params: { search: 'سري-123' } }));
+    expect(error.kind).toBe('invalid_response');
+    expect(warn).toHaveBeenCalledTimes(1);
+    const line = String(warn.mock.calls[0]?.[0]);
+    expect(line).toBe('API: unexpected response for GET /products: items.1.manufacturer (invalid_type)');
+    expect(line).not.toContain('سري-123');
+    warn.mockRestore();
+  });
+
   it('retries a GET on 5xx at most twice', async () => {
     let calls = 0;
     server.use(

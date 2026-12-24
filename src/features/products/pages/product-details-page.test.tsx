@@ -33,6 +33,16 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     expect(screen.getByText('أسنان › حشوات', { selector: 'dd' })).toBeInTheDocument();
   });
 
+  it('shows a product imported without maker, barcode, description or image (v14)', async () => {
+    productsDb.update(COMPOSITE, { manufacturer: null, barcode: null, description: null, image_url: null });
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'كومبوزيت ضوئي فيلتك Z350' })).toBeVisible();
+    const info = screen.getByRole('heading', { name: copy.details.info }).closest('section');
+    if (!info) throw new Error('no info card');
+    expect(within(info).getByText(copy.details.manufacturer).nextSibling).toHaveTextContent('—');
+    expect(screen.queryByText('وصل ردّ غير متوقع', { exact: false })).not.toBeInTheDocument();
+  });
+
   it('deactivates the product with a PUT that only changes is_active', async () => {
     let body: unknown;
     server.use(

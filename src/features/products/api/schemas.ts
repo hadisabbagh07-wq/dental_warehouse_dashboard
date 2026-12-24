@@ -38,7 +38,8 @@ export const productSchema = z.object({
   id: intSchema,
   name: z.string(),
   product_code: z.string(),
-  manufacturer: z.string(),
+  /** Null on products imported without a maker (Al-Ameen import, v14). */
+  manufacturer: z.string().nullable(),
   barcode: z.string().nullable(),
   description: z.string().nullable(),
   image_url: z.string().nullable(),

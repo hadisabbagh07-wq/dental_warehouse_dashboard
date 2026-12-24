@@ -9,7 +9,8 @@ export interface FakeProduct {
   id: number;
   name: string;
   product_code: string;
-  manufacturer: string;
+  /** Null on products imported without a maker (v14, Al-Ameen import). */
+  manufacturer: string | null;
   barcode: string | null;
   /** v12 shape: `key` is null on subcategories; the main key is on `parent`. */
   category: FakeProductCategory;

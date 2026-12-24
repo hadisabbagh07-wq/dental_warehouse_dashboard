@@ -85,9 +85,9 @@ export function PaymentsSection() {
                   <th scope="row" className="py-3 pe-4 text-start font-normal">
                     <span className="flex flex-col items-start gap-1 whitespace-nowrap">
                       <span className="text-ink">{formatDateTime(payment.paid_at)}</span>
-                      {payment.received_by !== null && (
+                      {payment.received_by ? (
                         <span className="text-muted">{payment.received_by.name}</span>
-                      )}
+                      ) : null}
                     </span>
                   </th>
                   <td className="py-3 pe-4">
