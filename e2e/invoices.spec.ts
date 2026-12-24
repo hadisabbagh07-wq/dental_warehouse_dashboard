@@ -56,7 +56,10 @@ test.describe('invoices (Phase 5)', () => {
     const dialog = page.getByRole('dialog', { name: 'إلغاء الفاتورة INV-202611-00002؟' });
     await dialog.getByLabel('السبب').fill('خطأ بالبيع');
     await dialog.getByRole('button', { name: 'إلغاء INV-202611-00002' }).click();
-    await expect(dialog.getByText('لا يمكن إلغاء فاتورة عليها دفعات. ألغِ الدفعات أولاً.')).toBeVisible();
+    // v14's own message for invoice_has_payments.
+    await expect(
+      dialog.getByText('على الفاتورة دفعات مسجّلة. أبطِل الدفعات أولاً (سوبر أدمن) ثم ألغِ الفاتورة.'),
+    ).toBeVisible();
     await dialog.getByRole('button', { name: 'إلغاء الدفعة' }).click();
     await expect(dialog.getByRole('button', { name: 'إلغاء الدفعة الآن' })).toBeVisible();
     await page.mouse.move(0, 0);

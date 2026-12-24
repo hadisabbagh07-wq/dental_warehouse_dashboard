@@ -67,6 +67,18 @@ describe('LoginPage', () => {
     expect(transport.hasSession()).toBe(false);
   });
 
+  it('shows the server message when the account was deactivated (403 account_disabled, v14)', async () => {
+    const admin = authDb.findByEmail('superadmin@example.com');
+    if (!admin) throw new Error('fixture');
+    admin.is_active = false;
+    renderAuth('/login');
+    await fillAndSubmit('superadmin@example.com', 'password');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(authCopy.accountDisabledTitle);
+    expect(alert).toHaveTextContent('هذا الحساب موقوف، راجع المدير.');
+    expect(transport.hasSession()).toBe(false);
+  });
+
   it('shows the 429 message after too many attempts', async () => {
     for (let i = 0; i < 5; i += 1) authDb.failedAttempt();
     renderAuth('/login');

@@ -237,6 +237,32 @@ describe('createApiClient', () => {
     expect(error.is(401)).toBe(true);
     expect(transport.hasSession()).toBe(false);
     expect(onUnauthorized).toHaveBeenCalledOnce();
+    expect(onUnauthorized).toHaveBeenCalledWith('unauthenticated');
+  });
+
+  it('ends the session on a 403 account_disabled, but not on any other 403 (v14)', async () => {
+    server.use(
+      http.get(`${BASE}/me`, () =>
+        HttpResponse.json(failBody(403, 'account_disabled', 'هذا الحساب موقوف، راجع المدير.'), {
+          status: 403,
+        }),
+      ),
+      http.get(`${BASE}/users`, () =>
+        HttpResponse.json(failBody(403, 'forbidden', 'ليس لديك صلاحية لتنفيذ هذا الإجراء.'), { status: 403 }),
+      ),
+    );
+    const { client, transport, onUnauthorized } = setup();
+    transport.startSession('t');
+    const forbidden = await caught(client.get('/users', { schema: z.unknown() }));
+    expect(forbidden.is(403, 'forbidden')).toBe(true);
+    expect(transport.hasSession()).toBe(true);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+
+    const disabled = await caught(client.get('/me', { schema: z.unknown() }));
+    expect(disabled.is(403, 'account_disabled')).toBe(true);
+    expect(disabled.message).toBe('هذا الحساب موقوف، راجع المدير.');
+    expect(transport.hasSession()).toBe(false);
+    expect(onUnauthorized).toHaveBeenCalledWith('account_disabled');
   });
 
   it('leaves the session alone on a 401 when the caller handles it', async () => {

@@ -1,6 +1,12 @@
 import { http, type HttpHandler } from 'msw';
 import { customerById, PRICE_TIER_LABEL } from '../db/customers';
-import { type FakeInvoice, type FakeInvoiceLine, type FakeInvoicePayment, invoicesDb } from '../db/invoices';
+import {
+  type FakeInvoice,
+  type FakeInvoiceHistory,
+  type FakeInvoiceLine,
+  type FakeInvoicePayment,
+  invoicesDb,
+} from '../db/invoices';
 import { productsDb } from '../db/products';
 import { stockMovementsDb } from '../db/stock-movements';
 import { authDb } from '../db/users';
@@ -27,6 +33,12 @@ const EDIT_FORBIDDEN = 'تعديل الفاتورة بعد إنهائها للس
 const DONE = 'تمت العملية بنجاح.';
 const EDITED = 'تم تعديل الفاتورة.';
 const STATUS_LABEL = { final: 'نهائية', replaced: 'مستبدلة بفاتورة جديدة', cancelled: 'ملغاة' } as const;
+const PAYMENT_LABEL = { paid: 'مدفوعة', unpaid: 'دين', partial: 'مدفوعة جزئياً' } as const;
+const HISTORY_LABEL = {
+  cancel: 'إلغاء الفاتورة',
+  edit: 'تعديل الفاتورة',
+  payment_void: 'إبطال دفعة',
+} as const;
 const REISSUE_LABEL = { return: 'مرتجع', settlement: 'تسوية' } as const;
 const PRICE = /^\d{1,9}(\.\d{1,4})?$/;
 const DAY_MS = 86_400_000;
@@ -75,6 +87,34 @@ const ref = (id: number | null) => {
 };
 
 /** `Invoice` (show / actions) or `InvoiceSummary` (list: no items, payments or reissue links). */
+function historyJson(entry: FakeInvoiceHistory) {
+  return {
+    action: entry.action,
+    action_label: HISTORY_LABEL[entry.action],
+    reason: entry.reason,
+    user: entry.user_id === null ? null : person(entry.user_id),
+    payment_id: entry.payment_id,
+    at: entry.at,
+  };
+}
+
+/** Adds a v14 `history[]` entry for an action done by the signed-in user. */
+function logAction(
+  request: Request,
+  invoice: FakeInvoice,
+  action: FakeInvoiceHistory['action'],
+  reason: string | null,
+  paymentId: number | null = null,
+) {
+  invoice.history.push({
+    action,
+    reason,
+    user_id: userOf(request)?.id ?? null,
+    payment_id: paymentId,
+    at: timestamp(),
+  });
+}
+
 export function invoiceJson(invoice: FakeInvoice, superAdmin: boolean, full: boolean) {
   const customer = customerById(invoice.customer_id);
   const { real, adjusted } = totalsOf(invoice);
@@ -123,13 +163,18 @@ export function invoiceJson(invoice: FakeInvoice, superAdmin: boolean, full: boo
         ? { replaces: ref(invoice.reissue.replaces), replaced_by: ref(invoice.reissue.replaced_by) }
         : {}),
     },
+    payment_status: status,
+    payment_status_label:
+      status in PAYMENT_LABEL ? PAYMENT_LABEL[status as keyof typeof PAYMENT_LABEL] : status,
     notes: invoice.notes,
     ...(full
       ? {
           items: invoice.lines.map((line) => lineJson(line, superAdmin)),
           payments: invoice.payments.map(paymentJson),
+          history: invoice.history.map(historyJson),
         }
       : {}),
+    expires_at: null,
     finalized_at: invoice.finalized_at,
     created_at: invoice.finalized_at,
   };
@@ -198,8 +243,17 @@ const insufficient = (name: string, available: number) =>
     quantity: [`المتاح: ${String(available)}`],
   });
 
+/** A v14 refusal about the invoice itself (`errors.invoice`). */
+const refusedOn = (code: string, message: string) => fail(422, code, message, { invoice: [message] });
+
 const saved = (request: Request, invoice: FakeInvoice, message = EDITED) =>
   ok(invoiceJson(invoice, isSuperAdmin(request), true), message);
+
+/** A final-invoice edit: logged in `history[]` with its reason (v14), then the invoice. */
+const edited = (request: Request, invoice: FakeInvoice, body: Body) => {
+  logAction(request, invoice, 'edit', text(body['reason']));
+  return saved(request, invoice);
+};
 
 export const invoicesHandlers: HttpHandler[] = [
   http.get(`${API}/invoices`, ({ request }) => {
@@ -292,15 +346,21 @@ export const invoicesHandlers: HttpHandler[] = [
     const invoice = invoicesDb.find(Number(params['id']));
     if (!invoice) return fail(404, 'not_found', NOT_FOUND);
     if (!isSuperAdmin(request)) return fail(403, 'forbidden', FORBIDDEN);
-    const missing = reasonMissing(await readBody(request));
+    const body = await readBody(request);
+    const missing = reasonMissing(body);
     if (missing) return missing;
-    if (invoice.status !== 'final')
-      return fail(422, 'validation_failed', 'لا يمكن إلغاء فاتورة ملغاة أو مستبدلة بفاتورة جديدة.');
+    if (invoice.status === 'cancelled') return refusedOn('invoice_cancelled', 'لا يمكن تعديل فاتورة ملغاة.');
+    if (invoice.status === 'replaced')
+      return refusedOn('invoice_replaced', 'هي الفاتورة انلغت وطلعت بدالها فاتورة جديدة.');
     if (invoicesDb.returnsOf(invoice.id).length > 0)
       return fail(422, 'validation_failed', 'لا يمكن إلغاء فاتورة عليها مرتجعات.');
     if (activePayments(invoice).length > 0)
-      return fail(422, 'validation_failed', 'لا يمكن إلغاء فاتورة عليها دفعات. ألغِ الدفعات أولاً.');
+      return refusedOn(
+        'invoice_has_payments',
+        'على الفاتورة دفعات مسجّلة. أبطِل الدفعات أولاً (سوبر أدمن) ثم ألغِ الفاتورة.',
+      );
     invoice.status = 'cancelled';
+    logAction(request, invoice, 'cancel', text(body['reason']));
     for (const line of invoice.lines)
       moveStock(request, invoice, line.product_id, line.quantity, 'إلغاء فاتورة');
     return saved(request, invoice, DONE);
@@ -317,12 +377,17 @@ export const invoicesHandlers: HttpHandler[] = [
     const holders = invoicesDb.withPayment(id);
     const payment = holders[0]?.payments.find((row) => row.id === id);
     if (!payment || !holders[0]) return fail(404, 'not_found', NOT_FOUND);
-    if (payment.is_voided) return fail(422, 'validation_failed', 'هذه الدفعة ملغاة من قبل.');
+    if (payment.is_voided)
+      return fail(422, 'payment_already_voided', 'هذه الدفعة مُبطلة مسبقاً.', {
+        payment: ['هذه الدفعة مُبطلة مسبقاً.'],
+      });
     const reason = text(body['reason']);
     const at = timestamp();
-    for (const invoice of holders)
+    for (const invoice of holders) {
       for (const row of invoice.payments)
         if (row.id === id) Object.assign(row, { is_voided: true, voided_at: at, void_reason: reason });
+      logAction(request, invoice, 'payment_void', reason, id);
+    }
     return ok(paymentEntityJson(payment, holders), DONE);
   }),
 
@@ -344,7 +409,10 @@ export const invoicesHandlers: HttpHandler[] = [
       if (Object.keys(errors).length > 0)
         return fail(422, 'validation_failed', 'البيانات غير صحيحة.', errors);
       const { dueUsd } = paymentOf(invoice);
-      if (dueUsd === 0n) return fail(422, 'validation_failed', 'الفاتورة مدفوعة بالكامل.');
+      if (dueUsd === 0n)
+        return fail(422, 'already_paid', 'الفاتورة مدفوعة بالكامل أصلاً.', {
+          payment_status: ['الفاتورة مدفوعة بالكامل أصلاً.'],
+        });
       invoice.payments.push({
         id: invoicesDb.nextPaymentId(),
         usd: toAmount(dueUsd),
@@ -369,7 +437,10 @@ export const invoicesHandlers: HttpHandler[] = [
           'validation_failed',
           'على الفاتورة دفعة موزعة على فواتير أخرى أو تركت رصيداً للزبون. ألغِها من قائمة الدفعات.',
         );
-      for (const payment of invoice.payments) payment.is_voided = true;
+      for (const payment of activePayments(invoice)) {
+        payment.is_voided = true;
+        logAction(request, invoice, 'payment_void', text(body['reason']) || null, payment.id);
+      }
       return saved(request, invoice, 'تم تغيير حالة الدفع.');
     }
     return fail(422, 'validation_failed', 'حالة الدفع غير صحيحة.', {
@@ -411,7 +482,7 @@ export const invoicesHandlers: HttpHandler[] = [
       adjusted_unit: product.prices[tier],
     });
     moveStock(request, invoice, product.id, -quantity, 'تعديل فاتورة');
-    return saved(request, invoice);
+    return edited(request, invoice, body);
   }),
 
   http.patch(`${API}/invoices/:id/items/:item`, async ({ request, params }) => {
@@ -436,14 +507,15 @@ export const invoicesHandlers: HttpHandler[] = [
     if (product && extra > product.stock_quantity) return insufficient(product.name, product.stock_quantity);
     line.quantity = quantity;
     moveStock(request, invoice, line.product_id, -extra, 'تعديل فاتورة');
-    return saved(request, invoice);
+    return edited(request, invoice, body);
   }),
 
   // [fake-only] handoff "Also open": DELETE /invoices/{id}/items/{item_id}.
   http.delete(`${API}/invoices/:id/items/:item`, async ({ request, params }) => {
     const invoice = editable(request, params['id']);
     if (invoice instanceof Response) return invoice;
-    const missing = reasonMissing(await readBody(request));
+    const body = await readBody(request);
+    const missing = reasonMissing(body);
     if (missing) return missing;
     const line = invoice.lines.find((row) => row.id === Number(params['item']));
     if (!line) return fail(404, 'not_found', NOT_FOUND);
@@ -452,7 +524,7 @@ export const invoicesHandlers: HttpHandler[] = [
       return fail(422, 'validation_failed', 'لا يمكن حذف آخر سطر في الفاتورة. ألغِ الفاتورة بدلاً من ذلك.');
     invoice.lines = invoice.lines.filter((row) => row.id !== line.id);
     moveStock(request, invoice, line.product_id, line.quantity, 'تعديل فاتورة');
-    return saved(request, invoice);
+    return edited(request, invoice, body);
   }),
 
   http.put(`${API}/invoices/:id/prices`, async ({ request, params }) => {
@@ -480,7 +552,7 @@ export const invoicesHandlers: HttpHandler[] = [
       const minor = minorHalfUp(value);
       line.adjusted_unit = toAmount(currency === 'syp' ? sypToUsdCents(minor, RATE) : minor);
     }
-    return saved(request, invoice);
+    return edited(request, invoice, body);
   }),
 
   http.patch(`${API}/invoices/:id`, async ({ request, params }) => {
@@ -496,6 +568,6 @@ export const invoicesHandlers: HttpHandler[] = [
       invoice.customer_id = customer.id;
     }
     if (body['notes'] !== undefined) invoice.notes = text(body['notes']) || null;
-    return saved(request, invoice);
+    return edited(request, invoice, body);
   }),
 ];

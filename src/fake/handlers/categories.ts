@@ -1,3 +1,4 @@
+import { priceNames } from '@/core/pricing';
 import { http, type HttpHandler } from 'msw';
 import { categoriesDb, type FakeCategoryRow } from '../db/categories';
 import { productsDb } from '../db/products';
@@ -17,6 +18,11 @@ const countIn = (id: number) =>
   }).length;
 
 /** `Category` as v12 sends it (docs/api_contract.md §3). */
+const priceLabels = (mainKey: string | null) => {
+  const names = priceNames(mainKey);
+  return { first_price_label: names.first, second_price_label: names.second };
+};
+
 function categoryJson(row: FakeCategoryRow, withChildren: boolean): Record<string, unknown> {
   const parent = row.parent_id === null ? null : categoriesDb.find(row.parent_id);
   return {
@@ -27,6 +33,8 @@ function categoryJson(row: FakeCategoryRow, withChildren: boolean): Record<strin
     parent_id: row.parent_id,
     parent: parent ? { id: parent.id, key: parent.key, name: parent.name } : null,
     description: row.description,
+    // v14: a subcategory carries its main category's price names.
+    ...priceLabels(parent?.key ?? row.key),
     sort_order: row.sort_order,
     is_active: row.is_active,
     products_count: countIn(row.id),
@@ -152,7 +160,7 @@ export const categoriesHandlers: HttpHandler[] = [
       return fail(422, 'validation_failed', message, { category: [message] });
     }
     if (countIn(row.id) > 0 || categoriesDb.childrenOf(row.id).length > 0) {
-      return fail(422, 'validation_failed', HAS_PRODUCTS, { category: [HAS_PRODUCTS] });
+      return fail(422, 'category_not_empty', HAS_PRODUCTS, { category: [HAS_PRODUCTS] });
     }
     categoriesDb.remove(row.id);
     return ok(null, 'تم الحذف بنجاح.');

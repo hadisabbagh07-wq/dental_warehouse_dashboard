@@ -51,6 +51,15 @@ describe('AuthGate', () => {
     expect(transport.hasSession()).toBe(false);
   });
 
+  it('on 403 account_disabled (v14) clears the session and says the account was stopped', async () => {
+    signInAs('superadmin@example.com');
+    server.use(http.get('*/auth/me', () => fail(403, 'account_disabled', 'هذا الحساب موقوف، راجع المدير.')));
+    const { router } = renderAuth('/');
+    expect(await screen.findByText(authCopy.accountDisabled)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(transport.hasSession()).toBe(false);
+  });
+
   it('shows an error with retry when /auth/me fails after GET retries, then recovers', async () => {
     signInAs('superadmin@example.com');
     let calls = 0;

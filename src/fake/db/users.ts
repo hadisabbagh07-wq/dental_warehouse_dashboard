@@ -96,8 +96,15 @@ export const authDb = {
     if (token === null || state.revoked.has(token)) return undefined;
     const match = /^fake\|(\d+)\|/.exec(token);
     const user = match ? fakeUsers.find((u) => String(u.id) === match[1]) : undefined;
-    // Target (BF-39): deactivating a user revokes every token they hold.
+    // A deactivated user's tokens no longer work (v14: 403 account_disabled, see disabledForToken).
     return user?.is_active ? user : undefined;
+  },
+  /** v14: a token of a deactivated account (not revoked) answers 403 `account_disabled`. */
+  disabledForToken(token: string | null): boolean {
+    if (token === null || state.revoked.has(token)) return false;
+    const match = /^fake\|(\d+)\|/.exec(token);
+    const user = match ? fakeUsers.find((u) => String(u.id) === match[1]) : undefined;
+    return user !== undefined && !user.is_active;
   },
   revoke: (token: string) => state.revoked.add(token),
   /** Counts failed logins; true once the limit is reached. */
