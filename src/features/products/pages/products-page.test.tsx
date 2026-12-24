@@ -180,3 +180,58 @@ describe('ProductsPage (Phase 2a)', () => {
     expect(screen.getAllByRole('link', { name: copy.list.add }).length).toBeGreaterThan(0);
   });
 });
+
+describe('ProductsPage – "نقل إلى فئة" (v14)', () => {
+  const bulk = copy.bulk;
+
+  it('moves the selected products to a subcategory with one PATCH /products/bulk', async () => {
+    let body: unknown;
+    server.use(
+      http.patch('*/products/bulk', async ({ request }) => {
+        body = await request.clone().json();
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/products');
+    await table();
+    await user.click(screen.getByRole('checkbox', { name: bulk.selectRow('كومبوزيت ضوئي فيلتك Z350') }));
+    await user.click(screen.getByRole('checkbox', { name: bulk.selectRow('باراسيتامول 500 ملغ') }));
+    const bar = screen.getByRole('region', { name: bulk.selected(2) });
+    await user.click(within(bar).getByRole('button', { name: bulk.move }));
+    const dialog = screen.getByRole('dialog', { name: bulk.title(2) });
+    await user.click(within(dialog).getByRole('button', { name: bulk.confirm(2) }));
+    expect(within(dialog).getByText(bulk.chooseCategory)).toBeVisible();
+    await user.selectOptions(within(dialog).getByLabelText(bulk.mainCategory), 'مخابر');
+    await user.selectOptions(within(dialog).getByLabelText(bulk.subcategory), 'أنابيب وعينات');
+    await user.click(within(dialog).getByRole('button', { name: bulk.confirm(2) }));
+    expect(await screen.findByText(`تم التعديل بنجاح. ${bulk.done(2, 'أنابيب وعينات')}`)).toBeInTheDocument();
+    expect(body).toEqual({ product_ids: [1, 2], category_id: 41 });
+    expect(productsDb.find(1)?.category.id).toBe(41);
+    expect(productsDb.find(2)?.category.id).toBe(41);
+    expect(screen.queryByRole('region', { name: bulk.selected(2) })).not.toBeInTheDocument();
+  });
+
+  it('selects a whole page, keeps the selection, and shows a refusal without moving anything', async () => {
+    server.use(
+      http.patch('*/products/bulk', () =>
+        fail(422, 'validation_failed', 'في منتجات مو موجودة، وما انتقل شي.', { product_ids: ['…'] }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/products');
+    await table();
+    await user.click(screen.getByRole('checkbox', { name: bulk.selectPage }));
+    const count = screen.getAllByRole('checkbox', { checked: true }).length - 1;
+    const bar = screen.getByRole('region', { name: bulk.selected(count) });
+    await user.click(within(bar).getByRole('button', { name: bulk.move }));
+    const dialog = screen.getByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText(bulk.mainCategory), 'أسنان');
+    await user.click(within(dialog).getByRole('button', { name: bulk.confirm(count) }));
+    expect(await within(dialog).findByText('في منتجات مو موجودة، وما انتقل شي.')).toBeVisible();
+    expect(productsDb.find(1)?.category.id).toBe(11);
+    await user.click(within(dialog).getByRole('button', { name: 'إلغاء' }));
+    await user.click(screen.getByRole('button', { name: bulk.clear }));
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
+});

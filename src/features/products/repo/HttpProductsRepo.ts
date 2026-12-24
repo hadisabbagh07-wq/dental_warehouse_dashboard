@@ -5,6 +5,9 @@ import {
   lowStockPageSchema,
   type ProductFilters,
   productPageSchema,
+  type ProductBulkMove,
+  productBulkMoveResultSchema,
+  productBulkMoveSchema,
   type ProductImagesArrange,
   productImagesArrangeSchema,
   type ProductPatch,
@@ -95,6 +98,13 @@ export class HttpProductsRepo implements ProductsRepo {
     return this.#client.patchWithMessage(productEndpoints.one(id), {
       schema: productSchema,
       body: productPatchSchema.parse(patch),
+    });
+  }
+
+  bulkMove(body: ProductBulkMove) {
+    return this.#client.patchWithMessage(productEndpoints.bulk, {
+      schema: productBulkMoveResultSchema,
+      body: productBulkMoveSchema.parse(body),
     });
   }
 

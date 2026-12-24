@@ -192,4 +192,22 @@ test.describe('products & prices (Phase 2)', () => {
     await expect(page).toHaveScreenshot('product-photo-remove.png');
     expect(consoleErrors).toEqual([]);
   });
+
+  test('select products and move them to another category (v14)', async ({ page, consoleErrors }) => {
+    await signIn(page);
+    await page.goto('/products');
+    await page.getByRole('checkbox', { name: 'اختيار كومبوزيت ضوئي فيلتك Z350' }).check();
+    await page.getByRole('checkbox', { name: 'اختيار باراسيتامول 500 ملغ' }).check();
+    await expect(page.getByRole('region', { name: 'اخترت 2 منتج' })).toBeVisible();
+    await page.getByRole('button', { name: 'نقل إلى فئة' }).click();
+    const dialog = page.getByRole('dialog', { name: 'نقل 2 منتج إلى فئة' });
+    await dialog.getByLabel('الفئة الرئيسية').selectOption({ label: 'مخابر' });
+    await dialog.getByLabel('الفئة الفرعية (اختياري)').selectOption({ label: 'أنابيب وعينات' });
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('products-bulk-move.png');
+    await dialog.getByRole('button', { name: 'نقل 2 منتج' }).click();
+    await expect(page.getByText('نُقل 2 منتج إلى «أنابيب وعينات».', { exact: false })).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
 });

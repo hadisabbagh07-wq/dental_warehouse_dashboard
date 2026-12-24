@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { repos } from '@/app/repos';
 import type {
   Product,
+  ProductBulkMove,
   ProductFilters,
   ProductImagesArrange,
   ProductPatch,
@@ -87,6 +88,15 @@ export function useUpdateProduct(id: number) {
   const invalidate = useInvalidateProducts();
   return useMutation({
     mutationFn: (patch: ProductPatch) => repos.products.update(id, patch),
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** "نقل إلى فئة" (v14): every product list, category counts and reports refetch. */
+export function useBulkMoveProducts() {
+  const invalidate = useInvalidateProducts();
+  return useMutation({
+    mutationFn: (body: ProductBulkMove) => repos.products.bulkMove(body),
     onSuccess: () => invalidate(),
   });
 }
