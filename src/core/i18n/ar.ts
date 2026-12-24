@@ -43,6 +43,7 @@ export const ar = {
     label: 'أقسام المخزون والمشتريات',
     stock: 'المخزون',
     purchases: 'فواتير الشراء',
+    import: 'استيراد الجرد',
   },
   pagination: {
     label: (what: string) => `صفحات ${what}`,

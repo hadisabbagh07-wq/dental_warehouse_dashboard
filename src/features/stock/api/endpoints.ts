@@ -3,4 +3,6 @@ export const stockEndpoints = {
   movements: '/stock-movements',
   adjust: (productId: number) => `/products/${String(productId)}/stock`,
   inventory: '/reports/inventory',
+  /** `POST /products/import?type=stock` (v14). */
+  import: '/products/import',
 } as const;

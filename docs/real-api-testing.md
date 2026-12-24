@@ -92,6 +92,15 @@ The backend runs API v14 (Postman collection v14, 2026-12-24). Saleh runs these 
 - Its product page shows "غير محدد" in the same tiles. "تعديل المنتج" opens with that price empty, not "0".
 - "إيقاف المنتج" / "تفعيل المنتج" on such a product says "أكمل الأسعار غير المحددة من «تعديل المنتج» أولاً…" until PR C (it would send the unknown price back as 0).
 
+### PR G: stock import (المخزون والمشتريات ← استيراد الجرد)
+
+- Prepare an .xlsx with `product_code, quantity, cost` (and `cost_currency` on one row). Put a real code with a new counted quantity, one with a new cost, one unchanged.
+- "معاينة الملف": the counts and the table match the file; nothing changes on `/stock` yet.
+- "حفظ التعديلات" → confirm: the toast shows the server message; `/stock` shows the counted quantities (replaced, not added), and the product's movements show "جرد من ملف".
+- A file with an unknown code or a negative quantity: the wrong rows are listed and "حفظ التعديلات" stays disabled.
+- A file without the `cost` column: the server's message shows under the file field.
+- A .csv or a file over 5 MB is stopped in the browser. Check the currency of the cost columns for SYP rows (BF-45).
+
 ## 4. Checklist per page
 
 For each line: what to try → what you should see. **🔴** = changes real data (test records only). If something differs, note the page, what you did, and the Arabic message shown.

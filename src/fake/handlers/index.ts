@@ -9,6 +9,7 @@ import { productsHandlers } from './products';
 import { purchasesHandlers } from './purchases';
 import { reportsHandlers } from './reports';
 import { stockHandlers } from './stock';
+import { stockImportHandlers } from './stock-import';
 import { usersHandlers } from './users';
 
 /**
@@ -25,6 +26,8 @@ export const handlers: HttpHandler[] = [
   ...debtsHandlers,
   ...exchangeRatesHandlers,
   ...invoicesHandlers,
+  // `POST /products/import` before `POST /products/:id`, which would take "import" as an id.
+  ...stockImportHandlers,
   ...productsHandlers,
   ...purchasesHandlers,
   ...stockHandlers,

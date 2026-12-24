@@ -17,6 +17,7 @@ import { NewPurchasePage } from '@/features/purchases/pages/new-purchase-page';
 import { PurchaseDetailsPage } from '@/features/purchases/pages/purchase-details-page';
 import { PurchasesPage } from '@/features/purchases/pages/purchases-page';
 import { ProductStockPage } from '@/features/stock/pages/product-stock-page';
+import { StockImportPage } from '@/features/stock/pages/stock-import-page';
 import { StockPage } from '@/features/stock/pages/stock-page';
 import { AppShell } from './layout/app-shell';
 import { navItems } from './layout/nav-items';
@@ -49,6 +50,7 @@ const built: Record<string, RouteObject> = {
     path: 'stock',
     children: [
       { index: true, element: <StockPage /> },
+      { path: 'import', element: <StockImportPage /> },
       { path: ':id', element: <ProductStockPage /> },
       { path: 'purchases', element: <PurchasesPage /> },
       { path: 'purchases/new', element: <NewPurchasePage /> },
