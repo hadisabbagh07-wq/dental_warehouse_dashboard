@@ -1,5 +1,12 @@
 import type { WithMessage } from '@/core/api';
-import type { LowStockPage, Product, ProductFilters, ProductPage, ProductRequest } from '../api/schemas';
+import type {
+  LowStockPage,
+  Product,
+  ProductFilters,
+  ProductPage,
+  ProductPatch,
+  ProductRequest,
+} from '../api/schemas';
 
 export interface ProductsRepo {
   /** First `limit` low-stock products; `pagination.total` is the full count (BF-17). */
@@ -10,7 +17,10 @@ export interface ProductsRepo {
   byCode(code: string, signal?: AbortSignal): Promise<Product>;
   /** `POST /products` (multipart, optional image). Never retried. */
   create(request: ProductRequest, image: File | null): Promise<WithMessage<Product>>;
-  /** `PUT /products/{id}`; with a new image `POST /products/{id}` + `_method=PUT` (fake-only, BF-14). */
-  update(id: number, request: ProductRequest, image: File | null): Promise<WithMessage<Product>>;
+  /**
+   * `PATCH /products/{id}` with only the changed fields (v14). With a new image: `POST /products/{id}`
+   * multipart + `_method=PATCH` (fake-only until PR D). Never retried.
+   */
+  update(id: number, patch: ProductPatch, image: File | null): Promise<WithMessage<Product>>;
   remove(id: number): Promise<WithMessage<null>>;
 }

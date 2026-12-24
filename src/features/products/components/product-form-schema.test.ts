@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { toDecimal } from '@/core/money';
 import type { Product } from '../api/schemas';
 import {
-  activeToggleRequest,
   emptyProductForm,
+  formToPatch,
   formToRequest,
   productFormSchema,
   productToForm,
+  unknownFields,
 } from './product-form-schema';
 
 const schema = productFormSchema({ first: 'طبيب', second: 'طالب', cost: 'سعر التكلفة' });
@@ -66,15 +67,9 @@ describe('product form schema', () => {
   });
 
   it('builds the create body: subcategory wins, empty stock fields become 0', () => {
-    const request = formToRequest(schema.parse({ ...valid, subcategory_id: '22' }), 'create');
+    const request = formToRequest(schema.parse({ ...valid, subcategory_id: '22' }));
     expect(request).toMatchObject({ category_id: 22, initial_stock: '0', min_stock_alert: '0' });
     expect(request).not.toHaveProperty('is_active');
-  });
-
-  it('builds the edit body with is_active and the main category when no subcategory', () => {
-    const request = formToRequest(schema.parse({ ...valid, is_active: false }), 'edit');
-    expect(request).toMatchObject({ category_id: 4, is_active: false });
-    expect(request).not.toHaveProperty('initial_stock');
   });
 
   it('prefills the edit form with the server strings, main and sub split', () => {
@@ -85,39 +80,111 @@ describe('product form schema', () => {
       cost_price: '2.3456',
       price_currency: 'usd',
       min_stock_alert: '30',
+      description: '',
+      first_max_discount_percent: '',
     });
     const main = { ...product, category: { id: 2, key: 'labs', name: 'مخابر', parent: null } };
     expect(productToForm(main)).toMatchObject({ main_category_id: '2', subcategory_id: '' });
   });
 
-  it('toggles active by sending back every field unchanged', () => {
-    expect(activeToggleRequest(product, false)).toEqual({
-      name: 'كمامات جراحية',
-      product_code: 'PH-203',
-      manufacturer: 'ميديكال',
-      barcode: '',
-      category_id: 22,
-      price_currency: 'usd',
-      cost_price: '2.3456',
-      first_price: '3.1',
-      second_price: '3.8',
-      min_stock_alert: '30',
-      is_active: false,
+  it('prefills a SYP-priced product in SYP, the cost too (v14)', () => {
+    const syp: Product = { ...product, price_currency: 'syp' };
+    expect(productToForm(syp)).toMatchObject({
+      price_currency: 'syp',
+      first_price: '40300',
+      second_price: '49400',
+      cost_price: '30500',
     });
-    const withoutCost = { first: product.prices.first, second: product.prices.second };
-    expect(activeToggleRequest({ ...product, prices: withoutCost }, true)).toBeNull();
   });
 
-  it('never turns an unknown price into "0" (v14 missing_prices / cost_missing)', () => {
+  describe('PATCH body (v14): only what changed', () => {
+    const edit = (changes: Partial<typeof valid>, from: Product = product) =>
+      formToPatch(
+        productFormSchema({ first: 'a', second: 'b', cost: 'c' }, unknownFields(from)).parse({
+          ...productToForm(from),
+          ...changes,
+        }),
+        from,
+      );
+
+    it('sends nothing when nothing changed', () => {
+      expect(edit({})).toEqual({});
+    });
+
+    it('sends only the changed fields; the main category alone when the subcategory is cleared', () => {
+      expect(edit({ name: 'كمامات', subcategory_id: '', is_active: false })).toEqual({
+        name: 'كمامات',
+        category_id: 4,
+        is_active: false,
+      });
+    });
+
+    it('sends a changed price with its currency, as typed', () => {
+      expect(edit({ first_price: '3.25' })).toEqual({ first_price: '3.25', price_currency: 'usd' });
+    });
+
+    it('switching the currency with the shown server amounts sends the currency only', () => {
+      expect(edit({ ...productToForm(product, 'syp') })).toEqual({ price_currency: 'syp' });
+    });
+
+    it('switching the currency and typing a price sends the price in that currency', () => {
+      expect(edit({ ...productToForm(product, 'syp'), second_price: '50000' })).toEqual({
+        price_currency: 'syp',
+        second_price: '50000',
+      });
+    });
+
+    it('description and max discounts: typed text, empty = null', () => {
+      expect(
+        edit({
+          description: ' للرضّع ',
+          first_max_discount_percent: '10',
+          second_max_discount_percent: '٧٫٥',
+        }),
+      ).toEqual({
+        description: 'للرضّع',
+        first_max_discount_percent: '10',
+        second_max_discount_percent: '7.5',
+      });
+      const limited: Product = {
+        ...product,
+        description: 'قديم',
+        first_max_discount_percent: toDecimal('10'),
+      };
+      expect(edit({ description: '', first_max_discount_percent: '' }, limited)).toEqual({
+        description: null,
+        first_max_discount_percent: null,
+      });
+    });
+
+    it('max discount is 0–100 with up to 2 decimals', () => {
+      const s = productFormSchema({ first: 'a', second: 'b', cost: 'c' });
+      for (const ok of ['0', '100', '99.99', '100.00', '']) {
+        expect(s.safeParse({ ...valid, first_max_discount_percent: ok }).success).toBe(true);
+      }
+      for (const bad of ['101', '100.5', '-1', '1.234', 'x']) {
+        expect(s.safeParse({ ...valid, first_max_discount_percent: bad }).success).toBe(false);
+      }
+    });
+  });
+
+  it('never turns an unknown price into "0"; it may stay empty and is not sent (v14)', () => {
     const unknown: Product = {
       ...product,
+      manufacturer: null,
       prices: { first: product.prices.first, second: pair('0', '0'), cost: pair('0', '0') },
       missing_prices: ['second'],
       cost_missing: true,
     };
     expect(productToForm(unknown)).toMatchObject({ first_price: '3.1', second_price: '', cost_price: '' });
-    // PUT would send the 0 back as a price: activation waits for the PATCH (PR C).
-    expect(activeToggleRequest(unknown, false)).toBeNull();
-    expect(activeToggleRequest({ ...product, missing_prices: ['first'] }, false)).toBeNull();
+    expect(unknownFields(unknown)).toEqual(['manufacturer', 'cost_price', 'second_price']);
+    const s = productFormSchema({ first: 'a', second: 'b', cost: 'c' }, unknownFields(unknown));
+    const values = s.parse({ ...productToForm(unknown), is_active: false });
+    expect(formToPatch(values, unknown)).toEqual({ is_active: false });
+    expect(formToPatch({ ...values, second_price: '4' }, unknown)).toEqual({
+      is_active: false,
+      second_price: '4',
+      price_currency: 'usd',
+    });
   });
 });

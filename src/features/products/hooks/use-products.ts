@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repos } from '@/app/repos';
-import type { ProductFilters, ProductRequest } from '../api/schemas';
+import type { ProductFilters, ProductPatch, ProductRequest } from '../api/schemas';
 import { productKeys } from './keys';
 
 /** Products page; the previous page stays on screen while the next one loads. */
@@ -80,8 +80,8 @@ export function useCreateProduct() {
 export function useUpdateProduct(id: number) {
   const invalidate = useInvalidateProducts();
   return useMutation({
-    mutationFn: ({ request, image }: { request: ProductRequest; image: File | null }) =>
-      repos.products.update(id, request, image),
+    mutationFn: ({ patch, image }: { patch: ProductPatch; image: File | null }) =>
+      repos.products.update(id, patch, image),
     onSuccess: () => invalidate(),
   });
 }

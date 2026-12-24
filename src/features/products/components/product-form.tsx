@@ -11,21 +11,23 @@ import { Button } from '@/core/ui/button';
 import { buttonVariants } from '@/core/ui/button-variants';
 import { Card, CardHeader } from '@/core/ui/card';
 import { CheckboxField } from '@/core/ui/checkbox-field';
-import { TextField } from '@/core/ui/field';
+import { TextAreaField, TextField } from '@/core/ui/field';
 import { FileField } from '@/core/ui/file-field';
 import { Unavailable } from '@/core/ui/unavailable';
 import { Segmented } from '@/core/ui/segmented';
 import { SelectField } from '@/core/ui/select-field';
 import type { CategoryTree } from '@/features/categories/api/schemas';
-import type { Product, ProductRequest } from '../api/schemas';
+import type { Product, ProductPatch, ProductRequest } from '../api/schemas';
 import { productsCopy } from '../copy';
 import {
   emptyProductForm,
+  formToPatch,
   formToRequest,
   type ProductFormInput,
   type ProductFormOutput,
   productFormSchema,
   productToForm,
+  unknownFields,
 } from './product-form-schema';
 
 const copy = productsCopy.form;
@@ -44,28 +46,46 @@ const SERVER_FIELDS: Record<string, FieldPath<ProductFormInput>> = {
   initial_stock: 'initial_stock',
   min_stock_alert: 'min_stock_alert',
   is_active: 'is_active',
+  description: 'description',
+  first_max_discount_percent: 'first_max_discount_percent',
+  second_max_discount_percent: 'second_max_discount_percent',
 };
 
-interface ProductFormProps {
-  mode: 'create' | 'edit';
-  product?: Product;
+type ProductFormProps = {
   categories: CategoryTree;
   pending: boolean;
-  /** Sends the request (POST or PUT, never retried); throws the ApiError on failure. */
-  onSubmit: (request: ProductRequest, image: File | null) => Promise<void>;
   cancelTo: string;
-}
+} & (
+  | {
+      mode: 'create';
+      product?: undefined;
+      /** `POST /products` (never retried); throws the ApiError on failure. */
+      onSubmit: (request: ProductRequest, image: File | null) => Promise<void>;
+    }
+  | {
+      mode: 'edit';
+      product: Product;
+      /** `PATCH /products/{id}` with the changed fields only (never retried). */
+      onSubmit: (patch: ProductPatch, image: File | null) => Promise<void>;
+    }
+);
 
 /** Create / edit a product: the two selling prices are named by the chosen main category. */
-export function ProductForm({ mode, product, categories, pending, onSubmit, cancelTo }: ProductFormProps) {
+export function ProductForm(props: ProductFormProps) {
+  const { mode, product, categories, pending, cancelTo } = props;
   const [formError, setFormError] = useState<string | null>(null);
   const [image, setImage] = useState<File | null>(null);
   const [imageError, setImageError] = useState<string | undefined>(undefined);
   const defaults = product ? productToForm(product) : emptyProductForm;
   const [mainId, setMainId] = useState(defaults.main_category_id);
   const main = categories.find((c) => String(c.id) === mainId);
+  // A new main category (v14, key null) brings its own price names.
   const names = priceNames(main?.key);
-  const schema = productFormSchema({ first: names.first, second: names.second, cost: COST_PRICE_NAME });
+  const optional = unknownFields(product);
+  const schema = productFormSchema(
+    { first: names.first, second: names.second, cost: COST_PRICE_NAME },
+    optional,
+  );
   const form = useForm<ProductFormInput, unknown, ProductFormOutput>({
     resolver: zodResolver(schema),
     mode: 'onTouched',
@@ -78,7 +98,15 @@ export function ProductForm({ mode, product, categories, pending, onSubmit, canc
     setFormError(null);
     setImageError(undefined);
     try {
-      await onSubmit(formToRequest(values, mode), image);
+      if (props.mode === 'create') await props.onSubmit(formToRequest(values), image);
+      else {
+        const patch = formToPatch(values, props.product);
+        if (Object.keys(patch).length === 0 && image === null) {
+          setFormError(copy.noChanges);
+          return;
+        }
+        await props.onSubmit(patch, image);
+      }
     } catch (error) {
       if (!isApiError(error)) {
         setFormError(ar.api.invalidResponse);
@@ -128,7 +156,11 @@ export function ProductForm({ mode, product, categories, pending, onSubmit, canc
               {...form.register('product_code')}
             />
             <TextField
-              label={copy.manufacturer}
+              label={
+                optional.includes('manufacturer')
+                  ? `${copy.manufacturer} ${copy.optional}`
+                  : copy.manufacturer
+              }
               autoComplete="off"
               error={errors.manufacturer?.message}
               {...form.register('manufacturer')}
@@ -142,6 +174,14 @@ export function ProductForm({ mode, product, categories, pending, onSubmit, canc
               error={errors.barcode?.message}
               {...form.register('barcode')}
             />
+            {mode === 'edit' && (
+              <TextAreaField
+                className="col-span-2"
+                label={`${copy.description} ${copy.optional}`}
+                error={errors.description?.message}
+                {...form.register('description')}
+              />
+            )}
           </div>
         </Card>
 
@@ -178,7 +218,12 @@ export function ProductForm({ mode, product, categories, pending, onSubmit, canc
         <Card>
           <CardHeader
             title={copy.pricesSection}
-            description={currency === 'syp' ? copy.pricesHintSyp : copy.pricesHintUsd}
+            description={
+              <>
+                {currency === 'syp' ? copy.pricesHintSyp : copy.pricesHintUsd}
+                {product && currency !== product.price_currency && ` ${copy.currencySwitchHint}`}
+              </>
+            }
             action={
               <Segmented
                 label={copy.currency}
@@ -189,6 +234,12 @@ export function ProductForm({ mode, product, categories, pending, onSubmit, canc
                 ]}
                 onChange={(value) => {
                   form.setValue('price_currency', value, { shouldDirty: true });
+                  // Edit: show the server's own amounts in that currency (nothing converted here).
+                  if (product) {
+                    const shown = productToForm(product, value);
+                    for (const field of ['first_price', 'second_price', 'cost_price'] as const)
+                      form.setValue(field, shown[field], { shouldDirty: true });
+                  }
                 }}
               />
             }
@@ -208,11 +259,39 @@ export function ProductForm({ mode, product, categories, pending, onSubmit, canc
                 dir="ltr"
                 className="[&_input]:text-end"
                 autoComplete="off"
+                hint={optional.includes(field) ? copy.unknownHint : undefined}
                 error={errors[field]?.message}
                 {...form.register(field)}
               />
             ))}
           </div>
+          {mode === 'edit' && (
+            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+              <div>
+                <h3 className="text-md font-semibold text-ink">{copy.discountSection}</h3>
+                <p className="text-sm text-muted">{copy.discountHint}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                {(
+                  [
+                    ['first_max_discount_percent', names.first],
+                    ['second_max_discount_percent', names.second],
+                  ] as const
+                ).map(([field, label]) => (
+                  <TextField
+                    key={field}
+                    label={copy.maxDiscount(label)}
+                    inputMode="decimal"
+                    dir="ltr"
+                    className="[&_input]:text-end"
+                    autoComplete="off"
+                    error={errors[field]?.message}
+                    {...form.register(field)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </Card>
 
         <Card>

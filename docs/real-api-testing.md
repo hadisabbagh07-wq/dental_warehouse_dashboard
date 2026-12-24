@@ -101,6 +101,15 @@ The backend runs API v14 (Postman collection v14, 2026-12-24). Saleh runs these 
 - A file without the `cost` column: the server's message shows under the file field.
 - A .csv or a file over 5 MB is stopped in the browser. Check the currency of the cost columns for SYP rows (BF-45).
 
+### PR C: product edit with PATCH
+
+- "إيقاف المنتج" / "تفعيل المنتج" works on any product, also one with "غير محدد" prices; the request body is `{ "is_active": false }` only.
+- "تعديل المنتج", change one price, save: the request has that price and `price_currency` only.
+- Switch to "ليرة": the prices show the server's SYP amounts; save without typing → `{ "price_currency": "syp" }`. Reopen: the form opens in SYP, and the SYP price stays as typed after a rate change.
+- Set "أقصى خصم" 10 on the first price: the product page shows "أدنى سعر بيع" from `min_prices` and "أقصى خصم 10%". 150 is refused in the form; clear it → "بلا حد للخصم".
+- Description: add, then clear (sent as `null`).
+- A product imported without a maker or cost: leave those empty and save other changes; nothing is sent for them.
+
 ## 4. Checklist per page
 
 For each line: what to try → what you should see. **🔴** = changes real data (test records only). If something differs, note the page, what you did, and the Arabic message shown.

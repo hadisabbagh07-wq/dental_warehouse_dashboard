@@ -121,10 +121,10 @@ describe('Product form (Phase 2b)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('الفئة غير متاحة.');
   });
 
-  it('edits with the server values prefilled and PUTs the new price', async () => {
+  it('edits with the server values prefilled and PATCHes only what changed (v14)', async () => {
     let body: unknown;
     server.use(
-      http.put('*/products/:id', async ({ request }) => {
+      http.patch('*/products/:id', async ({ request }) => {
         body = await request.clone().json();
         return undefined;
       }),
@@ -139,12 +139,76 @@ describe('Product form (Phase 2b)', () => {
     await user.click(save());
     expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/products/1');
-    expect(body).toMatchObject({
-      first_price: '39',
-      second_price: '34.00',
-      cost_price: '29.50',
-      category_id: 11,
-    });
+    expect(body).toEqual({ first_price: '39', price_currency: 'usd' });
+  });
+
+  it('switches to SYP: shows the server amounts, sends the currency alone, then the SYP price as typed', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch('*/products/:id', async ({ request }) => {
+        bodies.push(await request.clone().json());
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/products/1/edit');
+    await screen.findByLabelText('طبيب ($)');
+    await user.click(screen.getByRole('button', { name: copy.syp }));
+    expect(screen.getByLabelText('طبيب (ل.س)')).toHaveValue('494000.00');
+    expect(screen.getByLabelText('سعر التكلفة (ل.س)')).toHaveValue('383500.00');
+    expect(screen.getByText(copy.currencySwitchHint, { exact: false })).toBeVisible();
+    await user.click(save());
+    expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();
+    expect(bodies[0]).toEqual({ price_currency: 'syp' });
+    expect(productsDb.find(1)?.price_currency).toBe('syp');
+  });
+
+  it('sets the max discounts and the description; says when nothing changed', async () => {
+    let body: unknown;
+    server.use(
+      http.patch('*/products/:id', async ({ request }) => {
+        body = await request.clone().json();
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderAsSuperAdmin('/products/1/edit');
+    await screen.findByLabelText('طبيب ($)');
+    await user.click(save());
+    expect(await screen.findByText(copy.noChanges)).toBeVisible();
+    expect(body).toBeUndefined();
+    await user.type(screen.getByLabelText(copy.maxDiscount('طبيب')), '150');
+    await user.click(save());
+    expect(await screen.findByText(copy.invalidPercent)).toBeVisible();
+    await user.clear(screen.getByLabelText(copy.maxDiscount('طبيب')));
+    await user.type(screen.getByLabelText(copy.maxDiscount('طبيب')), '10');
+    await user.type(screen.getByLabelText(`${copy.description} ${copy.optional}`), 'حشوة ضوئية');
+    await user.click(save());
+    expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();
+    expect(body).toEqual({ description: 'حشوة ضوئية', first_max_discount_percent: '10' });
+    expect(router.state.location.pathname).toBe('/products/1');
+    expect(await screen.findByText(productsCopy.details.maxDiscount('10'))).toBeVisible();
+  });
+
+  it('lets an unknown price stay empty, and says it is not set yet (v14)', async () => {
+    let body: unknown;
+    server.use(
+      http.patch('*/products/:id', async ({ request }) => {
+        body = await request.clone().json();
+        return undefined;
+      }),
+    );
+    productsDb.update(1, { prices: { first: '38.00', second: '0', cost: '0' } });
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/products/1/edit');
+    const second = await screen.findByLabelText('طالب ($)');
+    expect(second).toHaveValue('');
+    expect(screen.getAllByText(copy.unknownHint)).toHaveLength(2);
+    await user.clear(screen.getByLabelText(copy.minStock));
+    await user.type(screen.getByLabelText(copy.minStock), '12');
+    await user.click(save());
+    expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();
+    expect(body).toEqual({ min_stock_alert: '12' });
   });
 
   it('sends a new image with the fake-only multipart update (BF-14)', async () => {
@@ -164,7 +228,7 @@ describe('Product form (Phase 2b)', () => {
     );
     await user.click(save());
     expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();
-    expect(method).toBe('PUT');
+    expect(method).toBe('PATCH');
     expect(productsDb.find(1)?.image_url).toMatch(/^data:image\/png/);
   });
 });

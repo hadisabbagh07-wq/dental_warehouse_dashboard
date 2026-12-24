@@ -18,9 +18,8 @@ import { ErrorState } from '@/core/ui/states';
 import { useToast } from '@/core/ui/use-toast';
 import type { Product } from '../api/schemas';
 import { categoryPath } from '../components/category-path';
-import { hasUnknownPrice, knownPrice } from '../components/known-price';
+import { knownPrice } from '../components/known-price';
 import { ActivePill, ProductThumb } from '../components/product-bits';
-import { activeToggleRequest } from '../components/product-form-schema';
 import { ProductNotFound } from '../components/product-not-found';
 import { productsCopy } from '../copy';
 import { useDeleteProduct, useProduct, useUpdateProduct } from '../hooks/use-products';
@@ -50,6 +49,36 @@ function PriceTile({ name, value }: { name: string; value: Product['prices']['fi
   );
 }
 
+/** The server's `min_prices` and the percent it comes from (v14); null percent = no limit. */
+function MinPrice({
+  name,
+  percent,
+  value,
+}: {
+  name: string;
+  percent: string | null;
+  value: Product['min_prices']['first'];
+}) {
+  return (
+    <Tile className="flex flex-col gap-1">
+      <p className="text-sm font-semibold text-muted">{name}</p>
+      {percent === null || value === null ? (
+        <p className="text-md font-semibold text-muted">{copy.noLimit}</p>
+      ) : (
+        <>
+          <p className="text-lg font-bold text-ink">
+            <Money value={value.usd} currency="usd" />
+            <span className="ms-2 text-sm font-normal text-muted">
+              <Money value={value.syp} currency="syp" />
+            </span>
+          </p>
+          <p className="text-sm text-muted">{copy.maxDiscount(percent)}</p>
+        </>
+      )}
+    </Tile>
+  );
+}
+
 function Info({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
@@ -69,6 +98,24 @@ function ProductDetails({ product }: { product: Product }) {
           <PriceTile name={names.first} value={knownPrice(product, 'first')} />
           <PriceTile name={names.second} value={knownPrice(product, 'second')} />
           <PriceTile name={COST_PRICE_NAME} value={knownPrice(product, 'cost')} />
+        </div>
+        <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+          <div>
+            <h3 className="text-md font-semibold text-ink">{copy.minPrices}</h3>
+            <p className="text-sm text-muted">{copy.minPricesHint}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <MinPrice
+              name={names.first}
+              percent={product.first_max_discount_percent}
+              value={product.min_prices.first}
+            />
+            <MinPrice
+              name={names.second}
+              percent={product.second_max_discount_percent}
+              value={product.min_prices.second}
+            />
+          </div>
         </div>
       </Card>
       <Card>
@@ -167,13 +214,9 @@ export function ProductDetailsPage() {
   const p = product.data;
   const toggleActive = async () => {
     setActionError(null);
-    const request = activeToggleRequest(p, !p.is_active);
-    if (!request) {
-      setActionError(hasUnknownPrice(p) ? copy.toggleNeedsPrices : ar.api.invalidResponse);
-      return;
-    }
     try {
-      const { message } = await update.mutateAsync({ request, image: null });
+      // v14: PATCH sends only is_active (BF-34 done); nothing else changes.
+      const { message } = await update.mutateAsync({ patch: { is_active: !p.is_active }, image: null });
       toast.success(message);
     } catch (error) {
       setActionError(isApiError(error) ? error.message : ar.api.invalidResponse);

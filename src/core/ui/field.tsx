@@ -60,3 +60,47 @@ export function TextField({ label, hint, error, trailing, className, ...props }:
     </div>
   );
 }
+
+interface TextAreaFieldProps extends Omit<ComponentProps<'textarea'>, 'id'> {
+  label: ReactNode;
+  hint?: ReactNode;
+  error?: string | undefined;
+}
+
+/** Labelled multi-line text (e.g. a product description). */
+export function TextAreaField({ label, hint, error, className, ...props }: TextAreaFieldProps) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [hint !== undefined ? hintId : null, error !== undefined ? errorId : null]
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <div className={cn('flex flex-col gap-2', className)}>
+      <label htmlFor={id} className="text-sm font-semibold text-ink">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        className={cn(
+          'w-full rounded-control border bg-surface px-3 py-2 text-md text-ink placeholder:text-muted',
+          error === undefined ? 'border-border' : 'border-danger',
+        )}
+        aria-invalid={error !== undefined || undefined}
+        aria-describedby={describedBy === '' ? undefined : describedBy}
+        {...props}
+      />
+      {hint !== undefined && (
+        <p id={hintId} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
+      {error !== undefined && (
+        <p id={errorId} className="text-sm font-medium text-danger-text">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -114,6 +114,24 @@ export const productRequestSchema = z.object({
   is_active: z.boolean().optional(),
 });
 
+/** 0–100 with up to 2 decimals, as typed (no maths in the UI). */
+const typedPercent = z.string().regex(/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/);
+
+/**
+ * Body of `PATCH /products/{id}` (v14, PR C): only the fields that changed are sent. Prices are
+ * typed in `price_currency` (the product's own, or the one switched to); `cost_price` too
+ * (Saleh, 2026-12-24). `description` and the two max-discount percents send `null` to clear.
+ */
+export const productPatchSchema = productRequestSchema
+  .omit({ initial_stock: true })
+  .partial()
+  .extend({
+    description: z.string().min(1).nullable().optional(),
+    first_max_discount_percent: typedPercent.nullable().optional(),
+    second_max_discount_percent: typedPercent.nullable().optional(),
+  });
+
+export type ProductPatch = z.input<typeof productPatchSchema>;
 export type ProductCategory = z.infer<typeof productCategorySchema>;
 export type Product = z.infer<typeof productSchema>;
 export type ProductImage = z.infer<typeof productImageSchema>;

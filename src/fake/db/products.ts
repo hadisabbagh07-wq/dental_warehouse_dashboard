@@ -25,6 +25,12 @@ export interface FakeProduct {
   description: string | null;
   /** A `data:` URL of the uploaded image, or null. */
   image_url: string | null;
+  /** v14: the currency the product is priced in (default USD). */
+  price_currency?: 'usd' | 'syp';
+  /** v14, `price_currency: syp`: the SYP prices exactly as typed (USD in `prices` follows the rate). */
+  syp_prices?: { first: string; second: string; cost: string };
+  /** v14: max discount percents as typed (0–100), null = no limit. */
+  max_discount?: { first: string | null; second: string | null };
 }
 
 const DENTAL = MAIN_CATEGORIES.dental;

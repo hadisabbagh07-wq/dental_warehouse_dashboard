@@ -60,7 +60,7 @@ export function NewProductPage() {
   );
 }
 
-/** "تعديل المنتج" (`PUT /products/{id}`; a new image goes with BF-14's multipart call). */
+/** "تعديل المنتج" (`PATCH /products/{id}` with the changed fields; a new image goes multipart). */
 export function EditProductPage() {
   const id = Number.parseInt(useParams()['id'] ?? '', 10);
   const product = useProduct(id);
@@ -97,8 +97,8 @@ export function EditProductPage() {
         categories={categories.data}
         pending={update.isPending}
         cancelTo={`/products/${String(id)}`}
-        onSubmit={async (request, image) => {
-          const { message } = await update.mutateAsync({ request, image });
+        onSubmit={async (patch, image) => {
+          const { message } = await update.mutateAsync({ patch, image });
           toast.success(message);
           void navigate(`/products/${String(id)}`);
         }}
