@@ -1,6 +1,6 @@
 import { http, type HttpHandler } from 'msw';
 import { categoryById } from '../db/categories';
-import { type FakeProduct, isLowStock, productsDb } from '../db/products';
+import { type FakeProduct, type FakeProductImage, isLowStock, productsDb } from '../db/products';
 import { stockMovementsDb } from '../db/stock-movements';
 import { authDb } from '../db/users';
 import { minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp } from '../money';
@@ -40,6 +40,13 @@ export const liveCategory = (p: Pick<FakeProduct, 'category'>) => categoryById(p
 const mainKeyOf = (category: ReturnType<typeof liveCategory>) => category.parent?.key ?? category.key;
 const unknown = (usd: string) => minorHalfUp(usd) === 0n;
 
+/** v14 photos; a product from before PR D has at most its `image_url`. */
+export function imagesOf(p: FakeProduct): FakeProductImage[] {
+  return (
+    p.images ?? (p.image_url === null ? [] : [{ id: 900_000 + p.id, url: p.image_url, is_primary: true }])
+  );
+}
+
 /** `Product` (docs/api_contract.md §4, Postman v14); the super admin sees `prices.cost`. */
 export function productJson(p: FakeProduct) {
   const category = liveCategory(p);
@@ -51,7 +58,7 @@ export function productJson(p: FakeProduct) {
     barcode: p.barcode,
     description: p.description,
     image_url: p.image_url,
-    images: p.image_url === null ? [] : [{ id: p.id, url: p.image_url, sort_order: 0, is_primary: true }],
+    images: imagesOf(p).map((image, index) => ({ ...image, sort_order: index })),
     category_key: mainKeyOf(category),
     category,
     price_currency: p.price_currency ?? 'usd',
@@ -181,6 +188,36 @@ const idOf = (params: Record<string, string | readonly string[] | undefined>) =>
 
 function applyUpdate(product: FakeProduct, valid: Validated, image: string | null) {
   return productsDb.update(product.id, { ...valid.fields, ...(image === null ? {} : { image_url: image }) });
+}
+
+const MAX_IMAGES = 6;
+const TOO_MANY_IMAGES = 'المنتج ياخد 6 صور بالأكتر.';
+let nextImageId = 1_000;
+
+/** Saves the photos; `image_url` follows the primary one. */
+function saveImages(product: FakeProduct, images: FakeProductImage[]) {
+  return productsDb.update(product.id, { images, image_url: images.find((i) => i.is_primary)?.url ?? null });
+}
+
+/** New photos go after the current ones; the first photo of a product becomes primary. */
+async function addImages(product: FakeProduct, files: FormDataEntryValue[]): Promise<Response | null> {
+  const urls: string[] = [];
+  for (const file of files) {
+    const url = await imageDataUrl(file);
+    if (url !== null) urls.push(url);
+  }
+  if (urls.length === 0) return null;
+  const current = imagesOf(product);
+  if (current.length + urls.length > MAX_IMAGES) {
+    return fail(422, 'too_many_images', TOO_MANY_IMAGES, { images: [TOO_MANY_IMAGES] });
+  }
+  const added = urls.map((url, index) => ({
+    id: nextImageId++,
+    url,
+    is_primary: current.length === 0 && index === 0,
+  }));
+  saveImages(product, [...current, ...added]);
+  return null;
 }
 
 type PatchFields = Record<string, string | null>;
@@ -358,11 +395,16 @@ export const productsHandlers: HttpHandler[] = [
     const created = productsDb.add({
       ...valid.fields,
       description: null,
-      image_url: await imageDataUrl(form.get('image')),
+      image_url: null,
       stock_quantity: 0,
       created_at: new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00'),
       last_sold_at: null,
     });
+    const refused = await addImages(created, [...form.getAll('images[]'), ...form.getAll('image')]);
+    if (refused) {
+      productsDb.remove(created.id);
+      return refused;
+    }
     if (valid.initialStock > 0) {
       const user = authDb.userForToken(bearerToken(request));
       stockMovementsDb.record({
@@ -401,7 +443,51 @@ export const productsHandlers: HttpHandler[] = [
     return patchProduct(product, patchFields(await request.json()), null);
   }),
 
-  // Multipart edit with a new image (`_method=PATCH`; fake-only image until PR D).
+  // Photos (v14, PR D): order and primary; all ids in `order`.
+  http.patch(`${API}/products/:id/images`, async ({ request, params }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const product = productsDb.find(idOf(params));
+    if (!product) return fail(404, 'product_not_found', NOT_FOUND);
+    const body = (await request.json()) as { order?: unknown; primary_id?: unknown };
+    let images = imagesOf(product);
+    if (body.order !== undefined) {
+      const order = Array.isArray(body.order) ? body.order : [];
+      const ids = images.map((i) => i.id);
+      if (order.length !== ids.length || !ids.every((id) => order.includes(id))) {
+        const message = 'لازم تبعت أرقام كل صور المنتج بالترتيب الجديد.';
+        return fail(422, 'validation_failed', message, { order: [message] });
+      }
+      images = order.map((id) => images.find((i) => i.id === id)).filter((i) => i !== undefined);
+    }
+    if (body.primary_id !== undefined) {
+      if (!images.some((i) => i.id === body.primary_id)) return fail(404, 'not_found', 'الصورة غير موجودة.');
+      images = images.map((i) => ({ ...i, is_primary: i.id === body.primary_id }));
+    }
+    const updated = saveImages(product, images);
+    return updated
+      ? ok(productJson(updated), 'تم التعديل بنجاح.')
+      : fail(404, 'product_not_found', NOT_FOUND);
+  }),
+
+  http.delete(`${API}/products/:id/images/:image`, ({ request, params }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const product = productsDb.find(idOf(params));
+    if (!product) return fail(404, 'product_not_found', NOT_FOUND);
+    const imageId = Number.parseInt(String(params['image']), 10);
+    const images = imagesOf(product);
+    const removed = images.find((i) => i.id === imageId);
+    if (!removed) return fail(404, 'not_found', 'الصورة غير موجودة.');
+    const rest = images.filter((i) => i.id !== imageId);
+    // The next photo becomes primary.
+    const first = rest[0];
+    if (removed.is_primary && first) rest[0] = { ...first, is_primary: true };
+    const updated = saveImages(product, rest);
+    return updated ? ok(productJson(updated), 'تم حذف الصورة.') : fail(404, 'product_not_found', NOT_FOUND);
+  }),
+
+  // Multipart edit: `_method=PATCH` adds `images[]` (v14) and changes the fields sent.
   http.post(`${API}/products/:id`, async ({ request, params }) => {
     const denied = requireUser(request);
     if (denied) return denied;
@@ -413,7 +499,9 @@ export const productsHandlers: HttpHandler[] = [
       form.forEach((value, key) => {
         if (typeof value === 'string' && key !== '_method') fields[key] = value === '' ? null : value;
       });
-      return patchProduct(product, fields, await imageDataUrl(form.get('image')));
+      const refused = await addImages(product, [...form.getAll('images[]'), ...form.getAll('image')]);
+      if (refused) return refused;
+      return patchProduct(product, fields, null);
     }
     const valid = validate(formFields(form), product);
     if (valid instanceof Response) return valid;

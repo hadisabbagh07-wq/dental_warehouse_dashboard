@@ -5,6 +5,12 @@ import { type FakeProductCategory, MAIN_CATEGORIES, mainCategory, subcategory } 
  * the v12 shape (`first`/`second`/`cost`), in USD with SYP at 13,000. Dental: `first` = طبيب,
  * `second` = طالب, and the student price is the lower one (Saleh, 2026-12-22).
  */
+export interface FakeProductImage {
+  id: number;
+  url: string;
+  is_primary: boolean;
+}
+
 export interface FakeProduct {
   id: number;
   name: string;
@@ -29,6 +35,8 @@ export interface FakeProduct {
   price_currency?: 'usd' | 'syp';
   /** v14, `price_currency: syp`: the SYP prices exactly as typed (USD in `prices` follows the rate). */
   syp_prices?: { first: string; second: string; cost: string };
+  /** v14 photos in order (up to 6); `image_url` mirrors the primary one. Undefined = from `image_url`. */
+  images?: FakeProductImage[];
   /** v14: max discount percents as typed (0–100), null = no limit. */
   max_discount?: { first: string | null; second: string | null };
 }

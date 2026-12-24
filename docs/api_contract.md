@@ -252,6 +252,8 @@ Body `{ order?: id[] /* every image id, in the new order */, primary_id?: id }`,
 
 ### `DELETE /products/{id}/images/{image}` [real] (PR D) — Remove a photo. 200 → `Product`; 404 `not_found` ("الصورة غير موجودة.").
 
+Dashboard (PR D): photos are managed on the product page ("صور المنتج": add, move one place, "اجعلها الرئيسية", delete with a confirmation that names the photo and says when the main photo moves to the next one). Each answer is the whole product and replaces the page data. "منتج جديد" sends `images[]` (up to 6; the old `image` field is no longer sent); "تعديل المنتج" links to the product page for photos. The browser checks jpg / png / webp, 4 MB each and 6 in all before sending; the server checks again (422 `too_many_images`, its message shown). Moving a photo sends the full `order`.
+
 ### `PATCH /products/bulk` [real] (PR E) — "نقل إلى فئة"
 
 Body `{ product_ids: id[] /* up to 2000 */, category_id /* main or subcategory */ }`. All move or none.

@@ -1,6 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repos } from '@/app/repos';
-import type { ProductFilters, ProductPatch, ProductRequest } from '../api/schemas';
+import type {
+  Product,
+  ProductFilters,
+  ProductImagesArrange,
+  ProductPatch,
+  ProductRequest,
+} from '../api/schemas';
 import { productKeys } from './keys';
 
 /** Products page; the previous page stays on screen while the next one loads. */
@@ -71,8 +77,8 @@ function useInvalidateProducts() {
 export function useCreateProduct() {
   const invalidate = useInvalidateProducts();
   return useMutation({
-    mutationFn: ({ request, image }: { request: ProductRequest; image: File | null }) =>
-      repos.products.create(request, image),
+    mutationFn: ({ request, images }: { request: ProductRequest; images: readonly File[] }) =>
+      repos.products.create(request, images),
     onSuccess: () => invalidate(),
   });
 }
@@ -80,10 +86,36 @@ export function useCreateProduct() {
 export function useUpdateProduct(id: number) {
   const invalidate = useInvalidateProducts();
   return useMutation({
-    mutationFn: ({ patch, image }: { patch: ProductPatch; image: File | null }) =>
-      repos.products.update(id, patch, image),
+    mutationFn: (patch: ProductPatch) => repos.products.update(id, patch),
     onSuccess: () => invalidate(),
   });
+}
+
+/**
+ * Product photos (v14): add, reorder / set primary, remove. The answer is the whole product, so the
+ * page shows it at once; lists refetch (thumbnails). Never retried.
+ */
+export function useProductImages(id: number) {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateProducts();
+  const onSuccess = async ({ data }: { data: Product }) => {
+    queryClient.setQueryData(productKeys.detail(id), data);
+    await invalidate(productKeys.detail(id));
+  };
+  return {
+    add: useMutation({
+      mutationFn: (files: readonly File[]) => repos.products.addImages(id, files),
+      onSuccess,
+    }),
+    arrange: useMutation({
+      mutationFn: (body: ProductImagesArrange) => repos.products.arrangeImages(id, body),
+      onSuccess,
+    }),
+    remove: useMutation({
+      mutationFn: (imageId: number) => repos.products.removeImage(id, imageId),
+      onSuccess,
+    }),
+  };
 }
 
 export function useDeleteProduct(id: number) {

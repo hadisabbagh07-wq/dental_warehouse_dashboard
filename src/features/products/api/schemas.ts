@@ -132,6 +132,20 @@ export const productPatchSchema = productRequestSchema
   });
 
 export type ProductPatch = z.input<typeof productPatchSchema>;
+
+/** Photos (v14): at most 6, jpg / png / webp, 4 MB each. */
+export const PRODUCT_MAX_IMAGES = 6;
+export const PRODUCT_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+export const PRODUCT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
+/** Body of `PATCH /products/{id}/images`: `order` = ALL image ids in the new order. */
+export const productImagesArrangeSchema = z
+  .object({
+    order: z.array(z.number().int().positive()).optional(),
+    primary_id: z.number().int().positive().optional(),
+  })
+  .refine((body) => body.order !== undefined || body.primary_id !== undefined);
+export type ProductImagesArrange = z.input<typeof productImagesArrangeSchema>;
 export type ProductCategory = z.infer<typeof productCategorySchema>;
 export type Product = z.infer<typeof productSchema>;
 export type ProductImage = z.infer<typeof productImageSchema>;

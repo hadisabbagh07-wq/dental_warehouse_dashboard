@@ -4,6 +4,7 @@ import type {
   Product,
   ProductFilters,
   ProductPage,
+  ProductImagesArrange,
   ProductPatch,
   ProductRequest,
 } from '../api/schemas';
@@ -15,12 +16,15 @@ export interface ProductsRepo {
   get(id: number, signal?: AbortSignal): Promise<Product>;
   /** `GET /products/barcode/{code}`: a barcode or a product_code (404 `product_not_found`). */
   byCode(code: string, signal?: AbortSignal): Promise<Product>;
-  /** `POST /products` (multipart, optional image). Never retried. */
-  create(request: ProductRequest, image: File | null): Promise<WithMessage<Product>>;
-  /**
-   * `PATCH /products/{id}` with only the changed fields (v14). With a new image: `POST /products/{id}`
-   * multipart + `_method=PATCH` (fake-only until PR D). Never retried.
-   */
-  update(id: number, patch: ProductPatch, image: File | null): Promise<WithMessage<Product>>;
+  /** `POST /products` (multipart, `images[]` up to 6, the first is primary). Never retried. */
+  create(request: ProductRequest, images: readonly File[]): Promise<WithMessage<Product>>;
+  /** `PATCH /products/{id}` with only the changed fields (v14). Never retried. */
+  update(id: number, patch: ProductPatch): Promise<WithMessage<Product>>;
   remove(id: number): Promise<WithMessage<null>>;
+  /** `POST /products/{id}` multipart `_method=PATCH` + `images[]`: added after the current ones (v14). */
+  addImages(id: number, files: readonly File[]): Promise<WithMessage<Product>>;
+  /** `PATCH /products/{id}/images` `{ order?, primary_id? }`. */
+  arrangeImages(id: number, body: ProductImagesArrange): Promise<WithMessage<Product>>;
+  /** `DELETE /products/{id}/images/{image}`: the next photo becomes primary. */
+  removeImage(id: number, imageId: number): Promise<WithMessage<Product>>;
 }

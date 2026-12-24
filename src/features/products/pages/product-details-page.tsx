@@ -19,7 +19,8 @@ import { useToast } from '@/core/ui/use-toast';
 import type { Product } from '../api/schemas';
 import { categoryPath } from '../components/category-path';
 import { knownPrice } from '../components/known-price';
-import { ActivePill, ProductThumb } from '../components/product-bits';
+import { ActivePill } from '../components/product-bits';
+import { ProductPhotos } from '../components/product-photos';
 import { ProductNotFound } from '../components/product-not-found';
 import { productsCopy } from '../copy';
 import { useDeleteProduct, useProduct, useUpdateProduct } from '../hooks/use-products';
@@ -132,7 +133,7 @@ function ProductDetails({ product }: { product: Product }) {
           </Info>
         </dl>
       </Card>
-      <Card className="desktop:col-span-2">
+      <Card className="desktop:col-span-3">
         <CardHeader title={copy.info} />
         <dl className="grid grid-cols-2 gap-4 desktop:grid-cols-3">
           <Info label={copy.code}>
@@ -147,13 +148,7 @@ function ProductDetails({ product }: { product: Product }) {
           <Info label={copy.description}>{product.description ?? ar.common.none}</Info>
         </dl>
       </Card>
-      <Card>
-        <CardHeader title={copy.image} />
-        <div className="flex flex-col items-center gap-3 text-center">
-          <ProductThumb product={product} size="lg" />
-          {product.image_url === null && <p className="text-sm text-muted">{copy.noImage}</p>}
-        </div>
-      </Card>
+      <ProductPhotos product={product} />
     </div>
   );
 }
@@ -216,7 +211,7 @@ export function ProductDetailsPage() {
     setActionError(null);
     try {
       // v14: PATCH sends only is_active (BF-34 done); nothing else changes.
-      const { message } = await update.mutateAsync({ patch: { is_active: !p.is_active }, image: null });
+      const { message } = await update.mutateAsync({ is_active: !p.is_active });
       toast.success(message);
     } catch (error) {
       setActionError(isApiError(error) ? error.message : ar.api.invalidResponse);

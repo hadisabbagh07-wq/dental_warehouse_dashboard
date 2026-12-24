@@ -3,9 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
-import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
-import { ar } from '@/core/i18n/ar';
 import { productsDb } from '@/fake/db/products';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { fail } from '@/fake/handlers/envelope';
@@ -79,14 +77,17 @@ describe('Product form (Phase 2b)', () => {
     await fillNewProduct(user);
     await user.selectOptions(screen.getByLabelText(`${copy.subcategory} ${copy.optional}`), 'أنابيب وعينات');
     await user.type(screen.getByLabelText(`${copy.initialStock} ${copy.optional}`), '40');
-    const image = new File(['png'], 'strip.png', { type: 'image/png' });
-    await user.upload(screen.getByLabelText(`${copy.image} ${copy.optional}`), image);
+    await user.upload(screen.getByLabelText(`${copy.images} ${copy.optional}`), [
+      new File(['png'], 'strip.png', { type: 'image/png' }),
+      new File(['jpg'], 'box.jpg', { type: 'image/jpeg' }),
+    ]);
+    expect(screen.getByText(copy.imagesCount(2))).toBeVisible();
     await user.click(save());
 
     expect(await screen.findByRole('heading', { level: 1, name: 'شريط قياس السكر' })).toBeVisible();
     expect(screen.getByText('تمت الإضافة بنجاح.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/products/19');
-    expect(Object.fromEntries([...(form?.entries() ?? [])].filter(([k]) => k !== 'image'))).toEqual({
+    expect(Object.fromEntries([...(form?.entries() ?? [])].filter(([k]) => k !== 'images[]'))).toEqual({
       name: 'شريط قياس السكر',
       product_code: '',
       manufacturer: 'أكيو',
@@ -99,8 +100,10 @@ describe('Product form (Phase 2b)', () => {
       min_stock_alert: '0',
       initial_stock: '40',
     });
-    expect(form?.get('image')).toHaveProperty('name', 'strip.png');
+    // v14: up to 6 photos in `images[]`; the first is the primary one.
+    expect(form?.getAll('images[]').map((f) => (f as File).name)).toEqual(['strip.png', 'box.jpg']);
     expect(productsDb.find(19)?.image_url).toMatch(/^data:image\/png;base64,/);
+    expect(productsDb.find(19)?.images).toHaveLength(2);
   });
 
   it('puts the server field errors on their fields', async () => {
@@ -211,35 +214,31 @@ describe('Product form (Phase 2b)', () => {
     expect(body).toEqual({ min_stock_alert: '12' });
   });
 
-  it('sends a new image with the fake-only multipart update (BF-14)', async () => {
-    capabilities.productImageChange = true;
-    let method: string | null = null;
-    server.use(
-      http.post('*/products/:id', async ({ request }) => {
-        method = (await request.clone().formData()).get('_method') as string | null;
-        return undefined;
-      }),
+  it('checks the photos of a new product before sending: type, 4 MB, at most 6', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderAsSuperAdmin('/products/new');
+    const field = await screen.findByLabelText(`${copy.images} ${copy.optional}`);
+    await user.upload(field, new File(['gif'], 'a.gif', { type: 'image/gif' }));
+    expect(screen.getByText(productsCopy.photos.notImage)).toBeVisible();
+    const seven = Array.from(
+      { length: 7 },
+      (_, i) => new File(['p'], `${String(i)}.png`, { type: 'image/png' }),
     );
-    const user = userEvent.setup();
-    renderAsSuperAdmin('/products/1/edit');
-    await user.upload(
-      await screen.findByLabelText(`${copy.image} ${copy.optional}`),
-      new File(['png'], 'z350.png', { type: 'image/png' }),
-    );
-    await user.click(save());
-    expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();
-    expect(method).toBe('PATCH');
-    expect(productsDb.find(1)?.image_url).toMatch(/^data:image\/png/);
+    await user.upload(field, seven);
+    expect(screen.getByText(productsCopy.photos.tooMany(6))).toBeVisible();
   });
 });
 
-describe('Product form on the real API today', () => {
-  it('says changing the image is not available yet (BF-14), and a new product can still send one', async () => {
+describe('Product form on the real API (v14)', () => {
+  it('edit points to the product page for photos; a new product can send them', async () => {
     renderAsSuperAdmin('/products/1/edit');
-    expect(await screen.findByText(`${copy.imageChange}: ${ar.unavailable}`)).toBeInTheDocument();
-    expect(screen.queryByLabelText(`${copy.image} ${copy.optional}`)).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: copy.photosOnPageLink })).toHaveAttribute(
+      'href',
+      '/products/1',
+    );
+    expect(screen.queryByLabelText(`${copy.images} ${copy.optional}`)).not.toBeInTheDocument();
     cleanup();
     renderAsSuperAdmin('/products/new');
-    expect(await screen.findByLabelText(`${copy.image} ${copy.optional}`)).toBeInTheDocument();
+    expect(await screen.findByLabelText(`${copy.images} ${copy.optional}`)).toBeInTheDocument();
   });
 });

@@ -1,4 +1,3 @@
-import { capabilities } from '@/app/capabilities';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { type FieldPath, useForm, useWatch } from 'react-hook-form';
@@ -13,12 +12,12 @@ import { Card, CardHeader } from '@/core/ui/card';
 import { CheckboxField } from '@/core/ui/checkbox-field';
 import { TextAreaField, TextField } from '@/core/ui/field';
 import { FileField } from '@/core/ui/file-field';
-import { Unavailable } from '@/core/ui/unavailable';
 import { Segmented } from '@/core/ui/segmented';
 import { SelectField } from '@/core/ui/select-field';
 import type { CategoryTree } from '@/features/categories/api/schemas';
-import type { Product, ProductPatch, ProductRequest } from '../api/schemas';
+import { type Product, PRODUCT_IMAGE_TYPES, type ProductPatch, type ProductRequest } from '../api/schemas';
 import { productsCopy } from '../copy';
+import { imagesProblem } from './product-images';
 import {
   emptyProductForm,
   formToPatch,
@@ -60,13 +59,13 @@ type ProductFormProps = {
       mode: 'create';
       product?: undefined;
       /** `POST /products` (never retried); throws the ApiError on failure. */
-      onSubmit: (request: ProductRequest, image: File | null) => Promise<void>;
+      onSubmit: (request: ProductRequest, images: readonly File[]) => Promise<void>;
     }
   | {
       mode: 'edit';
       product: Product;
       /** `PATCH /products/{id}` with the changed fields only (never retried). */
-      onSubmit: (patch: ProductPatch, image: File | null) => Promise<void>;
+      onSubmit: (patch: ProductPatch) => Promise<void>;
     }
 );
 
@@ -74,7 +73,7 @@ type ProductFormProps = {
 export function ProductForm(props: ProductFormProps) {
   const { mode, product, categories, pending, cancelTo } = props;
   const [formError, setFormError] = useState<string | null>(null);
-  const [image, setImage] = useState<File | null>(null);
+  const [images, setImages] = useState<File[]>([]);
   const [imageError, setImageError] = useState<string | undefined>(undefined);
   const defaults = product ? productToForm(product) : emptyProductForm;
   const [mainId, setMainId] = useState(defaults.main_category_id);
@@ -98,14 +97,20 @@ export function ProductForm(props: ProductFormProps) {
     setFormError(null);
     setImageError(undefined);
     try {
-      if (props.mode === 'create') await props.onSubmit(formToRequest(values), image);
-      else {
+      if (props.mode === 'create') {
+        const problem = imagesProblem(images, 0);
+        if (problem !== null) {
+          setImageError(problem);
+          return;
+        }
+        await props.onSubmit(formToRequest(values), images);
+      } else {
         const patch = formToPatch(values, props.product);
-        if (Object.keys(patch).length === 0 && image === null) {
+        if (Object.keys(patch).length === 0) {
           setFormError(copy.noChanges);
           return;
         }
-        await props.onSubmit(patch, image);
+        await props.onSubmit(patch);
       }
     } catch (error) {
       if (!isApiError(error)) {
@@ -119,7 +124,7 @@ export function ProductForm(props: ProductFormProps) {
           const message = messages[0];
           if (message === undefined) continue;
           const field = SERVER_FIELDS[key];
-          if (key === 'image') setImageError(message);
+          if (key === 'image' || key.startsWith('images')) setImageError(message);
           else if (field) {
             form.setError(field, { type: 'server', message }, { shouldFocus: first });
             first = false;
@@ -326,18 +331,31 @@ export function ProductForm(props: ProductFormProps) {
 
         <Card className="desktop:col-span-2">
           <CardHeader title={copy.imageSection} />
-          {mode === 'edit' && !capabilities.productImageChange ? (
-            // Changing the image of an existing product needs BF-14; a new product sends it on create.
-            <Unavailable what={copy.imageChange} />
+          {product ? (
+            // Photos of an existing product are managed on its page (add, order, main photo, remove).
+            <p className="text-sm text-muted">
+              {copy.photosOnPage}{' '}
+              <Link
+                to={`/products/${String(product.id)}`}
+                className="font-semibold text-primary-strong underline"
+              >
+                {copy.photosOnPageLink}
+              </Link>
+            </p>
           ) : (
             <FileField
-              label={`${copy.image} ${copy.optional}`}
-              chooseLabel={copy.chooseImage}
+              label={`${copy.images} ${copy.optional}`}
+              chooseLabel={copy.chooseImages}
               emptyText={copy.noImageChosen}
-              hint={product?.image_url ? copy.imageReplaceHint : copy.imageHint}
-              accept="image/jpeg,image/png,image/webp"
+              hint={copy.imagesHint}
+              accept={PRODUCT_IMAGE_TYPES.join(',')}
+              multiple
+              countText={copy.imagesCount}
               error={imageError}
-              onFile={setImage}
+              onFiles={(files) => {
+                setImages(files);
+                setImageError(imagesProblem(files, 0) ?? undefined);
+              }}
             />
           )}
         </Card>

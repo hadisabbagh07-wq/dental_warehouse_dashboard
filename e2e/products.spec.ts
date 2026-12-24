@@ -104,7 +104,7 @@ test.describe('products & prices (Phase 2)', () => {
     await page.getByLabel('طبيب ($)').fill('12.50');
     await page.getByLabel('عموم ($)').fill('14.75');
     await page.getByLabel('سعر التكلفة ($)').fill('9.10');
-    await page.getByLabel('صورة المنتج (اختياري)').setInputFiles({
+    await page.getByLabel('صور المنتج (اختياري)').setInputFiles({
       name: 'strip.png',
       mimeType: 'image/png',
       buffer: Buffer.from(
@@ -146,6 +146,50 @@ test.describe('products & prices (Phase 2)', () => {
     await settle(page);
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('product-details-min-price.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('product photos: add three, the first is the main photo (v14)', async ({ page, consoleErrors }) => {
+    const png = (name: string, base64: string) => ({
+      name,
+      mimeType: 'image/png',
+      buffer: Buffer.from(base64, 'base64'),
+    });
+    await signIn(page);
+    await page.goto('/products/13');
+    await expect(page.getByText('لا توجد صور بعد', { exact: false })).toBeVisible();
+    await page
+      .getByLabel('إضافة صور')
+      .setInputFiles([
+        png(
+          'blue.png',
+          'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR4nGOo3fEfjhiI4wAAjMEjQRndEckAAAAASUVORK5CYII=',
+        ),
+        png(
+          'green.png',
+          'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR4nGO4/+0VHDEQxwEAdiAr8eJ0U3AAAAAASUVORK5CYII=',
+        ),
+        png(
+          'orange.png',
+          'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR4nGP4//oaHDEQxwEAewAsAXBurtIAAAAASUVORK5CYII=',
+        ),
+      ]);
+    await expect(page.getByText('3 من 6')).toBeVisible();
+    await expect(page.getByText('تم التعديل بنجاح.')).toBeVisible();
+    await page
+      .getByRole('button', { name: 'إغلاق' })
+      .first()
+      .click()
+      .catch(() => undefined);
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(
+      page.getByRole('heading', { name: 'صور المنتج' }).locator('xpath=ancestor::section[1]'),
+    ).toHaveScreenshot('product-photos.png');
+    await page.getByRole('button', { name: 'حذف الصورة 2' }).click();
+    await expect(page.getByRole('dialog', { name: 'حذف الصورة 2؟' })).toBeVisible();
+    await settle(page);
+    await expect(page).toHaveScreenshot('product-photo-remove.png');
     expect(consoleErrors).toEqual([]);
   });
 });

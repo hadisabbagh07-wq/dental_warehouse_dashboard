@@ -11,7 +11,12 @@ interface FileFieldProps extends Omit<ComponentProps<'input'>, 'id' | 'type' | '
   emptyText: string;
   hint?: ReactNode;
   error?: string | undefined;
-  onFile: (file: File | null) => void;
+  /** One file (the first chosen). */
+  onFile?: (file: File | null) => void;
+  /** With `multiple`: every chosen file, in the order picked. */
+  onFiles?: (files: File[]) => void;
+  /** With `multiple`: the text shown for more than one file, e.g. "3 صور". */
+  countText?: (count: number) => string;
 }
 
 /**
@@ -25,6 +30,8 @@ export function FileField({
   hint,
   error,
   onFile,
+  onFiles,
+  countText,
   className,
   ...props
 }: FileFieldProps) {
@@ -48,9 +55,11 @@ export function FileField({
           aria-invalid={error !== undefined || undefined}
           aria-describedby={describedBy === '' ? undefined : describedBy}
           onChange={(event) => {
-            const file = event.target.files?.[0] ?? null;
-            setName(file?.name ?? null);
-            onFile(file);
+            const files = Array.from(event.target.files ?? []);
+            const first = files[0] ?? null;
+            setName(files.length > 1 && countText ? countText(files.length) : (first?.name ?? null));
+            onFile?.(first);
+            onFiles?.(files);
           }}
           {...props}
         />

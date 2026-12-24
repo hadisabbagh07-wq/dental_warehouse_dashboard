@@ -110,6 +110,14 @@ The backend runs API v14 (Postman collection v14, 2026-12-24). Saleh runs these 
 - Description: add, then clear (sent as `null`).
 - A product imported without a maker or cost: leave those empty and save other changes; nothing is sent for them.
 
+### PR D: product photos
+
+- "منتج جديد" with 2 photos: the product page shows both, the first as "الصورة الرئيسية"; the list thumbnail is that photo.
+- On a product page, "إضافة صور" adds after the current ones; adding past 6 shows the server's `too_many_images` message (the browser stops it first when it can count).
+- Move a photo with the arrows: the request has `order` with every photo id. "اجعلها الرئيسية": `{ "primary_id": … }`; the list thumbnail changes.
+- Delete the main photo: the confirmation says the next one becomes main, and it does.
+- "تعديل المنتج" has no photo field any more; its link goes to the product page.
+
 ## 4. Checklist per page
 
 For each line: what to try → what you should see. **🔴** = changes real data (test records only). If something differs, note the page, what you did, and the Arabic message shown.
