@@ -26,6 +26,17 @@ test.describe('products & prices (Phase 2)', () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  test('a price the server does not know shows "غير محدد" (v14)', async ({ page, consoleErrors }) => {
+    await openProducts(page);
+    await page.getByRole('link', { name: 'شرائح مجهرية زجاجية' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'شرائح مجهرية زجاجية' })).toBeVisible();
+    await expect(page.getByText('غير محدد')).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-details-unknown-price.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+
   test('filters: main category, subcategory and low stock', async ({ page, consoleErrors }) => {
     await openProducts(page);
     await page.getByLabel('الفئة الرئيسية').selectOption({ label: 'أسنان' });

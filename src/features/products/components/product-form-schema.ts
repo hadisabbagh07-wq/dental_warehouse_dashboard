@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { normaliseTypedNumber } from '@/core/utils/typed-number';
+import { hasUnknownPrice, knownPrice } from './known-price';
 import type { Product, ProductRequest } from '../api/schemas';
 import { productsCopy } from '../copy';
 
@@ -71,9 +72,10 @@ export function productToForm(product: Product): ProductFormInput {
     main_category_id: String(category.parent?.id ?? category.id),
     subcategory_id: category.parent ? String(category.id) : '',
     price_currency: 'usd',
-    cost_price: product.prices.cost?.usd ?? '',
-    first_price: product.prices.first.usd,
-    second_price: product.prices.second.usd,
+    // A price the server doesn't know (v14) starts empty, never "0".
+    cost_price: knownPrice(product, 'cost')?.usd ?? '',
+    first_price: knownPrice(product, 'first')?.usd ?? '',
+    second_price: knownPrice(product, 'second')?.usd ?? '',
     initial_stock: '',
     min_stock_alert: String(product.min_stock_alert),
     is_active: product.is_active,
@@ -107,8 +109,9 @@ export function formToRequest(values: ProductFormOutput, mode: 'create' | 'edit'
  */
 export function activeToggleRequest(product: Product, active: boolean): ProductRequest | null {
   const cost = product.prices.cost;
-  // PUT requires both; a product imported without them waits for the is_active-only PATCH.
-  if (!cost || product.manufacturer === null) return null;
+  // PUT requires both; a product imported without them waits for the is_active-only PATCH (PR C).
+  // An unknown price (v14, amount 0) must not be sent back as 0 either.
+  if (!cost || product.manufacturer === null || hasUnknownPrice(product)) return null;
   return {
     name: product.name,
     product_code: product.product_code,

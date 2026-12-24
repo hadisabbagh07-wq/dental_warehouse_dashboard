@@ -1,5 +1,7 @@
 /** Arabic copy of the products pages (Phase 2). Price names come from core/pricing only. */
 export const productsCopy = {
+  /** A price the server lists in `missing_prices` / `cost_missing` (v14): never "0". */
+  unknownPrice: 'غير محدد',
   list: {
     title: 'المنتجات والأسعار',
     add: 'إضافة منتج',
@@ -36,6 +38,8 @@ export const productsCopy = {
     inactive: 'غير نشط',
   },
   details: {
+    /** Until PR C (PATCH is_active): PUT would send the unknown price back as 0. */
+    toggleNeedsPrices: 'أكمل الأسعار غير المحددة من «تعديل المنتج» أولاً، ثم أوقف المنتج أو فعّله.',
     back: 'كل المنتجات',
     edit: 'تعديل المنتج',
     activate: 'تفعيل المنتج',
