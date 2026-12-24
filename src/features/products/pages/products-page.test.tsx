@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
 import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
+import { productsDb } from '@/fake/db/products';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { fail } from '@/fake/handlers/envelope';
 import { server } from '@/fake/node';
@@ -71,6 +72,17 @@ describe('ProductsPage (Phase 2a)', () => {
     expect(labs).toHaveTextContent('عموم');
     expect(labs).not.toHaveTextContent(copy.list.lowStock);
     expect(screen.queryByText(/السعر الأول|السعر الثاني/)).not.toBeInTheDocument();
+  });
+
+  it('lists products imported without a maker (manufacturer: null, v14)', async () => {
+    const imported = productsDb.all().find((p) => p.name === 'إبر تخدير 27G');
+    if (!imported) throw new Error('no fake product');
+    productsDb.update(imported.id, { manufacturer: null, barcode: null, description: null, image_url: null });
+    renderAsSuperAdmin('/products');
+    const row = await rowOf('إبر تخدير 27G');
+    expect(row).toHaveTextContent(imported.product_code);
+    expect(row).not.toHaveTextContent(`${imported.product_code} ·`);
+    expect(screen.queryByText('وصل ردّ غير متوقع', { exact: false })).not.toBeInTheDocument();
   });
 
   it('goes to the next page and keeps it in the URL', async () => {

@@ -115,8 +115,12 @@ export function ProductStockPage() {
         description={
           <span className="flex items-center gap-2">
             <bdi dir="ltr">{p.product_code}</bdi>
-            <span aria-hidden="true">·</span>
-            {p.manufacturer}
+            {p.manufacturer === null ? null : (
+              <>
+                <span aria-hidden="true">·</span>
+                {p.manufacturer}
+              </>
+            )}
           </span>
         }
         actions={

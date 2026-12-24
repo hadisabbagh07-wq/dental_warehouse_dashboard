@@ -163,10 +163,12 @@ export const productsHandlers: HttpHandler[] = [
     }
     if (search !== '') {
       list = list.filter((p) =>
-        [p.name, p.product_code, p.barcode ?? '', p.manufacturer].some((field) => field.includes(search)),
+        [p.name, p.product_code, p.barcode ?? '', p.manufacturer ?? ''].some((field) =>
+          field.includes(search),
+        ),
       );
     }
-    if (manufacturer !== '') list = list.filter((p) => p.manufacturer.includes(manufacturer));
+    if (manufacturer !== '') list = list.filter((p) => (p.manufacturer ?? '').includes(manufacturer));
     if (!Number.isNaN(categoryId)) {
       list = list.filter((p) => {
         const category = liveCategory(p);

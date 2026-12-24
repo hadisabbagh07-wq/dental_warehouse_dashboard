@@ -5,6 +5,7 @@ import type { AuthTransport } from './auth-transport';
 import { errorEnvelopeSchema, successEnvelopeSchema } from './envelope';
 import { ApiError } from './errors';
 import { parseJsonExact } from './exact-json';
+import { invalidResponseLog } from './invalid-response';
 
 export interface ApiClientOptions {
   /** `VITE_API_BASE_URL`; never hardcoded. */
@@ -86,6 +87,12 @@ function invalidResponse(status: number | null, cause?: unknown): ApiError {
   return new ApiError({ kind: 'invalid_response', status, message: ar.api.invalidResponse, cause });
 }
 
+/** Logs which fields broke the schema (paths only), so a parse failure can be traced on the real API. */
+function logInvalid(response: AxiosResponse<string>, error: z.ZodError): void {
+  // eslint-disable-next-line no-console -- the one diagnostic for unexpected responses; paths only, no values
+  console.warn(invalidResponseLog(response.config.method, response.config.url, error));
+}
+
 function parseBody(response: AxiosResponse<string>): unknown {
   return parseJsonExact(typeof response.data === 'string' ? response.data : '');
 }
@@ -125,9 +132,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     if (response.status >= 200 && response.status < 300) {
       const envelope = successEnvelopeSchema.safeParse(body);
-      if (!envelope.success) throw invalidResponse(response.status, envelope.error);
+      if (!envelope.success) {
+        logInvalid(response, envelope.error);
+        throw invalidResponse(response.status, envelope.error);
+      }
       const data = request.schema.safeParse(envelope.data.data);
-      if (!data.success) throw invalidResponse(response.status, data.error);
+      if (!data.success) {
+        logInvalid(response, data.error);
+        throw invalidResponse(response.status, data.error);
+      }
       return { data: data.data, message: envelope.data.message };
     }
 
@@ -136,6 +149,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       onUnauthorized();
     }
     const parsed = errorEnvelopeSchema.safeParse(body);
+    if (!parsed.success) logInvalid(response, parsed.error);
     if (!parsed.success || parsed.data.data === null) throw invalidResponse(response.status, parsed.error);
     throw new ApiError({
       kind: 'http',

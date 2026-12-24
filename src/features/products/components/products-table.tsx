@@ -53,7 +53,8 @@ export function ProductsTable({ products }: { products: readonly Product[] }) {
                       {product.name}
                     </Link>
                     <span className="text-muted">
-                      <bdi dir="ltr">{product.product_code}</bdi> · {product.manufacturer}
+                      <bdi dir="ltr">{product.product_code}</bdi>
+                      {product.manufacturer === null ? null : ` · ${product.manufacturer}`}
                     </span>
                     {/* At 1024 the category column is hidden: the path sits under the name. */}
                     <span className="text-muted desktop:hidden">{categoryPath(product.category)}</span>

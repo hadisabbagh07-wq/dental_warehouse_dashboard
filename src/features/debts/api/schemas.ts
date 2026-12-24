@@ -57,7 +57,8 @@ export const paymentSchema = z.object({
   id: intSchema,
   /** Left out by `GET /customers/{id}/payments` (it is that customer). */
   customer: personSchema.nullable().optional(),
-  received_by: personSchema.nullable(),
+  /** Left out of the pay answers (v14 `POST /invoices/{id}/payments`, `POST /customers/{id}/payments`). */
+  received_by: personSchema.nullable().optional(),
   currency: z.string(),
   /** In the payment's own currency, as typed by whoever took it. */
   amount: decimalSchema,

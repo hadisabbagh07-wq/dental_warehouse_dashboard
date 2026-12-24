@@ -66,7 +66,7 @@ export function productToForm(product: Product): ProductFormInput {
   return {
     name: product.name,
     product_code: product.product_code,
-    manufacturer: product.manufacturer,
+    manufacturer: product.manufacturer ?? '',
     barcode: product.barcode ?? '',
     main_category_id: String(category.parent?.id ?? category.id),
     subcategory_id: category.parent ? String(category.id) : '',
@@ -103,11 +103,12 @@ export function formToRequest(values: ProductFormOutput, mode: 'create' | 'edit'
 /**
  * `PUT` body that changes only `is_active`: every other field is sent back exactly as the server
  * gave it, prices always in USD (never SYP), so no price shifts. Null when `prices.cost` is
- * missing (it is required by PUT). Replaced by `PATCH /products/{id}` `{ is_active }` after BF-34.
+ * missing (it is required by PUT), and when `manufacturer` is null. Replaced by `PATCH /products/{id}` `{ is_active }` after BF-34.
  */
 export function activeToggleRequest(product: Product, active: boolean): ProductRequest | null {
   const cost = product.prices.cost;
-  if (!cost) return null;
+  // PUT requires both; a product imported without them waits for the is_active-only PATCH.
+  if (!cost || product.manufacturer === null) return null;
   return {
     name: product.name,
     product_code: product.product_code,
