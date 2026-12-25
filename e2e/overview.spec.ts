@@ -4,7 +4,7 @@ import { expect, expectNoA11yViolations, signIn, test, waitForFonts } from './fi
 async function openOverview(page: Page) {
   await signIn(page);
   await expect(page.getByTestId('sales-chart')).toBeVisible();
-  await expect(page.getByText('13,000 ل.س').first()).toBeVisible();
+  await expect(page.getByText('133 ل.س').first()).toBeVisible();
   await waitForFonts(page);
   await page.mouse.move(0, 0);
 }
@@ -70,13 +70,13 @@ test.describe('overview (Phase 1)', () => {
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('rate-dialog-error.png');
 
-    await dialog.getByLabel('سعر الدولار الجديد (ل.س)').fill('13250');
+    await dialog.getByLabel('سعر الدولار الجديد (ل.س)').fill('135');
     await dialog.getByRole('button', { name: 'مراجعة التغيير' }).click();
-    await expect(dialog.getByRole('group', { name: 'من 13,000 إلى 13,250 ل.س' })).toBeVisible();
+    await expect(dialog.getByRole('group', { name: 'من 133 إلى 135 ل.س' })).toBeVisible();
     await dialog.getByRole('button', { name: 'اعتماد السعر الجديد' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('status').getByText('تم تحديث سعر الصرف')).toBeVisible();
-    await expect(page.getByText('13,250 ل.س').first()).toBeVisible();
+    await expect(page.getByText('135 ل.س').first()).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });
 

@@ -1,4 +1,4 @@
-/** Fake exchange-rate history (dev, e2e and tests). Matches the Option B design's latest changes. */
+/** Fake exchange-rate history (dev, e2e and tests). New Syrian pound (~133 per USD); the last entry is FAKE_RATE. */
 export interface FakeExchangeRate {
   id: number;
   usd_to_syp: string;
@@ -10,13 +10,13 @@ const SUPER_ADMIN = { id: 1, name: 'المدير العام' };
 const RAMI = { id: 4, name: 'رامي' };
 
 const seed: readonly FakeExchangeRate[] = [
-  { id: 1, usd_to_syp: '12400', set_by: SUPER_ADMIN, created_at: '2026-11-16T08:00:00+00:00' },
-  { id: 2, usd_to_syp: '12500', set_by: SUPER_ADMIN, created_at: '2026-11-19T08:10:00+00:00' },
-  { id: 3, usd_to_syp: '12600', set_by: RAMI, created_at: '2026-11-21T09:30:00+00:00' },
-  { id: 4, usd_to_syp: '12700', set_by: SUPER_ADMIN, created_at: '2026-11-24T07:45:00+00:00' },
-  { id: 5, usd_to_syp: '12800', set_by: RAMI, created_at: '2026-11-26T10:05:00+00:00' },
-  { id: 6, usd_to_syp: '12900', set_by: SUPER_ADMIN, created_at: '2026-12-03T08:20:00+00:00' },
-  { id: 7, usd_to_syp: '13000', set_by: SUPER_ADMIN, created_at: '2026-12-10T08:00:00+00:00' },
+  { id: 1, usd_to_syp: '127', set_by: SUPER_ADMIN, created_at: '2026-11-16T08:00:00+00:00' },
+  { id: 2, usd_to_syp: '128', set_by: SUPER_ADMIN, created_at: '2026-11-19T08:10:00+00:00' },
+  { id: 3, usd_to_syp: '129', set_by: RAMI, created_at: '2026-11-21T09:30:00+00:00' },
+  { id: 4, usd_to_syp: '130', set_by: SUPER_ADMIN, created_at: '2026-11-24T07:45:00+00:00' },
+  { id: 5, usd_to_syp: '131', set_by: RAMI, created_at: '2026-11-26T10:05:00+00:00' },
+  { id: 6, usd_to_syp: '132', set_by: SUPER_ADMIN, created_at: '2026-12-03T08:20:00+00:00' },
+  { id: 7, usd_to_syp: '133', set_by: SUPER_ADMIN, created_at: '2026-12-10T08:00:00+00:00' },
 ];
 
 const state = { rates: [...seed] };

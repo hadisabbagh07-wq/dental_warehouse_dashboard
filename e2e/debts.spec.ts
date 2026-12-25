@@ -25,8 +25,8 @@ test.describe('debts (Phase 6)', () => {
     const dialog = page.getByRole('dialog', { name: 'تسجيل دفعة على INV-202612-00009' });
     await dialog.getByRole('button', { name: 'ليرة' }).click();
     const amount = dialog.getByLabel('المبلغ المدفوع (ليرة)');
-    await expect(amount).toHaveValue('2899000');
-    await amount.fill('1000000');
+    await expect(amount).toHaveValue('29659');
+    await amount.fill('10230');
     await settle(page);
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('debts-pay-dialog.png');
@@ -59,9 +59,7 @@ test.describe('debts (Phase 6)', () => {
     const dialog = page.getByRole('dialog', { name: 'تسجيل دفعة على INV-202612-00009' });
     await dialog.getByLabel('المبلغ المدفوع (دولار)').fill('300');
     await dialog.getByRole('button', { name: 'تسجيل الدفعة على INV-202612-00009' }).click();
-    await expect(
-      dialog.getByText('المبلغ أكبر من المتبقي على الفاتورة (223 $ = 2,899,000 ل.س).'),
-    ).toBeVisible();
+    await expect(dialog.getByText('المبلغ أكبر من المتبقي على الفاتورة (223 $ = 29,659 ل.س).')).toBeVisible();
     await settle(page);
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('debts-pay-too-much.png');

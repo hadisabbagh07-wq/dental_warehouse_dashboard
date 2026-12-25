@@ -28,9 +28,9 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'كومبوزيت ضوئي فيلتك Z350' })).toBeVisible();
     const prices = screen.getByRole('heading', { name: copy.details.prices }).closest('section');
     if (!prices) throw new Error('no prices card');
-    expect(prices).toHaveTextContent('طبيب$38.00494,000 ل.س');
-    expect(prices).toHaveTextContent('طالب$34.00442,000 ل.س');
-    expect(prices).toHaveTextContent('سعر التكلفة$29.50383,500 ل.س');
+    expect(prices).toHaveTextContent('طبيب$38.005,054 ل.س');
+    expect(prices).toHaveTextContent('طالب$34.004,522 ل.س');
+    expect(prices).toHaveTextContent('سعر التكلفة$29.503,924 ل.س');
     expect(screen.getByText('أسنان › حشوات', { selector: 'dd' })).toBeInTheDocument();
   });
 
@@ -53,7 +53,7 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     const prices = screen.getByRole('heading', { name: copy.details.prices }).closest('section');
     if (!prices) throw new Error('no prices card');
     expect(prices).toHaveTextContent(`طبيب${copy.unknownPrice}`);
-    expect(prices).toHaveTextContent('طالب$34.00442,000 ل.س');
+    expect(prices).toHaveTextContent('طالب$34.004,522 ل.س');
     expect(prices).toHaveTextContent(`سعر التكلفة${copy.unknownPrice}`);
     expect(prices).not.toHaveTextContent('$0.00');
     // v14 PATCH sends is_active only, so a product with unknown prices can be stopped too.
@@ -69,7 +69,7 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     const card = heading.closest('section');
     if (!card) throw new Error('no prices card');
     // 38.00 − 10 % = 34.20 (fake server).
-    expect(card).toHaveTextContent('طبيب$34.20444,600 ل.س' + copy.details.maxDiscount('10'));
+    expect(card).toHaveTextContent('طبيب$34.204,549 ل.س' + copy.details.maxDiscount('10'));
     expect(card).toHaveTextContent('طالب' + copy.details.noLimit);
   });
 

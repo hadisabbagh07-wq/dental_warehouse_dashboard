@@ -101,19 +101,19 @@ describe('DebtsPage (Phase 6)', () => {
     const dialog = await screen.findByRole('dialog', { name: copy.pay.title('INV-202612-00009') });
     await user.click(within(dialog).getByRole('button', { name: copy.pay.syp }));
     const amount = within(dialog).getByLabelText(copy.pay.amount(copy.pay.syp));
-    expect(amount).toHaveValue('2899000');
+    expect(amount).toHaveValue('29659');
     await user.clear(amount);
     await user.type(amount, '0');
     await user.click(within(dialog).getByRole('button', { name: copy.pay.confirm('INV-202612-00009') }));
     expect(await within(dialog).findByText(copy.pay.amountInvalid)).toBeVisible();
     expect(body).toBeUndefined();
     await user.click(within(dialog).getByRole('button', { name: copy.pay.fill }));
-    expect(amount).toHaveValue('2899000');
+    expect(amount).toHaveValue('29659');
     await user.click(within(dialog).getByRole('button', { name: copy.pay.confirm('INV-202612-00009') }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(body).toEqual({ amount: '2899000', currency: 'syp', method: 'cash' });
+    expect(body).toEqual({ amount: '29659', currency: 'syp', method: 'cash' });
     await waitFor(() => {
       expect(rowsOf(screen.getByRole('table', { name: copy.invoices.caption }))).toHaveLength(7);
     });
@@ -137,7 +137,7 @@ describe('DebtsPage (Phase 6)', () => {
     await user.type(amount, '223.01');
     const confirm = within(dialog).getByRole('button', { name: copy.pay.confirm('INV-202612-00009') });
     await user.click(confirm);
-    const message = 'المبلغ أكبر من المتبقي على الفاتورة (223 $ = 2,899,000 ل.س).';
+    const message = 'المبلغ أكبر من المتبقي على الفاتورة (223 $ = 29,659 ل.س).';
     expect(await within(dialog).findByText(message)).toBeVisible();
     expect(amount).toHaveAccessibleDescription(expect.stringContaining(message) as string);
     // A field error can be fixed and sent again; it is never retried on its own.

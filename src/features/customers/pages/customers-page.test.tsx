@@ -38,7 +38,7 @@ describe('CustomersPage (Phase 6)', () => {
     renderAsSuperAdmin('/customers');
     const list = await rows();
     expect(list).toHaveLength(8);
-    expect(list[0]?.textContent).toBe('صيدلية الشامصيدلية الشام المركزية0944000111$48.00624,000 ل.س');
+    expect(list[0]?.textContent).toBe('صيدلية الشامصيدلية الشام المركزية0944000111$48.006,384 ل.س');
     expect(list[1]?.textContent).toContain(copy.list.noDebt);
     expect(screen.getByRole('link', { name: 'عيادة النور' })).toHaveAttribute('href', '/customers/103');
   });

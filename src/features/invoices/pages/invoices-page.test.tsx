@@ -36,7 +36,7 @@ describe('InvoicesPage (Phase 5)', () => {
     // 16 invoices: page 1 holds 15.
     expect(rows).toHaveLength(15);
     expect(rows[0]?.textContent).toBe(
-      'INV-202612-0001415 كانون الأول 2026أحمد الخطيبسامر (وركر)$32.00416,000 ل.سنهائيةغير مدفوعة',
+      'INV-202612-0001415 كانون الأول 2026أحمد الخطيبسامر (وركر)$32.004,256 ل.سنهائيةغير مدفوعة',
     );
     expect(rows[6]?.textContent).toContain('ملغاة');
     expect(rows[6]?.textContent).not.toContain('غير مدفوعة');

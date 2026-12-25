@@ -50,8 +50,8 @@ describe('fake invoices API (v12 rules + targets)', () => {
 
   it('sends real prices to the super admin only, as exact numbers', async () => {
     const superAdmin = await call('GET', '/invoices/9');
-    expect(superAdmin.text).toContain('"real":{"usd":218.00,"syp":2834000.00}');
-    expect(superAdmin.text).toContain('"adjusted":{"usd":223.00,"syp":2899000.00}');
+    expect(superAdmin.text).toContain('"real":{"usd":218.00,"syp":28994.00}');
+    expect(superAdmin.text).toContain('"adjusted":{"usd":223.00,"syp":29659.00}');
     const admin = await call('GET', '/invoices/9', undefined, 1);
     expect(admin.text).not.toContain('real');
   });
@@ -129,10 +129,10 @@ describe('fake invoices API (v12 rules + targets)', () => {
     expect(productsDb.find(4)?.stock_quantity).toBe(stock - 2);
     const priced = await call('PUT', '/invoices/12/prices', {
       currency: 'syp',
-      items: [{ id: 24, adjusted_unit_price: '29000' }],
+      items: [{ id: 24, adjusted_unit_price: '296' }],
       reason: 'خصم',
     });
-    expect(priced.text).toContain('"adjusted_unit_price":{"usd":2.23,"syp":28990.00}');
+    expect(priced.text).toContain('"adjusted_unit_price":{"usd":2.23,"syp":296.59}');
     expect((await call('DELETE', '/invoices/14/items/29', { reason: 'x' })).json.message).toContain(
       'آخر سطر',
     );

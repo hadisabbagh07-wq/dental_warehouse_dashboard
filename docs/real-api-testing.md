@@ -136,6 +136,11 @@ The backend runs API v14 (Postman collection v14, 2026-12-24). Saleh runs these 
 - Invoice lines of a new main category show no price name until BF-42 (lines carry `category_key` only, which is null there).
 - Product page: a product with **no** max discount on either price shows one line "أدنى سعر بيع لا يوجد حد للخصم"; with one set, the two tiles as before.
 
+### Fake exchange rate 133 (fake data only)
+
+- Nothing changes on the real API: this PR only moves the fake rate to the new pound (133).
+- On the real API, check that the rate card and `/exchange-rates` show the server's rate as sent (e.g. `133` or `133.5`, never `13,300`). Check also that SYP amounts on the overview, invoices and debts are the server's own numbers.
+
 ## 4. Checklist per page
 
 For each line: what to try → what you should see. **🔴** = changes real data (test records only). If something differs, note the page, what you did, and the Arabic message shown.

@@ -3,11 +3,11 @@ import { categoryById } from '../db/categories';
 import { type FakeProduct, type FakeProductImage, isLowStock, productsDb } from '../db/products';
 import { stockMovementsDb } from '../db/stock-movements';
 import { authDb } from '../db/users';
-import { minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp } from '../money';
+import { FAKE_RATE, minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp } from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
-const RATE = 13_000n;
+const RATE = FAKE_RATE;
 const pairMinor = (usd: string) => {
   const usdCents = minorHalfUp(usd);
   return { usd: usdCents, syp: usdToSyp(usdCents, RATE) };
@@ -122,7 +122,7 @@ function validate(fields: Fields, existing: FakeProduct | null): Validated | Res
     const value = required(key, `${label} مطلوب.`);
     if (value !== '' && !PRICE.test(value)) errors[key] = [`${label} يجب أن يكون رقماً موجباً.`];
     if (errors[key]) return '0';
-    // The server converts SYP to USD at the current rate (fake: 13,000).
+    // The server converts SYP to USD at the current rate (fake: FAKE_RATE).
     const usdCents = currency === 'syp' ? sypToUsdCents(minorHalfUp(value), RATE) : minorHalfUp(value);
     return toAmount(usdCents);
   };

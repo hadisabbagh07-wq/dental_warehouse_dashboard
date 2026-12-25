@@ -21,6 +21,12 @@ export function toAmount(minor: bigint): string {
   return `${negative ? '-' : ''}${int.toString()}.${frac}`;
 }
 
+/**
+ * The fake server's rate: the new Syrian pound (~133 per USD, as on the real server since the
+ * redenomination). Every fake SYP amount derives from it; the rate history ends with it.
+ */
+export const FAKE_RATE = 133n;
+
 /** USD cents × whole-pound rate → SYP minor units. */
 export function usdToSyp(usdCents: bigint, rate: bigint): bigint {
   return usdCents * rate;
