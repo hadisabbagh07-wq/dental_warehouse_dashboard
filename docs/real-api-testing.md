@@ -169,8 +169,8 @@ A server error must show the server's Arabic message, never a blank page.
 - Rate history card → step line and latest changes; no "+N خلال 30 يوماً" (BF-09).
 - Best sellers / most profitable → this month's top products.
 - "منتجات راكدة" → up to 4 products not sold for 60 days, each with "آخر بيع منذ N يوماً" from the server (v14, PR I).
-- Debts card → total and biggest debtors; no aging buckets (BF-22).
-- Workers → invoices and sales only; no share or price-edit columns (BF-05, BF-06).
+- Debts card → total, four age tiles from `/reports/debt-aging` (server labels, USD, invoice count; no bar until the backend adds `share_percent`), biggest debtors.
+- Workers → invoices, sales, share of the month's sales (`sales_share_percent`) and price edits (`edited_lines` from `/reports/price-edits`; a worker not listed shows "لا شيء").
 - Low stock → server list; "فاتورة شراء" opens the purchase form.
 
 ### Products (`/products`)
@@ -216,7 +216,7 @@ A server error must show the server's Arabic message, never a blank page.
 
 ### Debts (`/debts`)
 
-- Totals, debtors, invoices with debt, payments. No aging block (BF-22).
+- Totals, "عمر الديون" (four tiles from `/reports/debt-aging`), debtors, invoices with debt, payments.
 - **🔴** "تسجيل دفعة" on a test invoice → any amount up to the remaining. More than the remaining is refused with the server's message under the field. Partly paid shows "مدفوعة جزئياً".
 - **🔴** Void a payment (reason required) → can't be undone.
 
@@ -240,17 +240,16 @@ A server error must show the server's Arabic message, never a blank page.
 
 ## 5. Fake-only features and how they look on the real API
 
-| Feature                          | Follow-up           | On the real API                       |
-| -------------------------------- | ------------------- | ------------------------------------- |
-| Product status filter            | BF-11               | hidden                                |
-| "بحاجة لإكمال" filter and counts | BF-44               | hidden                                |
-| Change a product's image         | BF-14               | "غير متاح بعد من الخادم." in the form |
-| Delete an invoice line           | handoff "Also open" | hidden                                |
-| Customer debt filter + column    | BF-37               | hidden                                |
-| Change a user's password         | BF-20               | hidden                                |
-| Worker share and price edits     | BF-05, BF-06        | columns hidden                        |
-| Debt aging buckets               | BF-22               | hidden                                |
-| Rate change over 30 days         | BF-09               | hidden                                |
+| Feature                          | Follow-up             | On the real API                       |
+| -------------------------------- | --------------------- | ------------------------------------- |
+| Product status filter            | BF-11                 | hidden                                |
+| "بحاجة لإكمال" filter and counts | BF-44                 | hidden                                |
+| Change a product's image         | BF-14                 | "غير متاح بعد من الخادم." in the form |
+| Delete an invoice line           | handoff "Also open"   | hidden                                |
+| Customer debt filter + column    | BF-37                 | hidden                                |
+| Change a user's password         | BF-20                 | hidden                                |
+| Debt age bar (tiles are real)    | BF-22 `share_percent` | bar not drawn                         |
+| Rate change over 30 days         | BF-09                 | hidden                                |
 
 The switches live in `src/app/capabilities.ts`. Turn a feature on there once the backend ships its follow-up.
 
@@ -289,3 +288,15 @@ Check on the real API:
 2. "حالة الدفع" → "مدفوعة" sends `payment_status=paid`; "غير مدفوعة" sends `payment_status=unpaid` (nothing paid yet); "مدفوعة جزئياً" sends `payment_status=partial` and lists only debts paid in part. A "كل الديون" option waits for BF-46.
 3. Reload the page with the filters set → the same filters and results (they live in the URL as `from`, `to`, `payment`).
 4. "مسح الفلاتر" → every invoice again, with none of the three params.
+
+## Report wiring: worker share, price edits, debt age, units without cost
+
+Check on the real API:
+
+1. Overview → "أداء العمال هذا الشهر": the "من مبيعات الشهر" column shows each worker's share as a bar and a percent (`sales_share_percent`). The "تعديلات السعر" column shows `edited_lines` from `GET /reports/price-edits?from=…&to=…`; a worker the server doesn't list shows "لا شيء".
+2. Overview → "الديون": four tiles with the server's labels ("لحد 30 يوم" … "أكتر من 90 يوم"), each with its USD debt and invoice count. No bar above them yet (v14 has no bucket `share_percent`). The request is `GET /reports/debt-aging`.
+3. `/debts` → "عمر الديون" card with the same four tiles.
+4. If a product without a cost was sold in the period: the overview "صافي ربح الشهر" card and the margin cell of each report table say "N قطع بدون سعر تكلفة". With every cost known, nothing extra shows.
+5. If debt aging or price edits fail, the rest of the card still shows (price edits show "—").
+
+Still missing in v14 (backend requests sent): `share_percent` on each `/reports/debt-aging` bucket (for the bar), and `exchange_rate.change_30d` on `/reports/dashboard` (rate change stays fake-only).

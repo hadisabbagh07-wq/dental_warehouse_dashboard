@@ -3,6 +3,7 @@ import type {
   CategoriesReport,
   CustomersReport,
   Dashboard,
+  PriceEdits,
   Sellers,
   SalesSeries,
   SeriesGroup,
@@ -21,8 +22,10 @@ export interface ReportsRepo {
     limit: number,
     signal?: AbortSignal,
   ): Promise<TopProducts>;
-  /** Sales per worker (share BF-05 and price edits BF-06 are fake-only). */
+  /** Sales per worker, with each one's share of the period's sales. */
   sellers(range: DateRange, signal?: AbortSignal): Promise<Sellers>;
+  /** Lines sold off the list price, per worker (only workers who edited a price). */
+  priceEdits(range: DateRange, signal?: AbortSignal): Promise<PriceEdits>;
   /** Top customers by sales. */
   customers(range: DateRange, limit: number, signal?: AbortSignal): Promise<CustomersReport>;
   /** Sales per main category key; fake-only until BF-41. */

@@ -31,9 +31,10 @@ test.describe('real API today: fake-only features are hidden or say "غير مت
     // v14 (PR I): stagnant products and the day / week / month switch are real.
     await expect(page.getByRole('list', { name: 'منتجات راكدة' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'الفترة' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'من مبيعات الشهر' })).toHaveCount(0);
-    await expect(page.getByRole('columnheader', { name: 'تعديلات السعر' })).toHaveCount(0);
-    await expect(page.getByText('عمر الديون')).toHaveCount(0);
+    // v14: worker share and price edits are real now; debt age tiles too (no bar yet).
+    await expect(page.getByRole('columnheader', { name: 'من مبيعات الشهر' })).toHaveCount(1);
+    await expect(page.getByRole('columnheader', { name: 'تعديلات السعر' })).toHaveCount(1);
+    await expect(page.getByText('لحد 30 يوم')).toHaveCount(1);
     await expect(page.getByText(/خلال 30 يوماً/)).toHaveCount(0);
     await shot(page, 'real-overview.png');
     expect(consoleErrors).toEqual([]);
@@ -71,7 +72,7 @@ test.describe('real API today: fake-only features are hidden or say "غير مت
     await shot(page, 'real-users.png');
     await page.goto('/debts');
     await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByText('عمر الديون')).toHaveCount(0);
+    await expect(page.getByText('عمر الديون')).toHaveCount(1);
     await shot(page, 'real-debts.png');
     await page.goto('/invoices/12');
     await expect(page.getByRole('heading', { level: 1, name: 'INV-202612-00012' })).toBeVisible();

@@ -16,6 +16,8 @@ export const reportRowSchema = z.object({
   }),
   /** Null when there is no revenue to divide by (not documented; handled defensively). */
   margin_percent: decimalSchema.nullable(),
+  /** v14: units sold with no known cost, so cost, profit and margin leave them out. */
+  units_without_cost: intSchema.optional(),
 });
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -51,15 +53,31 @@ export const topProductsSchema = z.array(
   reportRowSchema.extend({ product_id: intSchema, product_name: z.string() }),
 );
 
-/** `GET /reports/sellers`. `share_percent` (BF-05) and `price_edits_count` (BF-06) are fake-only. */
+/** `GET /reports/sellers` (v14): `sales_share_percent` = the worker's share of the period's sales. */
 export const sellersSchema = z.array(
   reportRowSchema.extend({
     seller_id: intSchema,
     seller_name: z.string(),
-    share_percent: decimalSchema.nullable().optional(),
-    price_edits_count: intSchema.optional(),
+    /** Null when the period has no sales (not documented; handled defensively). */
+    sales_share_percent: decimalSchema.nullable(),
   }),
 );
+
+/** `GET /reports/price-edits` (v14): lines sold at a price other than the list price, per seller. */
+export const priceEditsSchema = z.array(
+  z.object({
+    seller_id: intSchema,
+    seller_name: z.string(),
+    invoices_count: intSchema,
+    edited_lines: intSchema,
+    increased_lines: intSchema,
+    decreased_lines: intSchema,
+    increase: moneyPairSchema,
+    decrease: moneyPairSchema,
+    net: moneyPairSchema,
+  }),
+);
+export type PriceEdits = z.infer<typeof priceEditsSchema>;
 
 /** `GET /reports/customers` (top customers by sales). Walk-in sales: one row, `customer_id: null`. */
 export const customersReportSchema = z.array(

@@ -1,6 +1,7 @@
 import type { ApiClient } from '@/core/api';
 import { debtsEndpoints as paths } from '../api/endpoints';
 import {
+  debtAgingSchema,
   type DebtInvoiceFilters,
   debtInvoicesSchema,
   debtorsPageSchema,
@@ -35,6 +36,10 @@ export class HttpDebtsRepo implements DebtsRepo {
 
   constructor(client: ApiClient) {
     this.#client = client;
+  }
+
+  aging(signal?: AbortSignal) {
+    return this.#client.get(paths.aging, { schema: debtAgingSchema, ...withSignal(signal) });
   }
 
   async summary(signal?: AbortSignal) {

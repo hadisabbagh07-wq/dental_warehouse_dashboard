@@ -9,7 +9,7 @@ import { thisMonth, thisWeek } from '@/core/dates';
 import { ar } from '@/core/i18n/ar';
 import { formatSyp, formatUsd } from '@/core/money';
 import { authDb, fakeUsers } from '@/fake/db/users';
-import { fail } from '@/fake/handlers/envelope';
+import { fail, ok } from '@/fake/handlers/envelope';
 import { server } from '@/fake/node';
 import { renderAuth } from '@/features/auth/test/render-auth';
 import { overviewCopy as copy } from '../copy';
@@ -48,6 +48,21 @@ describe('OverviewPage – KPI row', () => {
     expect(kpi(copy.kpi.week)).toHaveTextContent(formatSyp(week.period.revenue.syp));
     expect(kpi(copy.kpi.profit)).toHaveTextContent(formatUsd(month.period.profit.total.usd));
     expect(kpi(copy.kpi.profit)).toHaveTextContent(/هامش \d+%/);
+  });
+
+  it('warns on the profit card when some units have no known cost', async () => {
+    signIn();
+    const month = await repos.reports.dashboard(thisMonth(new Date()));
+    server.use(
+      http.get('*/reports/dashboard', () =>
+        ok({ ...month, period: { ...month.period, units_without_cost: 14 } }),
+      ),
+    );
+    renderOverview();
+    await waitFor(() => {
+      expect(kpi(copy.kpi.profit)).toHaveTextContent('14 قطعة بدون سعر تكلفة');
+    });
+    expect(kpi(copy.kpi.month)).not.toHaveTextContent('بدون سعر تكلفة');
   });
 
   it('shows one error with retry when the dashboard report fails, then recovers', async () => {

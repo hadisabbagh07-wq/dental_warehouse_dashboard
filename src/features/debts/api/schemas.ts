@@ -9,18 +9,28 @@ export const debtsSummarySchema = z.object({
   overdue_invoices: intSchema,
   total_debt: moneyPairSchema,
   overdue_debt: moneyPairSchema,
-  /** Fake-only until BF-22: debt by age of the invoice, with the server's share of the total. */
-  aging: z
-    .array(
-      z.object({
-        bucket: z.enum(['lt30', '30to60', 'gt60']),
-        amount: moneyPairSchema,
-        customers_count: intSchema,
-        share_percent: decimalSchema,
-      }),
-    )
-    .optional(),
 });
+
+/**
+ * `GET /reports/debt-aging` (v14): open debt by invoice age, in four buckets the server names.
+ * `share_percent` is our backend request (each bucket's share of `total.usd`), not in v14 yet:
+ * the bar is drawn only when every bucket has it. The per-customer part is not read here.
+ */
+export const debtAgingSchema = z.object({
+  as_of: z.string(),
+  invoices_count: intSchema,
+  total: moneyPairSchema,
+  buckets: z.array(
+    z.object({
+      bucket: z.string(),
+      label: z.string(),
+      invoices_count: intSchema,
+      debt: moneyPairSchema,
+      share_percent: decimalSchema.optional(),
+    }),
+  ),
+});
+export type DebtAging = z.infer<typeof debtAgingSchema>;
 
 export const debtsResponseSchema = z.object({ summary: debtsSummarySchema });
 

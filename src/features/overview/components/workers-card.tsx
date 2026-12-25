@@ -1,4 +1,3 @@
-import { capabilities } from '@/app/capabilities';
 import { Users } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -12,20 +11,28 @@ import { Pill } from '@/core/ui/pill';
 import { LoadingRegion, Skeleton } from '@/core/ui/skeleton';
 import { EmptyState, ErrorState } from '@/core/ui/states';
 import { avatarInitial } from '@/core/utils/initial';
-import { useSellers } from '@/features/reports/hooks/use-reports';
+import { usePriceEdits, useSellers } from '@/features/reports/hooks/use-reports';
 import { overviewCopy } from '../copy';
 
 const copy = overviewCopy.workers;
 /** More price edits than this in a month is highlighted for a look. */
 const MANY_EDITS = 10;
 
-/** "أداء العمال هذا الشهر": `GET /reports/sellers` (share BF-05, price edits BF-06 fake-only). */
+/**
+ * "أداء العمال هذا الشهر": `GET /reports/sellers` (sales and share) joined by `seller_id` with
+ * `GET /reports/price-edits`, which lists only the workers who sold a line off the list price.
+ */
 export function WorkersCard() {
   const range = useMemo(() => thisMonth(new Date()), []);
   const query = useSellers(range);
+  const edits = usePriceEdits(range);
   const rows = query.data;
-  // Share (BF-05) and price edits (BF-06) don't exist on the real API yet: no empty columns.
-  const extra = capabilities.sellerShareAndEdits;
+  const editedLines = useMemo(
+    () => new Map(edits.data?.map((e) => [e.seller_id, e.edited_lines])),
+    [edits.data],
+  );
+  /** `undefined` while the price edits load or after they fail: shown as "—". */
+  const editsOf = (sellerId: number) => (edits.data ? (editedLines.get(sellerId) ?? 0) : undefined);
 
   return (
     <Card>
@@ -69,16 +76,12 @@ export function WorkersCard() {
               <th scope="col" className="py-2 text-start font-medium">
                 {copy.sales}
               </th>
-              {extra && (
-                <th scope="col" className="py-2 text-start font-medium">
-                  {copy.share}
-                </th>
-              )}
-              {extra && (
-                <th scope="col" className="py-2 text-start font-medium">
-                  {copy.priceEdits}
-                </th>
-              )}
+              <th scope="col" className="py-2 text-start font-medium">
+                {copy.share}
+              </th>
+              <th scope="col" className="py-2 text-start font-medium">
+                {copy.priceEdits}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -102,33 +105,27 @@ export function WorkersCard() {
                   </p>
                   <p className="text-muted tabular-nums">{formatSyp(row.revenue.syp)}</p>
                 </td>
-                {extra && (
-                  <td className="py-3">
-                    {row.share_percent == null ? (
-                      '—'
-                    ) : (
-                      <span className="flex items-center gap-3">
-                        <ProportionBar
-                          track
-                          className="w-40"
-                          segments={[{ key: 'share', percent: row.share_percent, className: 'fill-primary' }]}
-                        />
-                        <span className="text-muted tabular-nums">{formatPercent(row.share_percent)}</span>
+                <td className="py-3">
+                  {row.sales_share_percent === null ? (
+                    '—'
+                  ) : (
+                    <span className="flex items-center gap-3">
+                      <ProportionBar
+                        track
+                        className="w-40"
+                        segments={[
+                          { key: 'share', percent: row.sales_share_percent, className: 'fill-primary' },
+                        ]}
+                      />
+                      <span className="text-muted tabular-nums">
+                        {formatPercent(row.sales_share_percent)}
                       </span>
-                    )}
-                  </td>
-                )}
-                {extra && (
-                  <td className="py-3">
-                    {row.price_edits_count === undefined ? (
-                      '—'
-                    ) : (
-                      <Pill tone={row.price_edits_count > MANY_EDITS ? 'warning' : 'neutral'}>
-                        {copy.edits(row.price_edits_count)}
-                      </Pill>
-                    )}
-                  </td>
-                )}
+                    </span>
+                  )}
+                </td>
+                <td className="py-3">
+                  <EditsPill count={editsOf(row.seller_id)} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -136,4 +133,9 @@ export function WorkersCard() {
       )}
     </Card>
   );
+}
+
+function EditsPill({ count }: { count: number | undefined }) {
+  if (count === undefined) return '—';
+  return <Pill tone={count > MANY_EDITS ? 'warning' : 'neutral'}>{copy.edits(count)}</Pill>;
 }

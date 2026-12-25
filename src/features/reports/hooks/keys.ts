@@ -9,6 +9,7 @@ export const reportKeys = {
   topProducts: (range: DateRange, sort: TopProductsSort, limit: number) =>
     ['reports', 'top-products', sort, limit, range.from, range.to] as const,
   sellers: (range: DateRange) => ['reports', 'sellers', range.from, range.to] as const,
+  priceEdits: (range: DateRange) => ['reports', 'price-edits', range.from, range.to] as const,
   customers: (range: DateRange, limit: number) =>
     ['reports', 'customers', limit, range.from, range.to] as const,
   categories: (range: DateRange) => ['reports', 'categories', range.from, range.to] as const,

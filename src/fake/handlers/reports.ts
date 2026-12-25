@@ -88,6 +88,15 @@ export const reportsHandlers: HttpHandler[] = [
     return ok(reportsDb.sellers(period.from, period.to, today));
   }),
 
+  http.get(`${API}/reports/price-edits`, ({ request }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const today = toIsoDate(new Date());
+    const period = range(new URL(request.url).searchParams, today);
+    if (!period) return badRange();
+    return ok(reportsDb.priceEdits(period.from, period.to, today));
+  }),
+
   http.get(`${API}/reports/customers`, ({ request }) => {
     const denied = requireUser(request);
     if (denied) return denied;

@@ -1,7 +1,7 @@
 import { customerById } from './db/customers';
 import { type FakeInvoice, type FakeInvoicePayment, invoicesDb } from './db/invoices';
 import { fakeUsers } from './db/users';
-import { cents, FAKE_RATE, marginPercent, pairJson, raw, toAmount, usdToSyp, zeroPair } from './money';
+import { cents, FAKE_RATE, pairJson, raw, toAmount, usdToSyp, zeroPair } from './money';
 
 /**
  * The fake server's books: invoice totals, payments, balances and debts, all worked out from the
@@ -179,13 +179,66 @@ export function debtors() {
     .sort((a, b) => (b.debt.usd > a.debt.usd ? 1 : b.debt.usd < a.debt.usd ? -1 : 0));
 }
 
-const BUCKETS = ['lt30', '30to60', 'gt60'] as const;
+/** v14 `GET /reports/debt-aging` buckets, with the server's labels. */
+const AGE_BUCKETS = [
+  { bucket: '0_30', label: 'لحد 30 يوم', max: 30 },
+  { bucket: '31_60', label: 'من 31 لـ 60 يوم', max: 60 },
+  { bucket: '61_90', label: 'من 61 لـ 90 يوم', max: 90 },
+  { bucket: 'over_90', label: 'أكتر من 90 يوم', max: Infinity },
+] as const;
+const ageOf = (finalizedAt: string) => Math.floor((Date.now() - Date.parse(finalizedAt)) / DAY_MS);
 const bucketOf = (finalizedAt: string) => {
-  const days = Math.floor((Date.now() - Date.parse(finalizedAt)) / DAY_MS);
-  return days < 30 ? 'lt30' : days <= 60 ? '30to60' : 'gt60';
+  const days = ageOf(finalizedAt);
+  return AGE_BUCKETS.find((b) => days <= b.max)?.bucket ?? 'over_90';
 };
 
-/** `GET /debts` → `summary` (aging is fake-only: BF-22). */
+/**
+ * `GET /reports/debt-aging` like v14: totals per age bucket, then per customer (paged).
+ * v14 sends no `share_percent`; neither does the fake, so the UI shows what the server gives.
+ */
+export function debtAging(asOf: string) {
+  const rows = openInvoices().map((invoice) => ({ invoice, ...paymentOf(invoice) }));
+  const inBucket = (bucket: string, list: typeof rows) =>
+    list.filter((row) => bucketOf(row.invoice.finalized_at) === bucket);
+  return {
+    as_of: asOf,
+    invoices_count: rows.length,
+    total: pairJson(sum(rows.map((row) => row.dueMinor))),
+    buckets: AGE_BUCKETS.map(({ bucket, label }) => {
+      const list = inBucket(bucket, rows);
+      return {
+        bucket,
+        label,
+        invoices_count: list.length,
+        debt: pairJson(sum(list.map((row) => row.dueMinor))),
+      };
+    }),
+    customers: debtors().map((debtor) => {
+      const list = rows.filter((row) => debtor.invoices.includes(row.invoice));
+      return {
+        customer: debtor.customer
+          ? {
+              id: debtor.customer.id,
+              name: debtor.customer.name,
+              shop_name: debtor.customer.shop_name,
+              phone: debtor.customer.phone,
+            }
+          : null,
+        invoices_count: list.length,
+        total: pairJson(debtor.debt),
+        oldest_invoice_at: debtor.invoices[0]?.finalized_at ?? null,
+        ...Object.fromEntries(
+          AGE_BUCKETS.map(({ bucket }) => [
+            bucket,
+            pairJson(sum(inBucket(bucket, list).map((row) => row.dueMinor))),
+          ]),
+        ),
+      };
+    }),
+  };
+}
+
+/** `GET /debts` → `summary`. */
 export function debtsSummary() {
   const open = openInvoices();
   const rows = open.map((invoice) => ({ invoice, ...paymentOf(invoice) }));
@@ -197,15 +250,5 @@ export function debtsSummary() {
     overdue_invoices: overdueRows.length,
     total_debt: pairJson(total),
     overdue_debt: pairJson(sum(overdueRows.map((row) => row.dueMinor))),
-    aging: BUCKETS.map((bucket) => {
-      const inBucket = rows.filter((row) => bucketOf(row.invoice.finalized_at) === bucket);
-      const amount = sum(inBucket.map((row) => row.dueMinor));
-      return {
-        bucket,
-        amount: pairJson(amount),
-        customers_count: new Set(inBucket.map((row) => row.invoice.customer_id)).size,
-        share_percent: raw(marginPercent(amount.usd, total.usd) ?? '0'),
-      };
-    }),
   };
 }

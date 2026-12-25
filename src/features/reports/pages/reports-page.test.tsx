@@ -8,9 +8,10 @@ import { appRoutes } from '@/app/routes';
 import { thisMonth } from '@/core/dates';
 import { formatUsd } from '@/core/money';
 import { authDb, fakeUsers } from '@/fake/db/users';
+import { ok } from '@/fake/handlers/envelope';
 import { server } from '@/fake/node';
 import { renderAuth } from '@/features/auth/test/render-auth';
-import { reportsCopy as copy } from '../copy';
+import { piecesText, reportsCopy as copy } from '../copy';
 
 function open(path: string) {
   const superAdmin = fakeUsers[0];
@@ -131,6 +132,38 @@ describe('Reports (Phase 9)', () => {
     await user.click(tabs().getByRole('link', { name: copy.page.customers }));
     expect(await screen.findByRole('table', { name: copy.customers.caption })).toBeInTheDocument();
     expect(screen.getByLabelText(copy.range.preset)).toHaveValue('last30');
+  });
+
+  it('notes units sold without a known cost under the margin (v14 units_without_cost)', async () => {
+    const superAdmin = fakeUsers[0];
+    if (!superAdmin) throw new Error('no fake super admin');
+    transport.startSession(authDb.issueToken(superAdmin));
+    const sellers = await repos.reports.sellers(thisMonth(new Date()));
+    const [first, second] = sellers;
+    if (!first || !second) throw new Error('need two sellers');
+    server.use(
+      http.get('*/reports/sellers', () =>
+        ok([
+          { ...first, units_without_cost: 3 },
+          { ...second, units_without_cost: 0 },
+        ]),
+      ),
+    );
+    open('/reports/sellers');
+    const table = await screen.findByRole('table', { name: copy.sellers.caption });
+    const rows = within(table).getAllByRole('row');
+    const firstRow = rows.find((r) => r.textContent.includes(first.seller_name));
+    const secondRow = rows.find((r) => r.textContent.includes(second.seller_name));
+    expect(firstRow).toHaveTextContent(copy.table.withoutCost(3));
+    expect(firstRow).toHaveTextContent('3 قطع بدون سعر تكلفة');
+    expect(secondRow).not.toHaveTextContent('بدون سعر تكلفة');
+  });
+
+  it('words piece counts in plain Arabic', () => {
+    expect(piecesText(1)).toBe('قطعة واحدة');
+    expect(piecesText(2)).toBe('قطعتان');
+    expect(piecesText(10)).toBe('10 قطع');
+    expect(piecesText(11)).toBe('11 قطعة');
   });
 
   it('ranks top products by quantity or by profit, without a total', async () => {

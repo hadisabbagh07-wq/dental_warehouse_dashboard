@@ -1,4 +1,5 @@
 import type {
+  DebtAging,
   DebtInvoiceFilters,
   DebtInvoices,
   DebtorsPage,
@@ -13,6 +14,8 @@ import type {
 export interface DebtsRepo {
   /** Totals and counts of open debts (sidebar badge, Debts page header). */
   summary(signal?: AbortSignal): Promise<DebtsSummary>;
+  /** `GET /reports/debt-aging`: open debt in the server's age buckets. */
+  aging(signal?: AbortSignal): Promise<DebtAging>;
   /** First page of debtors, largest debt first ("أكبر المدينين"). */
   topDebtors(limit: number, signal?: AbortSignal): Promise<DebtorsPage>;
   /** `GET /debts`: summary plus debtors by customer, largest first. */

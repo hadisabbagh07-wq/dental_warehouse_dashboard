@@ -1,3 +1,4 @@
+import { toIsoDate } from '@/core/dates';
 import { http, type HttpHandler } from 'msw';
 import { customerById } from '../db/customers';
 import { type FakeInvoicePayment, invoicesDb } from '../db/invoices';
@@ -5,6 +6,7 @@ import { authDb } from '../db/users';
 import {
   allPayments,
   debtors,
+  debtAging,
   debtsSummary,
   openInvoices,
   paymentEntityJson,
@@ -120,7 +122,6 @@ export const debtsHandlers: HttpHandler[] = [
     });
   }),
 
-  // `summary.aging` is fake-only until BF-22.
   http.get(`${API}/debts`, ({ request }) => {
     const denied = requireUser(request);
     if (denied) return denied;
@@ -135,6 +136,14 @@ export const debtsHandlers: HttpHandler[] = [
       oldest_invoice_at: row.oldest,
     }));
     return ok({ summary: debtsSummary(), debtors: paged(params, rows) });
+  }),
+
+  // v14: buckets of open debt by invoice age, then the same per customer (paged).
+  http.get(`${API}/reports/debt-aging`, ({ request }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const aging = debtAging(toIsoDate(new Date()));
+    return ok({ ...aging, customers: paged(new URL(request.url).searchParams, aging.customers) });
   }),
 
   // Largest remaining debt first (like the API sample).

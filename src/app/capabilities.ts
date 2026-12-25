@@ -35,10 +35,6 @@ export const capabilities = {
   customerDebt: onFake,
   /** `POST /users/{id}/password` (the super admin sets a user's password) — BF-20. */
   resetUserPassword: onFake,
-  /** `share_percent` and `price_edits_count` on `/reports/sellers` — BF-05, BF-06. */
-  sellerShareAndEdits: onFake,
   /** `exchange_rate.change` on `/reports/dashboard` ("+600 خلال 30 يوماً") — BF-09. */
   rateChange: onFake,
-  /** `aging` on `GET /debts` (debt by age) — BF-22. */
-  debtAging: onFake,
 };
