@@ -26,25 +26,30 @@ function watchRequests() {
 
 // Unit tests run with every fake-only capability off, as on the real API today.
 describe('OverviewPage on the real API today (fake-only features off)', () => {
-  it('never calls a fake-only endpoint, asks for days only, and says what is not available yet', async () => {
+  it('uses v14 stagnant products and grouping, and hides what is still fake-only', async () => {
     const seen = watchRequests();
     signIn();
     renderAuth('/', appRoutes());
 
-    // "منتجات راكدة" (BF-21): a short note, no request.
+    // "منتجات راكدة" (v14, BF-21 done): asked with days and per_page, listed from the server.
     const stagnant = (await screen.findByRole('heading', { name: copy.products.stagnantTitle })).closest(
       'section',
     );
     if (!stagnant) throw new Error('no stagnant card');
-    expect(within(stagnant).getByText(ar.unavailable)).toBeInTheDocument();
+    expect(
+      await within(stagnant).findByRole('list', { name: copy.products.stagnantTitle }),
+    ).toBeInTheDocument();
+    const asked = seen.find((u) => u.pathname.endsWith('/reports/stagnant-products'));
+    expect(asked?.searchParams.get('days')).toBe('60');
+    expect(asked?.searchParams.get('per_page')).toBe('4');
 
-    // Sales chart: no day/week/month toggle (BF-07); the series is asked per day.
-    expect(screen.queryByRole('group', { name: copy.chart.groupLabel })).not.toBeInTheDocument();
+    // Sales chart: v14 groups by week (BF-07 done), the default.
+    expect(screen.getByRole('group', { name: copy.chart.groupLabel })).toBeInTheDocument();
     await waitFor(() => {
       expect(seen.some((u) => u.pathname.endsWith('/reports/sales-series'))).toBe(true);
     });
     const series = seen.filter((u) => u.pathname.endsWith('/reports/sales-series'));
-    expect(series.every((u) => u.searchParams.get('group') === 'day')).toBe(true);
+    expect(series.every((u) => u.searchParams.get('group') === 'week')).toBe(true);
 
     // Workers: no share (BF-05) or price-edits (BF-06) columns.
     const workers = await screen.findByRole('table', { name: copy.workers.title });
@@ -59,8 +64,6 @@ describe('OverviewPage on the real API today (fake-only features off)', () => {
 
     // Rate change over 30 days (BF-09): not shown.
     expect(screen.queryByText(/خلال 30 يوماً/)).not.toBeInTheDocument();
-
-    expect(seen.some((u) => u.pathname.endsWith('/reports/stagnant-products'))).toBe(false);
     server.events.removeAllListeners();
   });
 

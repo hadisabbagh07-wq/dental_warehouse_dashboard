@@ -1,6 +1,5 @@
 import { Printer } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
-import { capabilities } from '@/app/capabilities';
 import { formatDateTime } from '@/core/dates';
 import { Button } from '@/core/ui/button';
 import { LinkTabs } from '@/core/ui/link-tabs';
@@ -16,7 +15,7 @@ export function ReportsLayout() {
     { to: `/reports${search}`, label: copy.sales, end: true },
     { to: `/reports/sellers${search}`, label: copy.sellers },
     { to: `/reports/customers${search}`, label: copy.customers },
-    ...(capabilities.categoryReport ? [{ to: `/reports/categories${search}`, label: copy.categories }] : []),
+    { to: `/reports/categories${search}`, label: copy.categories },
     { to: `/reports/products${search}`, label: copy.products },
     { to: `/reports/inventory${search}`, label: copy.inventory },
     { to: `/reports/debts${search}`, label: copy.debts },

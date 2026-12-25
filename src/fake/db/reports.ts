@@ -179,23 +179,25 @@ function part(t: Totals, weight: number, rest: Totals | null): Totals {
 
 /** Fake top customers (weights of the period's sales; they add up to 100). */
 const CUSTOMERS = [
-  { id: 103, name: 'عيادة النور', weight: 24 },
+  { id: 103, name: 'عيادة النور', weight: 20 },
   { id: 101, name: 'د. ليلى حداد', weight: 19 },
   { id: 107, name: 'مخبر الشفاء', weight: 17 },
   { id: 110, name: 'صيدلية الحياة', weight: 15 },
   { id: 104, name: 'مركز الابتسامة', weight: 13 },
   { id: 111, name: 'صيدلية الشام', weight: 8 },
   { id: 100, name: 'أحمد الخطيب', weight: 4 },
+  // v14: walk-in sales are one row with `customer_id: null` (Saleh's real answer, 25 Dec).
+  { id: null, name: 'زبون عابر', weight: 4 },
 ] as const;
 
 /** Fake sales per main category key (BF-41); weights add up to 100. */
 const CATEGORIES = [
-  { key: 'dental', name: 'أسنان', weight: 38 },
-  { key: 'human', name: 'بشري', weight: 21 },
-  { key: 'labs', name: 'مخابر', weight: 16 },
-  { key: 'pharmacists', name: 'صيادلة', weight: 11 },
-  { key: 'medical_devices', name: 'أجهزة طبية', weight: 9 },
-  { key: 'braces', name: 'مشدات', weight: 5 },
+  { id: 3, key: 'dental', name: 'أسنان', weight: 38 },
+  { id: 1, key: 'human', name: 'بشري', weight: 21 },
+  { id: 2, key: 'labs', name: 'مخابر', weight: 16 },
+  { id: 4, key: 'pharmacists', name: 'صيادلة', weight: 11 },
+  { id: 6, key: 'medical_devices', name: 'أجهزة طبية', weight: 9 },
+  { id: 5, key: 'braces', name: 'مشدات', weight: 5 },
 ] as const;
 
 function periodTotals(from: string, to: string, today: string): Totals {
@@ -251,10 +253,11 @@ export const reportsDb = {
       .slice(0, limit)
       .map(({ item, totals: t }) => ({ ...reportRow(t), customer_id: item.id, customer_name: item.name }));
   },
-  /** [fake-only] BF-41 `GET /reports/categories`: sales per main category key. */
+  /** v14 `GET /reports/categories`: sales per main category (BF-41 done). */
   categories(from: string, to: string, today: string) {
     return split(periodTotals(from, to, today), CATEGORIES).map(({ item, totals: t }) => ({
       ...reportRow(t),
+      category_id: item.id,
       category_key: item.key,
       category_name: item.name,
     }));
@@ -303,6 +306,10 @@ export const reportsDb = {
       const key = periodStart(day, group);
       periods.set(key, add(periods.get(key) ?? emptyTotals(), figures));
     }
-    return [...periods.entries()].map(([period, totals]) => ({ ...reportRow(totals), period }));
+    // v14 names a month "2026-12" (days and weeks by their first day, "2026-12-05").
+    return [...periods.entries()].map(([period, totals]) => ({
+      ...reportRow(totals),
+      period: group === 'month' ? period.slice(0, 7) : period,
+    }));
   },
 };

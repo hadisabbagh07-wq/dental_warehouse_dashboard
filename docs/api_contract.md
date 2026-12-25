@@ -457,7 +457,7 @@ Sorted by remaining, largest first (v12 sample). No customer type column.
 
 ## 9. Reports (super admin)
 
-Checked 2026-12-24: every v14 example response of the report endpoints the dashboard reads today parses with its zod schemas, except `sales-series` with `group=month` (`period` = `YYYY-MM`), which the dashboard asks for only on the fake API until PR I. v14 adds `units_without_cost` to report rows; it is shown in PR I wherever the server sends it.
+Checked 2026-12-24: every v14 example response of the report endpoints the dashboard reads today parses with its zod schemas, except `sales-series` with `group=month` (`period` = `YYYY-MM`) and the paged `stagnant-products`. Both are read in PR I. Checked again 2026-12-25 with a real `/reports/customers` answer: the walk-in row has `customer_id: null` (fixed in PR I) and `margin_percent` can be a whole number. v14 adds `units_without_cost` to report rows; the dashboard does not show it yet (zod drops it).
 
 All take `from`, `to` (`YYYY-MM-DD`, inclusive) unless noted. `ReportRow`:
 `{ invoices_count, units_sold, revenue, list_revenue, cost: MoneyPair, profit: { from_list_prices, from_price_adjustments, total: MoneyPair }, margin_percent }`
@@ -469,7 +469,7 @@ All take `from`, `to` (`YYYY-MM-DD`, inclusive) unless noted. `ReportRow`:
 
 ### `GET /reports/sales-series` [real] — Overview sales + profit chart, Reports page
 
-Query `from, to, group` (`day|week|month`, v14: week starts Saturday, `period` = its first day; month `period` = `YYYY-MM`; BF-07 done, wired in PR I). `data: Array<ReportRow & { period }>`; days without sales are omitted.
+Query `from, to, group` (`day|week|month`, v14: week starts Saturday, `period` = its first day; month `period` = `YYYY-MM`, read as its first day; BF-07 done, wired in PR I: week is the default grouping). `data: Array<ReportRow & { period }>`; days without sales are omitted.
 
 ### `GET /reports/top-products` [real] — Overview "الأكثر مبيعاً" (`sort=quantity`) / "الأكثر ربحاً" (`sort=profit`)
 
@@ -477,17 +477,17 @@ Query `from, to, sort, limit`. `data: Array<ReportRow & { product_id, product_na
 
 ### `GET /reports/stagnant-products` [real] (PR I) — Overview "منتجات راكدة"
 
-v14: query `days, page, per_page, category_key, category_id`; paged (`{ items, pagination }`), in stock, active, not sold for N days (or never sold and added before that), `stock_value` at cost. The dashboard's fake-only shape (`days, limit` → plain array) is replaced in PR I (BF-21 done).
+v14: query `days, page, per_page, category_key, category_id`; paged (`{ items, pagination }`), in stock, active, not sold for N days (or never sold and added before that), `stock_value` at cost. The dashboard sends `days, per_page` and reads `items[]`: `{ product_id, name, product_code, category_key|null, stock_quantity, stock_value: MoneyPair, cost_missing, last_sold_at|null, days_without_sale }` (BF-21 done, PR I).
 
 ### `GET /reports/sellers` [real] — Overview "أداء العمال هذا الشهر"
 
 `data: Array<ReportRow & { seller_id, seller_name, sales_share_percent }>` (v14: `sales_share_percent`, BF-05 done; price edits per seller come from `GET /reports/price-edits`, BF-06 done; both wired in PR I).
 
-### `GET /reports/customers` [real] — Reports page: top customers. Query `from, to, limit`. `data: Array<ReportRow & { customer_id, customer_name }>`.
+### `GET /reports/customers` [real] — Reports page: top customers. Query `from, to, limit`. `data: Array<ReportRow & { customer_id /* null = walk-in */, customer_name }>`.
 
 ### `GET /reports/categories` [real] (PR I) — Reports page "الفئات"
 
-Query `from, to`. Sales by main category (BF-41 done). Hidden on the real API (`capabilities.categoryReport`) until PR I checks its v14 shape.
+Query `from, to`. `data: Array<ReportRow & { category_id, category_key, category_name }>`. Sales by main category (BF-41 done), shown on the real API since PR I.
 
 ### `GET /reports/margin` [real] (PR I) — Margin, total and by main category
 
@@ -545,7 +545,6 @@ Query `from, to`. Only sales with a known cost; what was left out is in `exclude
 | `POST /invoices/{id}/revise`                 | line edits [real]: `POST /invoices/{id}/items`, `PATCH /invoices/{id}/items/{item}`, `PUT /invoices/{id}/prices`, `PATCH /invoices/{id}`; remove a line `DELETE /invoices/{id}/items/{item}` [fake-only] (handoff "Also open") |
 | `POST /invoices/{id}/payment-correction`     | `PATCH /invoices/{id}/payment-status` [real] `paid` / `unpaid` (+ [3], [11])                                                                                                                                                   |
 | `POST /users/{id}/password`                  | [fake-only], BF-20                                                                                                                                                                                                             |
-| `GET /reports/stagnant-products`             | [fake-only], BF-21                                                                                                                                                                                                             |
 | `GET /search`                                | dropped: header search uses `GET /products/search`, `GET /customers?search=`, `GET /invoices?search=`                                                                                                                          |
 | `POST /products/{id}` (`_method=PUT`, image) | [fake-only], BF-14                                                                                                                                                                                                             |
 
@@ -557,10 +556,9 @@ Query `from, to`. Only sales with a known cost; what was left out is in `exclude
 | ---------------------------------------------- | ------------------------------------------------------------------- | ------------------------------- |
 | Rate card "سعر الدولار اليوم" + "تعديل السعر"  | `GET /exchange-rates/current`, `POST /exchange-rates`               | real                            |
 | مبيعات اليوم / الأسبوع / الشهر, صافي ربح الشهر | `GET /reports/dashboard` (week and month ranges)                    | real                            |
-| Sales + profit chart, daily                    | `GET /reports/sales-series?group=day`                               | real                            |
-| … weekly / monthly                             | `group=week`, `group=month`                                         | **BF-07**                       |
+| Sales + profit chart (week by default)         | `GET /reports/sales-series?group=day\|week\|month`                  | real (v14)                      |
 | الأكثر مبيعاً / الأكثر ربحاً                     | `GET /reports/top-products?sort=quantity` / `sort=profit`           | real                            |
-| منتجات راكدة                                   | `GET /reports/stagnant-products`                                    | **BF-21**                       |
+| منتجات راكدة                                   | `GET /reports/stagnant-products`                                    | real (v14)                      |
 | تنبيهات المخزون + "فاتورة شراء"                | `GET /products?low_stock=1&per_page=4` (count = `pagination.total`) | real                            |
 | الديون total + debtor count                    | `GET /debts` → `summary`                                            | real                            |
 | Aging bar + 3 buckets                          | `GET /debts` → `summary.aging`                                      | **BF-22**                       |

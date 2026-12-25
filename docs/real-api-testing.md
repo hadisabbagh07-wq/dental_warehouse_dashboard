@@ -164,11 +164,11 @@ A server error must show the server's Arabic message, never a blank page.
 ### Overview (`/`)
 
 - KPI row (today / week / month / profit) → server totals in USD and SYP.
-- Sales chart → **14 days**, with no day/week/month switch (BF-07). The SYP/USD switch works.
+- Sales chart → grouped **by week** by default, with a day / week / month switch (v14, PR I). The SYP/USD switch works.
 - "سعر الدولار" card → the current rate. "السجل الكامل" opens `/exchange-rates`.
 - Rate history card → step line and latest changes; no "+N خلال 30 يوماً" (BF-09).
 - Best sellers / most profitable → this month's top products.
-- "منتجات راكدة" → "غير متاح بعد من الخادم." (BF-21).
+- "منتجات راكدة" → up to 4 products not sold for 60 days, each with "آخر بيع منذ N يوماً" from the server (v14, PR I).
 - Debts card → total and biggest debtors; no aging buckets (BF-22).
 - Workers → invoices and sales only; no share or price-edit columns (BF-05, BF-06).
 - Low stock → server list; "فاتورة شراء" opens the purchase form.
@@ -235,7 +235,7 @@ A server error must show the server's Arabic message, never a blank page.
 ### Reports (`/reports`, after PR #22 is merged)
 
 - Sales per day, by worker, by customer, top products, inventory at cost, open debts. Footer totals come from the server.
-- No weekly / monthly grouping (BF-07) and no categories tab (BF-41).
+- Day / week / month grouping and the "الفئات" tab (v14, PR I).
 - "طباعة التقرير" → the browser print preview without the sidebar, tabs or filters.
 
 ## 5. Fake-only features and how they look on the real API
@@ -248,10 +248,20 @@ A server error must show the server's Arabic message, never a blank page.
 | Delete an invoice line                      | handoff "Also open" | hidden                                |
 | Customer debt filter + column               | BF-37               | hidden                                |
 | Change a user's password                    | BF-20               | hidden                                |
-| Weekly / monthly sales totals               | BF-07               | hidden (days only)                    |
 | Worker share and price edits                | BF-05, BF-06        | columns hidden                        |
-| Stagnant products                           | BF-21               | "غير متاح بعد من الخادم." in the card |
 | Debt aging buckets                          | BF-22               | hidden                                |
 | Rate change over 30 days                    | BF-09               | hidden                                |
 
 The switches live in `src/app/capabilities.ts`. Turn a feature on there once the backend ships its follow-up.
+
+## PR I: reports on v14
+
+Check on the real API:
+
+1. `/reports` → "الزبائن": the list loads (no "وصل ردّ غير متوقع"), and walk-in sales show as one "زبون عابر" row.
+2. `/reports` → "المبيعات": switch day / week / month. Months show as month names, weeks start on Saturday.
+3. `/reports` → "الفئات": one row per main category, totals from the server.
+4. Overview → "منتجات راكدة": products with no sale for 60 days, or "لا توجد منتجات راكدة". The request is `GET /reports/stagnant-products?days=60&per_page=4`.
+5. If any report still says "وصل ردّ غير متوقع", the browser console shows `API: unexpected response for GET /reports/…: <field> (<code>)`. Send that line.
+
+Still fake-only after PR I: worker share and price-edit columns (v14 names it `sales_share_percent`; price edits are a separate `/reports/price-edits`), debt aging (`/reports/debt-aging`), rate change over 30 days (no `change` in v14).

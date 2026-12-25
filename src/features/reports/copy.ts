@@ -62,7 +62,6 @@ export const reportsCopy = {
     caption: 'المبيعات حسب الفئة الرئيسية',
     name: 'الفئة الرئيسية',
     empty: 'لا مبيعات في هذه الفترة.',
-    unavailable: 'تقرير الفئات يتوفر بعد تحديث الخادم.',
   },
   products: {
     caption: (byProfit: boolean) => (byProfit ? 'المنتجات الأكثر ربحاً' : 'المنتجات الأكثر مبيعاً'),

@@ -1,9 +1,10 @@
 import { http, type HttpHandler } from 'msw';
-import { toIsoDate } from '@/core/dates';
+import { daysSince, toIsoDate } from '@/core/dates';
 import { exchangeRatesDb } from '../db/exchange-rates';
 import { fakeProducts } from '../db/products';
 import { reportsDb, type SeriesGroup } from '../db/reports';
-import { cents, raw, toAmount } from '../money';
+import { pairOf } from '../ledger';
+import { cents, pairJson, raw, toAmount } from '../money';
 import { productJson } from './products';
 import { API, fail, ok } from './envelope';
 import { requireUser } from './session';
@@ -108,14 +109,15 @@ export const reportsHandlers: HttpHandler[] = [
     return ok(reportsDb.categories(period.from, period.to, today));
   }),
 
-  // Fake-only until BF-21.
+  // v14 shape (BF-21 done): paged, `days` (default 60) and `per_page`.
   http.get(`${API}/reports/stagnant-products`, ({ request }) => {
     const denied = requireUser(request);
     if (denied) return denied;
     const params = new URL(request.url).searchParams;
     const days = Number.parseInt(params.get('days') ?? '60', 10);
-    const limit = Number.parseInt(params.get('limit') ?? '10', 10);
-    const cutoff = Date.now() - days * 86_400_000;
+    const perPage = Number.parseInt(params.get('per_page') ?? '15', 10);
+    const now = Date.now();
+    const cutoff = now - days * 86_400_000;
     const stagnant = fakeProducts
       .filter((p) => p.last_sold_at === null || Date.parse(p.last_sold_at) < cutoff)
       .sort((a, b) =>
@@ -126,12 +128,29 @@ export const reportsHandlers: HttpHandler[] = [
             ? -1
             : a.last_sold_at.localeCompare(b.last_sold_at),
       )
-      .slice(0, limit)
-      .map((p) => ({
-        product: productJson(p),
-        stock_quantity: p.stock_quantity,
-        last_sold_at: p.last_sold_at,
-      }));
-    return ok(stagnant);
+      .map((p) => {
+        const json = productJson(p);
+        return {
+          product_id: p.id,
+          name: p.name,
+          product_code: p.product_code,
+          category_key: json.category_key,
+          stock_quantity: p.stock_quantity,
+          stock_value: pairJson(pairOf(cents(p.prices.cost) * BigInt(p.stock_quantity))),
+          cost_missing: json.cost_missing,
+          last_sold_at: p.last_sold_at,
+          // Calendar days in Damascus; never sold: counted from when the product was added (v14).
+          days_without_sale: daysSince(p.last_sold_at ?? json.created_at, new Date(now)),
+        };
+      });
+    return ok({
+      items: stagnant.slice(0, perPage),
+      pagination: {
+        current_page: 1,
+        last_page: Math.max(1, Math.ceil(stagnant.length / perPage)),
+        per_page: perPage,
+        total: stagnant.length,
+      },
+    });
   }),
 ];

@@ -1,9 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { transport } from '@/app/api';
-import { capabilities } from '@/app/capabilities';
 import { repos } from '@/app/repos';
 import { appRoutes } from '@/app/routes';
 import { thisMonth } from '@/core/dates';
@@ -41,11 +40,6 @@ const footer = (table: HTMLElement) => {
 };
 
 describe('Reports (Phase 9)', () => {
-  afterEach(() => {
-    capabilities.categoryReport = false;
-    capabilities.salesSeriesGroups = false;
-  });
-
   it('shows sales per day this month with the server total in the footer', async () => {
     const totals = watch('*/reports/dashboard');
     open('/reports');
@@ -56,12 +50,11 @@ describe('Reports (Phase 9)', () => {
     expect(within(footer(table)).getByText(formatUsd(dashboard.period.profit.total.usd))).toBeInTheDocument();
     expect(totals.at(-1)?.get('from')).toBe(month.from);
     expect(totals.at(-1)?.get('to')).toBe(month.to);
-    // Week / month grouping is fake-only (BF-07): not offered on the real API.
-    expect(screen.queryByRole('group', { name: copy.sales.group })).not.toBeInTheDocument();
+    // v14 groups by day (default), week or month (BF-07 done).
+    expect(screen.getByRole('group', { name: copy.sales.group })).toBeInTheDocument();
   });
 
-  it('groups by week when the server supports it', async () => {
-    capabilities.salesSeriesGroups = true;
+  it('groups by week', async () => {
     const series = watch('*/reports/sales-series');
     const user = userEvent.setup();
     open('/reports');
@@ -74,7 +67,6 @@ describe('Reports (Phase 9)', () => {
   });
 
   it('keeps the week labels on the week rows while the month rows load', async () => {
-    capabilities.salesSeriesGroups = true;
     const gate = { open: (): void => undefined };
     const monthHeld = new Promise((resolve) => {
       gate.open = () => {
@@ -153,18 +145,12 @@ describe('Reports (Phase 9)', () => {
     expect(products.at(-1)?.get('sort')).toBe('profit');
   });
 
-  it('hides the categories report until the server has it (BF-41)', async () => {
-    open('/reports/categories');
-    expect(await screen.findByText(copy.categories.unavailable)).toBeInTheDocument();
-    expect(tabs().queryByRole('link', { name: copy.page.categories })).not.toBeInTheDocument();
-  });
-
-  it('shows sales per main category on the fake API', async () => {
-    capabilities.categoryReport = true;
+  it('shows sales per main category (v14, BF-41 done), with its tab', async () => {
     open('/reports/categories');
     const table = await screen.findByRole('table', { name: copy.categories.caption });
     expect(within(table).getByRole('rowheader', { name: 'أسنان' })).toBeInTheDocument();
     expect(within(table).getAllByRole('row')).toHaveLength(1 + 6 + 1);
+    expect(tabs().getByRole('link', { name: copy.page.categories })).toBeInTheDocument();
   });
 
   it('values the stock at cost from the server', async () => {

@@ -72,7 +72,7 @@ export class HttpReportsRepo implements ReportsRepo {
   stagnantProducts(days: number, limit: number, signal?: AbortSignal) {
     return this.#client.get(reportEndpoints.stagnantProducts, {
       schema: stagnantProductsSchema,
-      params: { days, limit },
+      params: { days, per_page: limit },
       ...(signal ? { signal } : {}),
     });
   }

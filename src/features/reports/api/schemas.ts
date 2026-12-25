@@ -33,7 +33,19 @@ export const dashboardSchema = z.object({
   period: reportRowSchema.extend({ from: isoDate, to: isoDate }),
 });
 
-export const salesSeriesSchema = z.array(reportRowSchema.extend({ period: isoDate }));
+/**
+ * A sales-series period: a day or a week by its first day ("2026-12-05"), a month as v14 sends
+ * it ("2026-12"), read as its first day so every group keys the same way.
+ */
+const periodSchema = z.union([
+  isoDate,
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}$/)
+    .transform((month) => `${month}-01`),
+]);
+
+export const salesSeriesSchema = z.array(reportRowSchema.extend({ period: periodSchema }));
 
 export const topProductsSchema = z.array(
   reportRowSchema.extend({ product_id: intSchema, product_name: z.string() }),
@@ -49,24 +61,48 @@ export const sellersSchema = z.array(
   }),
 );
 
-/** `GET /reports/customers` (top customers by sales). */
+/** `GET /reports/customers` (top customers by sales). Walk-in sales: one row, `customer_id: null`. */
 export const customersReportSchema = z.array(
-  reportRowSchema.extend({ customer_id: intSchema, customer_name: z.string() }),
+  reportRowSchema.extend({ customer_id: intSchema.nullable(), customer_name: z.string() }),
 );
 
-/** BF-41 (fake-only): `GET /reports/categories`, sales per main category key. */
+/** `GET /reports/categories` (v14, BF-41 done): sales per main category. */
 export const categoriesReportSchema = z.array(
-  reportRowSchema.extend({ category_key: z.string().nullable(), category_name: z.string() }),
-);
-
-/** BF-21 (fake-only): products without a sale for N days. */
-export const stagnantProductsSchema = z.array(
-  z.object({
-    product: z.object({ id: intSchema, name: z.string(), product_code: z.string() }),
-    stock_quantity: intSchema,
-    last_sold_at: z.string().nullable(),
+  reportRowSchema.extend({
+    category_id: intSchema.optional(),
+    category_key: z.string().nullable(),
+    category_name: z.string(),
   }),
 );
+
+const paginationSchema = z.object({
+  current_page: intSchema,
+  last_page: intSchema,
+  per_page: intSchema,
+  total: intSchema,
+});
+
+/**
+ * `GET /reports/stagnant-products?days=&per_page=` (v14, BF-21 done): in stock, active, no sale
+ * for `days` (or never sold and added before that). `days_without_sale` and `stock_value` (at
+ * cost) come from the server.
+ */
+export const stagnantProductsSchema = z.object({
+  items: z.array(
+    z.object({
+      product_id: intSchema,
+      name: z.string(),
+      product_code: z.string(),
+      category_key: z.string().nullable(),
+      stock_quantity: intSchema,
+      stock_value: moneyPairSchema,
+      cost_missing: z.boolean(),
+      last_sold_at: z.string().nullable(),
+      days_without_sale: intSchema,
+    }),
+  ),
+  pagination: paginationSchema,
+});
 
 export type Sellers = z.infer<typeof sellersSchema>;
 export type TopProducts = z.infer<typeof topProductsSchema>;

@@ -28,9 +28,9 @@ async function shot(page: Page, name: string) {
 test.describe('real API today: fake-only features are hidden or say "غير متاح بعد من الخادم"', () => {
   test('overview', async ({ page, consoleErrors }) => {
     await signIn(page);
-    await expect(page.getByRole('heading', { name: 'منتجات راكدة' })).toBeVisible();
-    await expect(page.getByText('غير متاح بعد من الخادم.')).toBeVisible();
-    await expect(page.getByRole('group', { name: 'الفترة' })).toHaveCount(0);
+    // v14 (PR I): stagnant products and the day / week / month switch are real.
+    await expect(page.getByRole('list', { name: 'منتجات راكدة' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'الفترة' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'من مبيعات الشهر' })).toHaveCount(0);
     await expect(page.getByRole('columnheader', { name: 'تعديلات السعر' })).toHaveCount(0);
     await expect(page.getByText('عمر الديون')).toHaveCount(0);
