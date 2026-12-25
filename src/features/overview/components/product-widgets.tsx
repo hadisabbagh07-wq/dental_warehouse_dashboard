@@ -1,9 +1,5 @@
-import { capabilities } from '@/app/capabilities';
-import { Card, CardHeader } from '@/core/ui/card';
-import { cn } from '@/core/ui/cn';
-import { Unavailable } from '@/core/ui/unavailable';
 import { useMemo } from 'react';
-import { daysSince, thisMonth } from '@/core/dates';
+import { thisMonth } from '@/core/dates';
 import { formatPercent } from '@/core/money';
 import { twoInitials } from '@/core/utils/initial';
 import { Money } from '@/core/ui/money';
@@ -71,21 +67,8 @@ export function MostProfitableCard() {
   );
 }
 
-/** "منتجات راكدة": no sale for 60+ days (fake-only until BF-21: a short note on the real API). */
-export function StagnantProductsCard({ className }: { className?: string }) {
-  if (!capabilities.stagnantProducts) {
-    return (
-      <Card className={cn('flex flex-col gap-4', className)}>
-        <CardHeader title={copy.stagnantTitle} description={copy.stagnantSubtitle} />
-        <Unavailable />
-      </Card>
-    );
-  }
-  return <StagnantProductsList className={className} />;
-}
-
-function StagnantProductsList({ className }: { className?: string | undefined }) {
-  const now = useMemo(() => new Date(), []);
+/** "منتجات راكدة" (v14): no sale for 60+ days; the days and the list come from the server. */
+export function StagnantProductsCard({ className }: { className?: string | undefined }) {
   const query = useStagnantProducts(STAGNANT_DAYS, LIMIT);
   return (
     <ProductListCard
@@ -98,14 +81,10 @@ function StagnantProductsList({ className }: { className?: string | undefined })
       emptyText={copy.emptyStagnant}
       renderRow={(row, index) => (
         <ProductRow
-          key={row.product.id}
-          tile={<InitialsTile text={twoInitials(row.product.name)} index={index} neutral />}
-          name={row.product.name}
-          detail={
-            row.last_sold_at === null
-              ? copy.neverSold
-              : copy.lastSold(daysText(daysSince(row.last_sold_at, now)))
-          }
+          key={row.product_id}
+          tile={<InitialsTile text={twoInitials(row.name)} index={index} neutral />}
+          name={row.name}
+          detail={row.last_sold_at === null ? copy.neverSold : copy.lastSold(daysText(row.days_without_sale))}
           value={<span className="text-warning-text">{copy.inStock(row.stock_quantity)}</span>}
         />
       )}

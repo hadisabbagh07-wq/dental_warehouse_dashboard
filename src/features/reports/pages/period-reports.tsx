@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { capabilities } from '@/app/capabilities';
 import type { DateRange } from '@/core/dates';
 import { formatDate, formatMonthName } from '@/core/dates';
 import { Alert } from '@/core/ui/alert';
@@ -64,18 +63,16 @@ function SalesReport({ range }: { range: DateRange }) {
       filters={
         <>
           <RangeFilter />
-          {capabilities.salesSeriesGroups && (
-            <Segmented
-              label={copy.sales.group}
-              value={group}
-              onChange={setGroup}
-              options={[
-                { value: 'day', label: copy.sales.day },
-                { value: 'week', label: copy.sales.week },
-                { value: 'month', label: copy.sales.month },
-              ]}
-            />
-          )}
+          <Segmented
+            label={copy.sales.group}
+            value={group}
+            onChange={setGroup}
+            options={[
+              { value: 'day', label: copy.sales.day },
+              { value: 'week', label: copy.sales.week },
+              { value: 'month', label: copy.sales.month },
+            ]}
+          />
         </>
       }
     >
@@ -150,7 +147,7 @@ function CustomersReport({ range }: { range: DateRange }) {
             caption={copy.customers.caption}
             nameHeader={copy.customers.name}
             rows={(customers.data ?? []).map((row) => ({
-              key: String(row.customer_id),
+              key: row.customer_id === null ? 'walk-in' : String(row.customer_id),
               name: row.customer_name,
               row,
             }))}
@@ -163,7 +160,7 @@ function CustomersReport({ range }: { range: DateRange }) {
 }
 
 function CategoriesReport({ range }: { range: DateRange }) {
-  const categories = useCategoriesReport(range, capabilities.categoryReport);
+  const categories = useCategoriesReport(range);
   const totals = useDashboard(range);
   const queries = [categories, totals];
   return (
@@ -253,13 +250,6 @@ export function CustomersReportPage() {
   return <WithRange title={copy.customers.caption} render={(range) => <CustomersReport range={range} />} />;
 }
 export function CategoriesReportPage() {
-  if (!capabilities.categoryReport) {
-    return (
-      <ReportCard title={copy.categories.caption}>
-        <Alert tone="info">{copy.categories.unavailable}</Alert>
-      </ReportCard>
-    );
-  }
   return <WithRange title={copy.categories.caption} render={(range) => <CategoriesReport range={range} />} />;
 }
 export function ProductsReportPage() {

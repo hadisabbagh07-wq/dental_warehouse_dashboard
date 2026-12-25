@@ -1,9 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
-import { capabilities } from '@/app/capabilities';
 import { repos } from '@/app/repos';
 import { appRoutes } from '@/app/routes';
 import { thisMonth } from '@/core/dates';
@@ -28,10 +27,6 @@ async function list(title: string) {
 }
 
 describe('OverviewPage – product lists', () => {
-  beforeEach(() => {
-    capabilities.stagnantProducts = true;
-  });
-
   it('shows the four best sellers of the month with units and sales from the server', async () => {
     signIn();
     const rows = await repos.reports.topProducts(thisMonth(new Date()), 'quantity', 4);

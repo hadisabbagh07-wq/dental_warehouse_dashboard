@@ -37,11 +37,12 @@ export function useSellers(range: DateRange) {
   });
 }
 
-/** Products without a sale for `days` days (fake-only until BF-21). */
+/** `GET /reports/stagnant-products` (v14): products without a sale for `days` days. */
 export function useStagnantProducts(days: number, limit: number) {
   return useQuery({
     queryKey: reportKeys.stagnantProducts(days, limit),
     queryFn: ({ signal }) => repos.reports.stagnantProducts(days, limit, signal),
+    select: (page) => page.items,
   });
 }
 
@@ -53,12 +54,11 @@ export function useCustomersReport(range: DateRange, limit: number) {
   });
 }
 
-/** Fake-only until BF-41 (`capabilities.categoryReport`). */
-export function useCategoriesReport(range: DateRange, enabled: boolean) {
+/** `GET /reports/categories` (v14, BF-41 done). */
+export function useCategoriesReport(range: DateRange) {
   return useQuery({
     queryKey: reportKeys.categories(range),
     queryFn: ({ signal }) => repos.reports.categories(range, signal),
     placeholderData: keepPreviousData,
-    enabled,
   });
 }
