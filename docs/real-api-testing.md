@@ -265,3 +265,10 @@ Check on the real API:
 5. If any report still says "وصل ردّ غير متوقع", the browser console shows `API: unexpected response for GET /reports/…: <field> (<code>)`. Send that line.
 
 Still fake-only after PR I: worker share and price-edit columns (v14 names it `sales_share_percent`; price edits are a separate `/reports/price-edits`), debt aging (`/reports/debt-aging`), rate change over 30 days (no `change` in v14).
+
+## PR K: invoice history and cancel reason
+
+1. Open any final invoice that was never edited → "سجل العمليات" at the bottom says nothing has been cancelled, edited or voided yet.
+2. 🔴 On a **test** final invoice, change a quantity with a reason → "سجل العمليات" shows "تعديل الفاتورة", the reason, your name and the time (Damascus), newest first.
+3. 🔴 Cancel a **test** invoice with a reason (void its payments first if the server asks) → the top of the page shows "هذه الفاتورة ملغاة" with "سبب الإلغاء: …", who and when. "سجل العمليات" lists the cancel above the voided payments.
+4. An invoice cancelled by the mobile app shows the same, with that user's name.
