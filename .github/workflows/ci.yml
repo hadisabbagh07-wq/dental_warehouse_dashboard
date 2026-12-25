@@ -1,9 +1,12 @@
 name: CI
 
+# Saves Actions minutes (Saleh, 2026-12-25): docs-only changes run no CI at all.
 on:
   pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
 
 concurrency:
   # PRs: a new push cancels the older run. Pushes to main: one group per commit, never cancelled.
@@ -14,6 +17,33 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    # Decides whether the Playwright job runs: only when the app, the e2e suite, the packages or
+    # the e2e set-up changed. Plain git, no extra action.
+    name: what changed
+    runs-on: ubuntu-24.04
+    outputs:
+      e2e: ${{ steps.diff.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A new branch (no "before") or an unknown base: run everything.
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --name-only "$BASE" HEAD)
+          echo "$files"
+          if echo "$files" | grep -qE '^(src/|e2e/|package\.json$|package-lock\.json$|playwright\.config\.ts$|scripts/e2e\.sh$|\.github/workflows/ci\.yml$)'; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "e2e=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
     name: check.sh (static, unit, build, bundle)
     runs-on: ubuntu-24.04
@@ -34,6 +64,8 @@ jobs:
 
   e2e:
     name: e2e + a11y + visual (Playwright image)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble
@@ -62,7 +94,11 @@ jobs:
     # Production deploy to Cloudflare Pages (docs/deployment.md). Only for main, only after both
     # check jobs pass, and only once the repository variable DEPLOY_ENABLED is 'true'.
     name: deploy (Cloudflare Pages)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    # e2e may be skipped (nothing it covers changed); check must pass and e2e must not fail.
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.DEPLOY_ENABLED == 'true' && needs.check.result == 'success' &&
+      (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
     needs: [check, e2e]
     runs-on: ubuntu-24.04
     environment: production
