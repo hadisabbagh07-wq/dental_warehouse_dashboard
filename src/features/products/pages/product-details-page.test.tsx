@@ -43,6 +43,23 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     expect(screen.queryByText('وصل ردّ غير متوقع', { exact: false })).not.toBeInTheDocument();
   });
 
+  it('shows "غير محدد" for an unknown price and cost, never 0 (v14)', async () => {
+    const composite = productsDb.find(COMPOSITE);
+    if (!composite) throw new Error('fixture');
+    productsDb.update(COMPOSITE, { prices: { first: '0', second: composite.prices.second, cost: '0' } });
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'كومبوزيت ضوئي فيلتك Z350' })).toBeVisible();
+    const prices = screen.getByRole('heading', { name: copy.details.prices }).closest('section');
+    if (!prices) throw new Error('no prices card');
+    expect(prices).toHaveTextContent(`طبيب${copy.unknownPrice}`);
+    expect(prices).toHaveTextContent('طالب$34.00442,000 ل.س');
+    expect(prices).toHaveTextContent(`سعر التكلفة${copy.unknownPrice}`);
+    expect(prices).not.toHaveTextContent('$0.00');
+    // Until PR C, activation would resend the unknown price as 0: it says what to do instead.
+    await userEvent.setup().click(screen.getByRole('button', { name: copy.details.deactivate }));
+    expect(await screen.findByText(copy.details.toggleNeedsPrices)).toBeVisible();
+  });
+
   it('deactivates the product with a PUT that only changes is_active', async () => {
     let body: unknown;
     server.use(

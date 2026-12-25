@@ -86,6 +86,12 @@ The backend runs API v14 (Postman collection v14, 2026-12-24). Saleh runs these 
 - **🔴** Cancel a test invoice that has a payment → the server's message "على الفاتورة دفعات مسجّلة. أبطِل الدفعات أولاً (سوبر أدمن) ثم ألغِ الفاتورة." and the "إلغاء الدفعات" button.
 - Nothing else looks different: the new v14 fields are read but shown only from PR B on.
 
+### PR B: unknown prices show "غير محدد"
+
+- `/products`: a product the server lists with a missing price (for example one created without a second price, or imported from Al-Ameen without a cost) shows **"غير محدد"** in that price's place and in "سعر التكلفة", never "$0.00" or "0 ل.س".
+- Its product page shows "غير محدد" in the same tiles. "تعديل المنتج" opens with that price empty, not "0".
+- "إيقاف المنتج" / "تفعيل المنتج" on such a product says "أكمل الأسعار غير المحددة من «تعديل المنتج» أولاً…" until PR C (it would send the unknown price back as 0).
+
 ## 4. Checklist per page
 
 For each line: what to try → what you should see. **🔴** = changes real data (test records only). If something differs, note the page, what you did, and the Arabic message shown.

@@ -18,6 +18,7 @@ import { ErrorState } from '@/core/ui/states';
 import { useToast } from '@/core/ui/use-toast';
 import type { Product } from '../api/schemas';
 import { categoryPath } from '../components/category-path';
+import { hasUnknownPrice, knownPrice } from '../components/known-price';
 import { ActivePill, ProductThumb } from '../components/product-bits';
 import { activeToggleRequest } from '../components/product-form-schema';
 import { ProductNotFound } from '../components/product-not-found';
@@ -26,11 +27,14 @@ import { useDeleteProduct, useProduct, useUpdateProduct } from '../hooks/use-pro
 
 const copy = productsCopy.details;
 
-function PriceTile({ name, value }: { name: string; value: Product['prices']['first'] | undefined }) {
+/** `null` = the server doesn't know this price yet ("غير محدد"); `undefined` = not sent ("—"). */
+function PriceTile({ name, value }: { name: string; value: Product['prices']['first'] | null | undefined }) {
   return (
     <Tile className="flex flex-col gap-1">
       <p className="text-sm font-semibold text-muted">{name}</p>
-      {value ? (
+      {value === null ? (
+        <p className="text-2xl font-bold text-warning-text">{productsCopy.unknownPrice}</p>
+      ) : value ? (
         <>
           <p className="text-2xl font-bold text-ink">
             <Money value={value.usd} currency="usd" />
@@ -62,9 +66,9 @@ function ProductDetails({ product }: { product: Product }) {
       <Card className="desktop:col-span-2">
         <CardHeader title={copy.prices} />
         <div className="grid grid-cols-3 gap-4">
-          <PriceTile name={names.first} value={product.prices.first} />
-          <PriceTile name={names.second} value={product.prices.second} />
-          <PriceTile name={COST_PRICE_NAME} value={product.prices.cost} />
+          <PriceTile name={names.first} value={knownPrice(product, 'first')} />
+          <PriceTile name={names.second} value={knownPrice(product, 'second')} />
+          <PriceTile name={COST_PRICE_NAME} value={knownPrice(product, 'cost')} />
         </div>
       </Card>
       <Card>
@@ -165,7 +169,7 @@ export function ProductDetailsPage() {
     setActionError(null);
     const request = activeToggleRequest(p, !p.is_active);
     if (!request) {
-      setActionError(ar.api.invalidResponse);
+      setActionError(hasUnknownPrice(p) ? copy.toggleNeedsPrices : ar.api.invalidResponse);
       return;
     }
     try {

@@ -6,6 +6,12 @@ import { Pill } from '@/core/ui/pill';
 import { cn } from '@/core/ui/cn';
 import type { Product } from '../api/schemas';
 import { productsCopy } from '../copy';
+import { knownPrice } from './known-price';
+
+/** "غير محدد": a price the server doesn't know yet (amount 0), never shown as 0. */
+export function UnknownPrice() {
+  return <span className="font-semibold text-warning-text">{productsCopy.unknownPrice}</span>;
+}
 
 /** Product photo, or a package icon when there is none. Decorative: the name is next to it. */
 export function ProductThumb({ product, size = 'sm' }: { product: Product; size?: 'sm' | 'lg' }) {
@@ -24,25 +30,37 @@ export function SellingPrices({ product }: { product: Product }) {
   const names = priceNames(mainCategoryKey(product.category));
   return (
     <dl className="flex flex-col gap-1">
-      {(['first', 'second'] as const).map((tier) => (
-        <div key={tier} className="flex items-baseline gap-2">
-          <dt className="w-12 shrink-0 text-muted">{names[tier]}</dt>
-          <dd className="font-bold whitespace-nowrap text-ink">
-            <Money value={product.prices[tier].usd} currency="usd" />
-          </dd>
-          {/* SYP from desktop width up; at 1024 the table keeps USD only (details page has both). */}
-          <dd className="hidden whitespace-nowrap text-muted desktop:block">
-            <Money value={product.prices[tier].syp} currency="syp" />
-          </dd>
-        </div>
-      ))}
+      {(['first', 'second'] as const).map((tier) => {
+        const price = knownPrice(product, tier);
+        return (
+          <div key={tier} className="flex items-baseline gap-2">
+            <dt className="w-12 shrink-0 text-muted">{names[tier]}</dt>
+            {price ? (
+              <>
+                <dd className="font-bold whitespace-nowrap text-ink">
+                  <Money value={price.usd} currency="usd" />
+                </dd>
+                {/* SYP from desktop width up; at 1024 the table keeps USD only (details page has both). */}
+                <dd className="hidden whitespace-nowrap text-muted desktop:block">
+                  <Money value={price.syp} currency="syp" />
+                </dd>
+              </>
+            ) : (
+              <dd className="whitespace-nowrap">
+                <UnknownPrice />
+              </dd>
+            )}
+          </div>
+        );
+      })}
     </dl>
   );
 }
 
-/** "سعر التكلفة" (super admin only). Missing in a list response → "—" (BF-12). */
+/** "سعر التكلفة" (super admin only). Not known → "غير محدد"; not sent → "—". */
 export function CostPrice({ product }: { product: Product }) {
-  const cost = product.prices.cost;
+  const cost = knownPrice(product, 'cost');
+  if (cost === null) return <UnknownPrice />;
   if (!cost) return <span className="text-muted">{ar.common.none}</span>;
   return (
     <span className="flex flex-col whitespace-nowrap">

@@ -85,6 +85,17 @@ describe('ProductsPage (Phase 2a)', () => {
     expect(screen.queryByText('وصل ردّ غير متوقع', { exact: false })).not.toBeInTheDocument();
   });
 
+  it('shows "غير محدد" for prices the server does not know, never 0 (v14 missing_prices / cost_missing)', async () => {
+    const product = productsDb.all().find((p) => p.name === 'إبر تخدير 27G');
+    if (!product) throw new Error('no fake product');
+    productsDb.update(product.id, { prices: { first: product.prices.first, second: '0', cost: '0' } });
+    renderAsSuperAdmin('/products');
+    const row = await rowOf('إبر تخدير 27G');
+    expect(within(row).getAllByText(copy.unknownPrice)).toHaveLength(2); // second price + cost
+    expect(row).not.toHaveTextContent('$0.00');
+    expect(row).not.toHaveTextContent(/(^|[^\d,])0 ل\.س/);
+  });
+
   it('goes to the next page and keeps it in the URL', async () => {
     const user = userEvent.setup();
     const { router } = renderAsSuperAdmin('/products');

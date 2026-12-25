@@ -200,7 +200,8 @@ const catalogueRows: Row[] = [
     20,
     null,
   ],
-  ['شرائح مجهرية زجاجية', 'LAB-020', 'ميديكال', mainCategory(LABS), ['3.50', '4.20', '2.40'], 80, 10, null],
+  // v14: its second price is not known yet (0 + `missing_prices: ['second']`) → "غير محدد".
+  ['شرائح مجهرية زجاجية', 'LAB-020', 'ميديكال', mainCategory(LABS), ['3.50', '0', '2.40'], 80, 10, null],
   [
     'مشد ظهر طبي مقاس L',
     'BR-005',

@@ -107,4 +107,17 @@ describe('product form schema', () => {
     const withoutCost = { first: product.prices.first, second: product.prices.second };
     expect(activeToggleRequest({ ...product, prices: withoutCost }, true)).toBeNull();
   });
+
+  it('never turns an unknown price into "0" (v14 missing_prices / cost_missing)', () => {
+    const unknown: Product = {
+      ...product,
+      prices: { first: product.prices.first, second: pair('0', '0'), cost: pair('0', '0') },
+      missing_prices: ['second'],
+      cost_missing: true,
+    };
+    expect(productToForm(unknown)).toMatchObject({ first_price: '3.1', second_price: '', cost_price: '' });
+    // PUT would send the 0 back as a price: activation waits for the PATCH (PR C).
+    expect(activeToggleRequest(unknown, false)).toBeNull();
+    expect(activeToggleRequest({ ...product, missing_prices: ['first'] }, false)).toBeNull();
+  });
 });
