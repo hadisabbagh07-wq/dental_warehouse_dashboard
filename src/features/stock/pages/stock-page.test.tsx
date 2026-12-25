@@ -29,7 +29,7 @@ describe('StockPage (Phase 4a)', () => {
       expect(summary).toHaveTextContent('المنتجات18النشطة 17');
     });
     expect(summary).toHaveTextContent('مخزون منخفض5');
-    expect(summary).toHaveTextContent('قيمة المخزون بسعر التكلفة$5,043.3065,562,900 ل.س');
+    expect(summary).toHaveTextContent('قيمة المخزون بسعر التكلفة$5,043.30669,640 ل.س');
     const table = await screen.findByRole('table', { name: copy.page.tableCaption });
     const row = within(table).getByRole('row', { name: /كومبوزيت ضوئي فيلتك Z350/ });
     expect(row).toHaveTextContent('610منخفض');

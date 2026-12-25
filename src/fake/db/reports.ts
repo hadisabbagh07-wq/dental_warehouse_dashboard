@@ -1,5 +1,6 @@
 import {
   addPair,
+  FAKE_RATE,
   marginPercent,
   type MoneyPairMinor,
   pairJson,
@@ -12,9 +13,8 @@ import {
 /**
  * Fake sales figures. Every calendar day gets the same deterministic numbers (seeded by its
  * date), so any `from`/`to` works and screenshots never change. Fridays have no sales.
- * The fake server converts at a fixed 13,000 SYP per USD.
+ * The fake server converts at a fixed FAKE_RATE (133 SYP per USD).
  */
-const FAKE_RATE = 13_000n;
 
 interface DayFigures {
   invoices: number;

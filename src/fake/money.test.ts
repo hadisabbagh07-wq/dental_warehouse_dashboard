@@ -22,6 +22,13 @@ describe('fake money (bigint minor units)', () => {
 
   it('converts and computes margins like the server', () => {
     expect(usdToSyp(32692n, 13000n)).toBe(424996000n);
+    // v14: SYP is rounded to the nearest 10 pounds, 5 and above goes up.
+    expect(usdToSyp(900n, 133n)).toBe(120000n); // $9.00 → 1,197 → 1,200
+    expect(usdToSyp(240n, 133n)).toBe(32000n); // $2.40 → 319.20 → 320
+    expect(usdToSyp(3420n, 133n)).toBe(455000n); // $34.20 → 4,548.60 → 4,550
+    expect(usdToSyp(500n, 1n)).toBe(1000n); // 5 → 10 (half-up)
+    expect(usdToSyp(400n, 1n)).toBe(0n); // 4 → 0
+    expect(usdToSyp(-900n, 133n)).toBe(-120000n);
     expect(marginPercent(190308n, 906154n)).toBe('21.00');
     expect(marginPercent(1n, 3n)).toBe('33.33');
     expect(marginPercent(2n, 3n)).toBe('66.67');

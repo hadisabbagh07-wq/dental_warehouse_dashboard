@@ -2,11 +2,11 @@ import { http, type HttpHandler } from 'msw';
 import { isLowStock, productsDb } from '../db/products';
 import { type FakeStockMovement, stockMovementsDb } from '../db/stock-movements';
 import { authDb } from '../db/users';
-import { addPair, minorHalfUp, pairJson, usdToSyp, zeroPair } from '../money';
+import { addPair, FAKE_RATE, minorHalfUp, pairJson, usdToSyp, zeroPair } from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
-const RATE = 13_000n;
+const RATE = FAKE_RATE;
 const NOT_FOUND = 'المنتج غير موجود.';
 
 const timestamp = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00');

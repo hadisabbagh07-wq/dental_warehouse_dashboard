@@ -3,11 +3,11 @@ import { categoryById } from '../db/categories';
 import { type FakeProduct, type FakeProductImage, isLowStock, productsDb } from '../db/products';
 import { stockMovementsDb } from '../db/stock-movements';
 import { authDb } from '../db/users';
-import { minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp } from '../money';
+import { FAKE_RATE, minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp } from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
-const RATE = 13_000n;
+const RATE = FAKE_RATE;
 const pairMinor = (usd: string) => {
   const usdCents = minorHalfUp(usd);
   return { usd: usdCents, syp: usdToSyp(usdCents, RATE) };
@@ -24,14 +24,17 @@ function priceMinor(p: FakeProduct, slot: Slot) {
   return pairMinor(p.prices[slot]);
 }
 
-/** v14 `min_prices`: price × (100 − percent) / 100, half-up, per currency (fake server maths). */
+/** v14 `min_prices`: price × (100 − percent) / 100, half-up (fake server maths). */
 function minPrice(p: FakeProduct, slot: 'first' | 'second') {
   const percent = p.max_discount?.[slot] ?? null;
   if (percent === null) return null;
   const keep = 10_000n - minorHalfUp(percent); // percent × 100
   const price = priceMinor(p, slot);
   const cut = (minor: bigint) => (minor * keep + 5_000n) / 10_000n;
-  return pairJson({ usd: cut(price.usd), syp: cut(price.syp) });
+  // v14: SYP follows USD rounded to 10, except a product priced in SYP (its SYP stays exact).
+  const usd = cut(price.usd);
+  const syp = p.price_currency === 'syp' && p.syp_prices ? cut(price.syp) : usdToSyp(usd, RATE);
+  return pairJson({ usd, syp });
 }
 
 /** The product's category with its current names (categories can be renamed or moved). */
@@ -122,7 +125,7 @@ function validate(fields: Fields, existing: FakeProduct | null): Validated | Res
     const value = required(key, `${label} مطلوب.`);
     if (value !== '' && !PRICE.test(value)) errors[key] = [`${label} يجب أن يكون رقماً موجباً.`];
     if (errors[key]) return '0';
-    // The server converts SYP to USD at the current rate (fake: 13,000).
+    // The server converts SYP to USD at the current rate (fake: FAKE_RATE).
     const usdCents = currency === 'syp' ? sypToUsdCents(minorHalfUp(value), RATE) : minorHalfUp(value);
     return toAmount(usdCents);
   };

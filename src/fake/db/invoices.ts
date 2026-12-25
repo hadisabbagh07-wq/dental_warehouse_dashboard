@@ -4,7 +4,7 @@ import { fakeUsers } from './users';
 
 /**
  * Fake sale invoices (dev, e2e and tests only), docs/api_contract.md §7. Amounts are USD text with
- * 2 decimals; the handler derives SYP at 13,000 and every total (fakes may compute, CLAUDE.md).
+ * 2 decimals; the handler derives SYP at FAKE_RATE (133) and every total (fakes may compute, CLAUDE.md).
  * The seed does not move stock: the stock seed has its own sales. Edits in the dashboard do.
  */
 export type Tier = 'first' | 'second';

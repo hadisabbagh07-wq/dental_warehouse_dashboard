@@ -78,7 +78,7 @@ export function GalleryPage() {
           <div className="w-72 rounded-card border border-rate-border bg-rate-card p-5 text-on-primary shadow-rate">
             <p className="text-sm font-medium">سعر الدولار اليوم</p>
             <p className="mt-2 text-3xl font-bold tabular-nums">
-              <bdi>{formatRate(d('13000'))} ل.س</bdi>
+              <bdi>{formatRate(d('133'))} ل.س</bdi>
             </p>
             <Button variant="onRate" size="sm" className="mt-4">
               تعديل السعر

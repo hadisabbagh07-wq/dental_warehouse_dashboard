@@ -2,7 +2,7 @@ import { type FakeProductCategory, MAIN_CATEGORIES, mainCategory, subcategory } 
 
 /**
  * Fake products (dev, e2e and tests). Names and stock follow the Option B design. Prices use
- * the v12 shape (`first`/`second`/`cost`), in USD with SYP at 13,000. Dental: `first` = طبيب,
+ * the v12 shape (`first`/`second`/`cost`), in USD with SYP at FAKE_RATE (133). Dental: `first` = طبيب,
  * `second` = طالب, and the student price is the lower one (Saleh, 2026-12-22).
  */
 export interface FakeProductImage {
@@ -20,7 +20,7 @@ export interface FakeProduct {
   barcode: string | null;
   /** v12 shape: `key` is null on subcategories; the main key is on `parent`. */
   category: FakeProductCategory;
-  /** USD text; SYP is derived at 13,000 when serialised. */
+  /** USD text; SYP is derived at FAKE_RATE when serialised. */
   prices: { first: string; second: string; cost: string };
   stock_quantity: number;
   min_stock_alert: number;

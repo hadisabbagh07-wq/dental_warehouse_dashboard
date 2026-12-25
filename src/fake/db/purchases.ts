@@ -2,7 +2,7 @@ import { productsDb } from './products';
 
 /**
  * Fake purchase invoices (docs/api_contract.md §5). Amounts are USD text with 2 decimals; the
- * handlers derive SYP at 13,000 and every total (fakes may compute, real code never does).
+ * handlers derive SYP at FAKE_RATE (133) and every total (fakes may compute, real code never does).
  */
 export interface FakePurchaseLine {
   id: number;

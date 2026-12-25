@@ -1,13 +1,13 @@
 import { customerById } from './db/customers';
 import { type FakeInvoice, type FakeInvoicePayment, invoicesDb } from './db/invoices';
 import { fakeUsers } from './db/users';
-import { cents, marginPercent, pairJson, raw, toAmount, usdToSyp, zeroPair } from './money';
+import { cents, FAKE_RATE, marginPercent, pairJson, raw, toAmount, usdToSyp, zeroPair } from './money';
 
 /**
  * The fake server's books: invoice totals, payments, balances and debts, all worked out from the
  * invoices so every fake endpoint tells the same story. Fake only (CLAUDE.md: "Fakes may compute").
  */
-export const RATE = 13_000n;
+export const RATE = FAKE_RATE;
 const DAY_MS = 86_400_000;
 
 export const timestamp = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00');

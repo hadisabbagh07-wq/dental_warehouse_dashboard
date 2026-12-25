@@ -4,11 +4,21 @@ import { productsDb } from '../db/products';
 import { type FakePurchase, type FakePurchaseLine, purchasesDb } from '../db/purchases';
 import { stockMovementsDb } from '../db/stock-movements';
 import { authDb } from '../db/users';
-import { addPair, minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp, zeroPair } from '../money';
+import {
+  addPair,
+  FAKE_RATE,
+  minorHalfUp,
+  pairJson,
+  raw,
+  sypToUsdCents,
+  toAmount,
+  usdToSyp,
+  zeroPair,
+} from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
-const RATE = 13_000n;
+const RATE = FAKE_RATE;
 const NOT_FOUND = 'العنصر المطلوب غير موجود.';
 const STATUS_LABEL = { final: 'مُدخلة للمستودع', cancelled: 'ملغاة' } as const;
 const PRICE = /^\d{1,9}(\.\d{1,4})?$/;

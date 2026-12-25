@@ -95,7 +95,7 @@ describe('OverviewPage – exchange rate', () => {
   it('shows the current rate from the server', async () => {
     signIn();
     renderOverview();
-    expect(await screen.findByText('13,000 ل.س')).toBeInTheDocument();
+    expect(await screen.findByText('133 ل.س')).toBeInTheDocument();
   });
 
   it('validates the new rate before the review step', async () => {
@@ -118,13 +118,13 @@ describe('OverviewPage – exchange rate', () => {
       }),
     );
     const { user, dialog } = await openDialog();
-    await user.type(within(dialog).getByLabelText(rate.field), '13250');
+    await user.type(within(dialog).getByLabelText(rate.field), '135');
     await user.click(within(dialog).getByRole('button', { name: rate.review }));
-    expect(await within(dialog).findByRole('group', { name: rate.change('13,000', '13,250') })).toBeVisible();
+    expect(await within(dialog).findByRole('group', { name: rate.change('133', '135') })).toBeVisible();
     expect(dialog).toHaveAccessibleDescription(rate.confirmBody);
     expect(calls).toBe(0);
     await user.click(within(dialog).getByRole('button', { name: rate.back }));
-    expect(within(dialog).getByLabelText(rate.field)).toHaveValue('13250');
+    expect(within(dialog).getByLabelText(rate.field)).toHaveValue('135');
     expect(calls).toBe(0);
   });
 
