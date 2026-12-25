@@ -1,17 +1,18 @@
 import { useSearchParams } from 'react-router';
-import { capabilities } from '@/app/capabilities';
 import type { InvoiceFilters } from '../api/schemas';
 
 const STATUSES = ['all', 'final', 'replaced', 'cancelled'] as const;
-const PAYMENTS = ['all', 'paid', 'unpaid'] as const;
+const PAYMENTS = ['all', 'paid', 'unpaid', 'partial'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Filters live in the URL. Date range and payment status only where the server has them (BF-04). */
+/**
+ * Filters live in the URL. Payment status filters by v14 `payment_status` (paid | unpaid | partial).
+ * Filtering by partial is fine: D9 only forbids setting an invoice to partial.
+ */
 export function parseInvoiceFilters(params: URLSearchParams): InvoiceFilters {
   const page = Number.parseInt(params.get('page') ?? '1', 10);
-  const extra = capabilities.invoiceDateAndPaymentFilters;
-  const from = extra ? (params.get('from') ?? '') : '';
-  const to = extra ? (params.get('to') ?? '') : '';
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
   const seller = params.get('seller') ?? '';
   return {
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
@@ -21,7 +22,7 @@ export function parseInvoiceFilters(params: URLSearchParams): InvoiceFilters {
     from: DATE.test(from) ? from : '',
     to: DATE.test(to) ? to : '',
     status: STATUSES.find((status) => status === params.get('status')) ?? 'all',
-    payment: extra ? (PAYMENTS.find((payment) => payment === params.get('payment')) ?? 'all') : 'all',
+    payment: PAYMENTS.find((payment) => payment === params.get('payment')) ?? 'all',
   };
 }
 

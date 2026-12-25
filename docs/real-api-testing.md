@@ -199,7 +199,7 @@ A server error must show the server's Arabic message, never a blank page.
 
 ### Invoices (`/invoices`)
 
-- Filters: number, customer, seller, status. No date range or payment-status filter (BF-04).
+- Filters: number, customer, seller, status, date range and payment status (v14 `date_from`, `date_to`, `payment_status`).
 - Details: lines, totals, payments, returns. A replaced invoice links to its replacement.
 - No "حذف … من الفاتورة" on lines (line delete is fake-only).
 - **🔴** "تغيير حالة الدفع" paid ↔ unpaid (reason required).
@@ -240,18 +240,17 @@ A server error must show the server's Arabic message, never a blank page.
 
 ## 5. Fake-only features and how they look on the real API
 
-| Feature                                     | Follow-up           | On the real API                       |
-| ------------------------------------------- | ------------------- | ------------------------------------- |
-| Product status filter                       | BF-11               | hidden                                |
-| "بحاجة لإكمال" filter and counts            | BF-44               | hidden                                |
-| Change a product's image                    | BF-14               | "غير متاح بعد من الخادم." in the form |
-| Invoice date range + payment-status filters | BF-04               | hidden                                |
-| Delete an invoice line                      | handoff "Also open" | hidden                                |
-| Customer debt filter + column               | BF-37               | hidden                                |
-| Change a user's password                    | BF-20               | hidden                                |
-| Worker share and price edits                | BF-05, BF-06        | columns hidden                        |
-| Debt aging buckets                          | BF-22               | hidden                                |
-| Rate change over 30 days                    | BF-09               | hidden                                |
+| Feature                          | Follow-up           | On the real API                       |
+| -------------------------------- | ------------------- | ------------------------------------- |
+| Product status filter            | BF-11               | hidden                                |
+| "بحاجة لإكمال" filter and counts | BF-44               | hidden                                |
+| Change a product's image         | BF-14               | "غير متاح بعد من الخادم." in the form |
+| Delete an invoice line           | handoff "Also open" | hidden                                |
+| Customer debt filter + column    | BF-37               | hidden                                |
+| Change a user's password         | BF-20               | hidden                                |
+| Worker share and price edits     | BF-05, BF-06        | columns hidden                        |
+| Debt aging buckets               | BF-22               | hidden                                |
+| Rate change over 30 days         | BF-09               | hidden                                |
 
 The switches live in `src/app/capabilities.ts`. Turn a feature on there once the backend ships its follow-up.
 
@@ -281,3 +280,12 @@ On the real API nothing changes: the products page shows no "بحاجة لإكم
 1. `/products` → the chips "كل المنتجات", "بحاجة لإكمال (N)" and the six reasons, each with the server's count.
 2. Pick a reason → the request carries `needs_completion=1&reason=<reason>`, and the list and its total match the chip's count.
 3. Press the chosen chip again → every product, no `needs_completion` in the request.
+
+## Invoice list filters: date range and payment status
+
+Check on the real API:
+
+1. `/invoices` → "من تاريخ" and "إلى تاريخ" are shown. Pick a range → the request carries `date_from=YYYY-MM-DD&date_to=YYYY-MM-DD` (never `from` / `to`), and every row's date is inside it (both days included).
+2. "حالة الدفع" → "مدفوعة" sends `payment_status=paid`; "غير مدفوعة" sends `payment_status=unpaid` (nothing paid yet); "مدفوعة جزئياً" sends `payment_status=partial` and lists only debts paid in part. A "كل الديون" option waits for BF-46.
+3. Reload the page with the filters set → the same filters and results (they live in the URL as `from`, `to`, `payment`).
+4. "مسح الفلاتر" → every invoice again, with none of the three params.
