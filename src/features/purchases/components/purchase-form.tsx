@@ -5,13 +5,13 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { isApiError } from '@/core/api';
 import { toIsoDate } from '@/core/dates';
 import { ar } from '@/core/i18n/ar';
-import { priceNames } from '@/core/pricing';
 import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { Card, CardHeader, Tile } from '@/core/ui/card';
 import { CheckboxField } from '@/core/ui/checkbox-field';
 import { TextField } from '@/core/ui/field';
 import { Segmented } from '@/core/ui/segmented';
+import { usePriceNames } from '@/features/categories/hooks/use-price-names';
 import type { PurchaseRequest } from '../api/schemas';
 import { purchasesCopy } from '../copy';
 import { ProductPicker } from './product-picker';
@@ -35,6 +35,7 @@ interface PurchaseFormProps {
 
 /** فاتورة شراء جديدة: supplier, date, currency, cost update, lines. No totals: the server sends them. */
 export function PurchaseForm({ pending, onSubmit }: PurchaseFormProps) {
+  const priceNamesOf = usePriceNames();
   const [today] = useState(() => toIsoDate(new Date()));
   const [formError, setFormError] = useState<string | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -162,7 +163,7 @@ export function PurchaseForm({ pending, onSubmit }: PurchaseFormProps) {
         ) : (
           <ol className="flex flex-col gap-3">
             {lines.fields.map((line, index) => {
-              const names = priceNames(line.product.mainKey);
+              const names = priceNamesOf(line.product.category);
               const lineErrors = errors.lines?.[index];
               const at = <F extends 'quantity' | 'unit_cost' | 'first_price' | 'second_price'>(field: F) =>
                 `lines.${index}.${field}` as const;

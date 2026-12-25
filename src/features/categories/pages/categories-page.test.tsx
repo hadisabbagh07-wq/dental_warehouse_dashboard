@@ -49,7 +49,7 @@ function addEmptySubcategory() {
 const card = async (name: string) => screen.findByRole('region', { name });
 
 describe('CategoriesPage (Phase 3)', () => {
-  it('shows the six fixed main categories with their price names, counts and subcategories', async () => {
+  it('shows the main categories with their price names, counts and subcategories', async () => {
     renderAsSuperAdmin('/categories');
     const dental = await card('أسنان');
     expect(screen.getAllByRole('region')).toHaveLength(6);
@@ -65,18 +65,27 @@ describe('CategoriesPage (Phase 3)', () => {
       'أجهزة1نشطة',
     ]);
     expect(await card('مخابر')).toHaveTextContent('طبيبعموم');
-    // Main categories are fixed: no add or delete for them anywhere on the page.
-    expect(screen.queryByRole('button', { name: /إضافة فئة رئيسية|حذف أسنان/ })).toBeNull();
+    // v14: a main category with subcategories or products cannot be deleted (disabled, with the reason).
+    const remove = within(dental).getByRole('button', { name: copy.page.deleteMainLabel('أسنان') });
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    expect(remove).toHaveAccessibleDescription(copy.page.deleteMainBlocked);
+    expect(screen.getByRole('button', { name: copy.page.addMain })).toBeVisible();
   });
 
-  it('edits a main category: name, description, sort and active only (no parent_id)', async () => {
+  it('edits a main category: name, description, sort, active and both price names (no parent_id)', async () => {
     const put = captureBody('put', '*/categories/:id');
     const user = userEvent.setup();
     renderAsSuperAdmin('/categories');
     await user.click(within(await card('بشري')).getByRole('button', { name: copy.page.editMain }));
     const dialog = await screen.findByRole('dialog', { name: copy.form.editMainTitle('بشري') });
-    expect(dialog).toHaveTextContent('طبيب · عموم');
+    expect(within(dialog).getByLabelText(copy.form.firstLabel)).toHaveValue('طبيب');
+    expect(within(dialog).getByLabelText(copy.form.secondLabel)).toHaveValue('عموم');
     expect(within(dialog).queryByLabelText(copy.form.parent)).toBeNull();
+    const second = within(dialog).getByLabelText(copy.form.secondLabel);
+    await user.clear(second);
+    await user.click(within(dialog).getByRole('button', { name: copy.form.save }));
+    expect(await within(dialog).findByText(copy.form.secondLabelRequired)).toBeVisible();
+    await user.type(second, 'زبون');
     const name = within(dialog).getByLabelText(copy.form.name);
     await user.clear(name);
     await user.type(name, 'طب بشري');
@@ -88,7 +97,52 @@ describe('CategoriesPage (Phase 3)', () => {
       description: 'مستلزمات وأدوية الطب البشري',
       sort_order: 1,
       is_active: true,
+      first_price_label: 'طبيب',
+      second_price_label: 'زبون',
     });
+    expect(await card('طب بشري')).toHaveTextContent('اسما السعرينطبيبزبون');
+  });
+
+  it('adds a main category with both price names, which then name its prices', async () => {
+    const post = captureBody('post', '*/categories');
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/categories');
+    await card('بشري');
+    await user.click(screen.getByRole('button', { name: copy.page.addMain }));
+    const dialog = await screen.findByRole('dialog', { name: copy.form.newMainTitle });
+    await user.click(within(dialog).getByRole('button', { name: copy.form.createMain }));
+    expect(await within(dialog).findByText(copy.form.firstLabelRequired)).toBeVisible();
+    expect(within(dialog).getByText(copy.form.secondLabelRequired)).toBeVisible();
+    await user.type(within(dialog).getByLabelText(copy.form.name), 'تجميل');
+    await user.type(within(dialog).getByLabelText(copy.form.firstLabel), 'صالون');
+    await user.type(within(dialog).getByLabelText(copy.form.secondLabel), 'عموم');
+    await user.click(within(dialog).getByRole('button', { name: copy.form.createMain }));
+    const created = await card('تجميل');
+    expect(created).toHaveTextContent('اسما السعرينصالونعموم');
+    expect(post.body).toEqual({ name: 'تجميل', first_price_label: 'صالون', second_price_label: 'عموم' });
+    // Empty: it may be deleted.
+    await user.click(within(created).getByRole('button', { name: copy.page.deleteMainLabel('تجميل') }));
+    const confirm = await screen.findByRole('dialog', { name: copy.remove.title('تجميل') });
+    expect(confirm).toHaveTextContent(copy.remove.mainBody);
+    await user.click(within(confirm).getByRole('button', { name: copy.remove.confirm('تجميل') }));
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'تجميل' })).toBeNull();
+    });
+  });
+
+  it("shows the server's 403 when a main category may not be added", async () => {
+    const message = 'إضافة فئة رئيسية أو تغيير أسماء أسعارها للسوبر أدمن بس.';
+    server.use(http.post('*/categories', () => fail(403, 'forbidden', message)));
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/categories');
+    await card('بشري');
+    await user.click(screen.getByRole('button', { name: copy.page.addMain }));
+    const dialog = await screen.findByRole('dialog', { name: copy.form.newMainTitle });
+    await user.type(within(dialog).getByLabelText(copy.form.name), 'تجميل');
+    await user.type(within(dialog).getByLabelText(copy.form.firstLabel), 'صالون');
+    await user.type(within(dialog).getByLabelText(copy.form.secondLabel), 'عموم');
+    await user.click(within(dialog).getByRole('button', { name: copy.form.createMain }));
+    expect(await within(dialog).findByText(message)).toBeVisible();
   });
 
   it('adds a subcategory under its main category', async () => {

@@ -4,7 +4,7 @@ import { type FieldPath, useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router';
 import { isApiError } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
-import { COST_PRICE_NAME, priceNames } from '@/core/pricing';
+import { COST_PRICE_NAME, resolvePriceNames } from '@/core/pricing';
 import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { buttonVariants } from '@/core/ui/button-variants';
@@ -78,8 +78,8 @@ export function ProductForm(props: ProductFormProps) {
   const defaults = product ? productToForm(product) : emptyProductForm;
   const [mainId, setMainId] = useState(defaults.main_category_id);
   const main = categories.find((c) => String(c.id) === mainId);
-  // A new main category (v14, key null) brings its own price names.
-  const names = priceNames(main?.key);
+  // v14: the main category's own price names win; the key table is only a fallback.
+  const names = resolvePriceNames(main, main?.key);
   const optional = unknownFields(product);
   const schema = productFormSchema(
     { first: names.first, second: names.second, cost: COST_PRICE_NAME },

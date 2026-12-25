@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { isApiError } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
-import { priceNames } from '@/core/pricing';
 import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { CheckboxField } from '@/core/ui/checkbox-field';
@@ -13,12 +12,13 @@ import { SelectField } from '@/core/ui/select-field';
 import { useToast } from '@/core/ui/use-toast';
 import type { MainCategory, Subcategory } from '../api/schemas';
 import { categoriesCopy } from '../copy';
-import { useCreateSubcategory, useUpdateCategory } from '../hooks/use-category-mutations';
+import { useCreateCategory, useUpdateCategory } from '../hooks/use-category-mutations';
 import {
   type CategoryFormInput,
   type CategoryFormOutput,
   categoryFormSchema,
   categoryToForm,
+  emptyMainCategoryForm,
   emptySubcategoryForm,
   formToCreate,
   formToUpdate,
@@ -26,23 +26,34 @@ import {
 
 const copy = categoriesCopy.form;
 
-/** What the dialog edits: a main category, a new subcategory, or an existing subcategory. */
+/** What the dialog edits: a main category (new or existing), or a subcategory (new or existing). */
 export type CategoryTarget =
+  | { kind: 'new-main' }
   | { kind: 'main'; category: MainCategory }
   | { kind: 'new-sub'; parent: MainCategory }
   | { kind: 'edit-sub'; category: Subcategory; parent: MainCategory };
 
-const FIELDS = ['name', 'description', 'sort_order', 'parent_id', 'is_active'] as const;
+const FIELDS = [
+  'name',
+  'description',
+  'sort_order',
+  'parent_id',
+  'is_active',
+  'first_price_label',
+  'second_price_label',
+] as const;
 type Field = (typeof FIELDS)[number];
 const isField = (key: string): key is Field => (FIELDS as readonly string[]).includes(key);
 
 function title(target: CategoryTarget) {
+  if (target.kind === 'new-main') return copy.newMainTitle;
   if (target.kind === 'main') return copy.editMainTitle(target.category.name);
   if (target.kind === 'new-sub') return copy.newSubTitle(target.parent.name);
   return copy.editSubTitle(target.category.name);
 }
 
 function defaults(target: CategoryTarget): CategoryFormInput {
+  if (target.kind === 'new-main') return emptyMainCategoryForm;
   if (target.kind === 'main') return categoryToForm(target.category, null);
   if (target.kind === 'new-sub') return emptySubcategoryForm(target.parent.id);
   return categoryToForm(target.category, target.parent.id);
@@ -56,13 +67,14 @@ interface CategoryFormProps {
 }
 
 function CategoryForm({ target, mains, onDone, onPendingChange }: CategoryFormProps) {
-  const create = useCreateSubcategory();
+  const create = useCreateCategory();
   const update = useUpdateCategory();
   const toast = useToast();
   const [formError, setFormError] = useState<string | null>(null);
-  const mode = target.kind === 'new-sub' ? 'create' : 'edit';
+  const mode = target.kind === 'new-sub' || target.kind === 'new-main' ? 'create' : 'edit';
+  const isMain = target.kind === 'main' || target.kind === 'new-main';
   const form = useForm<CategoryFormInput, unknown, CategoryFormOutput>({
-    resolver: zodResolver(categoryFormSchema(mode)),
+    resolver: zodResolver(categoryFormSchema(mode, isMain ? 'main' : 'sub')),
     mode: 'onTouched',
     defaultValues: defaults(target),
   });
@@ -74,11 +86,11 @@ function CategoryForm({ target, mains, onDone, onPendingChange }: CategoryFormPr
     onPendingChange(true);
     try {
       const { message } =
-        target.kind === 'new-sub'
+        target.kind === 'new-sub' || target.kind === 'new-main'
           ? await create.mutateAsync(formToCreate(values))
           : await update.mutateAsync({
               id: target.category.id,
-              request: formToUpdate(values, target.kind === 'main' ? 'main' : 'sub'),
+              request: formToUpdate(values, isMain ? 'main' : 'sub'),
             });
       toast.success(message);
       onDone();
@@ -107,22 +119,36 @@ function CategoryForm({ target, mains, onDone, onPendingChange }: CategoryFormPr
     }
   });
 
-  const names = target.kind === 'main' ? priceNames(target.category.key) : null;
-
   return (
     <form className="flex flex-col gap-4" noValidate onSubmit={(event) => void submit(event)}>
       {formError !== null && <Alert tone="danger">{formError}</Alert>}
-      {names && (
-        <Alert tone="info">
-          {copy.mainFixed} {categoriesCopy.page.priceNames}: {names.first} · {names.second}
-        </Alert>
-      )}
       <TextField
         label={copy.name}
         autoComplete="off"
         error={errors.name?.message}
         {...form.register('name')}
       />
+      {isMain && (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-1 text-sm text-muted">
+            {target.kind === 'new-main' ? copy.labelsHint : copy.labelsChangeHint}
+          </legend>
+          <div className="grid grid-cols-2 gap-3">
+            <TextField
+              label={copy.firstLabel}
+              autoComplete="off"
+              error={errors.first_price_label?.message}
+              {...form.register('first_price_label')}
+            />
+            <TextField
+              label={copy.secondLabel}
+              autoComplete="off"
+              error={errors.second_price_label?.message}
+              {...form.register('second_price_label')}
+            />
+          </div>
+        </fieldset>
+      )}
       {target.kind === 'edit-sub' && (
         <SelectField
           label={copy.parent}
@@ -154,11 +180,16 @@ function CategoryForm({ target, mains, onDone, onPendingChange }: CategoryFormPr
           {ar.common.cancel}
         </Button>
         <Button type="submit" loading={pending}>
-          {mode === 'create' ? copy.create : copy.save}
+          {target.kind === 'new-main' ? copy.createMain : mode === 'create' ? copy.create : copy.save}
         </Button>
       </div>
     </form>
   );
+}
+
+function targetKey(target: CategoryTarget) {
+  if (target.kind === 'new-main') return 'new-main';
+  return `${target.kind}-${String(target.kind === 'new-sub' ? target.parent.id : target.category.id)}`;
 }
 
 interface CategoryDialogProps {
@@ -167,7 +198,7 @@ interface CategoryDialogProps {
   onClose: () => void;
 }
 
-/** Edit a main category (name, description, sort, active) or create / edit a subcategory. */
+/** Create / edit a main category (with its two price names) or a subcategory. */
 export function CategoryDialog({ target, mains, onClose }: CategoryDialogProps) {
   const [pending, setPending] = useState(false);
   // The title stays while the dialog closes.
@@ -185,7 +216,7 @@ export function CategoryDialog({ target, mains, onClose }: CategoryDialogProps) 
     >
       {target && (
         <CategoryForm
-          key={`${target.kind}-${String(target.kind === 'new-sub' ? target.parent.id : target.category.id)}`}
+          key={targetKey(target)}
           target={target}
           mains={mains}
           onDone={onClose}

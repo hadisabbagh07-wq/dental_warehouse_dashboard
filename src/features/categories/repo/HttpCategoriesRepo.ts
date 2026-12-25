@@ -6,8 +6,8 @@ import {
   categorySchema,
   categoryTreeSchema,
   categoryUpdateSchema,
-  type SubcategoryCreateRequest,
-  subcategoryCreateSchema,
+  type CategoryCreateRequest,
+  categoryCreateSchema,
 } from '../api/schemas';
 import type { CategoriesRepo } from './CategoriesRepo';
 
@@ -26,10 +26,10 @@ export class HttpCategoriesRepo implements CategoriesRepo {
     });
   }
 
-  create(request: SubcategoryCreateRequest) {
+  create(request: CategoryCreateRequest) {
     return this.#client.postWithMessage(categoryEndpoints.create, {
       schema: categorySchema,
-      body: subcategoryCreateSchema.parse(request),
+      body: categoryCreateSchema.parse(request),
     });
   }
 

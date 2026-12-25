@@ -4,6 +4,7 @@ import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
 import { appRoutes } from '@/app/routes';
+import { categoriesDb } from '@/fake/db/categories';
 import { productsDb } from '@/fake/db/products';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { fail } from '@/fake/handlers/envelope';
@@ -70,6 +71,28 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     // 38.00 − 10 % = 34.20 (fake server).
     expect(card).toHaveTextContent('طبيب$34.20444,600 ل.س' + copy.details.maxDiscount('10'));
     expect(card).toHaveTextContent('طالب' + copy.details.noLimit);
+  });
+
+  it('shows one line "لا يوجد حد للخصم" when neither price has a max discount', async () => {
+    productsDb.update(COMPOSITE, { max_discount: { first: null, second: null } });
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    const heading = await screen.findByRole('heading', { name: copy.details.minPrices });
+    const card = heading.closest('section');
+    if (!card) throw new Error('no prices card');
+    expect(card).toHaveTextContent(copy.details.minPrices + copy.details.noLimitAtAll);
+    expect(card).not.toHaveTextContent(copy.details.noLimit);
+    expect(card).not.toHaveTextContent(copy.details.minPricesHint);
+  });
+
+  it("names the prices with the main category's own labels when the server sets them (v14)", async () => {
+    categoriesDb.update(3, { first_price_label: 'عيادة', second_price_label: 'جامعة' });
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    const heading = await screen.findByRole('heading', { name: copy.details.minPrices });
+    const card = heading.closest('section');
+    if (!card) throw new Error('no prices card');
+    expect(await within(card).findAllByText('عيادة')).not.toHaveLength(0);
+    expect(card).toHaveTextContent('جامعة');
+    expect(card).not.toHaveTextContent('طالب');
   });
 
   it('deactivates the product with a PATCH that sends is_active only (v14)', async () => {

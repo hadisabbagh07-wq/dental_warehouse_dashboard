@@ -1,6 +1,6 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useId } from 'react';
-import { priceNames } from '@/core/pricing';
+import { resolvePriceNames } from '@/core/pricing';
 import { Button } from '@/core/ui/button';
 import { Card } from '@/core/ui/card';
 import { Pill } from '@/core/ui/pill';
@@ -21,21 +21,25 @@ export function ActivePill({ active }: { active: boolean }) {
 interface MainCategoryCardProps {
   category: MainCategory;
   onEdit: () => void;
+  onDelete: () => void;
   onAddSub: () => void;
   onEditSub: (sub: Subcategory) => void;
   onDeleteSub: (sub: Subcategory) => void;
 }
 
-/** One fixed main category: its two price names, product count and its subcategories. */
+/** One main category: its two price names (server labels win), product count and subcategories. */
 export function MainCategoryCard({
   category,
   onEdit,
+  onDelete,
   onAddSub,
   onEditSub,
   onDeleteSub,
 }: MainCategoryCardProps) {
   const headingId = useId();
-  const names = priceNames(category.key);
+  const names = resolvePriceNames(category, category.key);
+  // v14: a main category can go only once it is empty; the server checks again (422).
+  const deletable = category.subcategories.length === 0 && category.products_count === 0;
   return (
     <Card aria-labelledby={headingId} className="flex flex-col gap-4">
       <header className="flex items-start justify-between gap-4">
@@ -48,10 +52,38 @@ export function MainCategoryCard({
           </div>
           {category.description !== null && <p className="text-sm text-muted">{category.description}</p>}
         </div>
-        <Button variant="secondary" size="sm" aria-describedby={headingId} onClick={onEdit}>
-          <Pencil className="size-4" aria-hidden="true" />
-          {copy.editMain}
-        </Button>
+        <span className="flex shrink-0 gap-2">
+          {deletable ? (
+            <Button
+              variant="ghost"
+              size="iconSm"
+              className="text-danger-text hover:bg-danger-tint"
+              aria-label={copy.deleteMainLabel(category.name)}
+              onClick={onDelete}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+            </Button>
+          ) : (
+            <Tooltip text={copy.deleteMainBlocked}>
+              {(describedBy) => (
+                <Button
+                  variant="ghost"
+                  size="iconSm"
+                  className="text-muted hover:bg-transparent aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+                  aria-label={copy.deleteMainLabel(category.name)}
+                  aria-disabled="true"
+                  aria-describedby={describedBy}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </Button>
+              )}
+            </Tooltip>
+          )}
+          <Button variant="secondary" size="sm" aria-describedby={headingId} onClick={onEdit}>
+            <Pencil className="size-4" aria-hidden="true" />
+            {copy.editMain}
+          </Button>
+        </span>
       </header>
       <dl className="flex flex-wrap items-center gap-2 text-sm">
         <dt className="text-muted">{copy.priceNames}</dt>
