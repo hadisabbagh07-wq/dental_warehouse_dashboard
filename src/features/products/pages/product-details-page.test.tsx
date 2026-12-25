@@ -141,7 +141,11 @@ describe('ProductDetailsPage (Phase 2b)', () => {
 describe('Product photos (v14)', () => {
   const photos = copy.photos;
   const png = (name: string) => new File(['png'], name, { type: 'image/png' });
-  const photoAlts = () => screen.getAllByRole('img').map((img) => img.getAttribute('alt'));
+  // Page content only: the sidebar has the SAHLI logo image too.
+  const photoAlts = () =>
+    within(screen.getByRole('main'))
+      .getAllByRole('img')
+      .map((img) => img.getAttribute('alt'));
 
   it('adds photos after the current ones; the first becomes the main photo', async () => {
     let form = null as FormData | null;

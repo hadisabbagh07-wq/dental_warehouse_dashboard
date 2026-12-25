@@ -123,5 +123,19 @@ describe('AppShell', () => {
     await waitFor(() => {
       expect(document.title).toBe(`${ar.nav.customers} · ${ar.app.title}`);
     });
+    expect(document.title).toBe('الزبائن · ساحلي');
+  });
+
+  it('shows the SAHLI logo and name in the sidebar', async () => {
+    signIn();
+    renderApp('/');
+    const sidebar = (await screen.findByRole('navigation', { name: ar.nav.label })).closest('aside');
+    if (!sidebar) throw new Error('no sidebar');
+    expect(within(sidebar).getByRole('img', { name: 'ساحلي' })).toHaveAttribute(
+      'src',
+      // Vite inlines the small SVG as a data: URI (allowed by the CSP img-src).
+      expect.stringContaining('%23FFFFFF'),
+    );
+    expect(within(sidebar).getByText('ساحلي', { selector: 'p' })).toBeInTheDocument();
   });
 });

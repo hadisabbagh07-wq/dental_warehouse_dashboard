@@ -1,6 +1,7 @@
 /** Arabic copy of the auth feature. */
 export const authCopy = {
-  brandTitle: 'مستودع الأسنان',
+  brandTitle: 'ساحلي',
+  logoAlt: 'ساحلي',
   brandSubtitle: 'لوحة التحكم',
   panelTitle: 'لوحة المدير العام',
   panelBody: 'تابع المبيعات والأرباح والمخزون والديون في مكان واحد.',

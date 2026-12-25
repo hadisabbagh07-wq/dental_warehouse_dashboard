@@ -21,6 +21,18 @@ async function fillAndSubmit(email: string, password: string) {
 }
 
 describe('LoginPage', () => {
+  it('shows the blue SAHLI logo above the form, named for screen readers', async () => {
+    renderAuth('/login');
+    // Two marks: blue for the light theme, white (hidden by CSS) for the dark theme.
+    const logos = await screen.findAllByRole('img', { name: authCopy.logoAlt });
+    expect(authCopy.logoAlt).toBe('ساحلي');
+    expect(logos.map((logo) => logo.getAttribute('src') ?? '')).toEqual([
+      expect.stringContaining('%231D4ED8'),
+      expect.stringContaining('%23FFFFFF'),
+    ]);
+    expect(logos[1]).toHaveClass('hidden', 'dark:block');
+  });
+
   it('shows field errors on an empty submit, without calling the server', async () => {
     let calls = 0;
     server.events.on('request:start', () => {

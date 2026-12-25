@@ -1,4 +1,5 @@
-import { LogOut, Package } from 'lucide-react';
+import { LogOut } from 'lucide-react';
+import markWhite from '@/assets/brand/sahli-mark-white.svg';
 import { NavLink, useNavigate } from 'react-router';
 import { ar } from '@/core/i18n/ar';
 import { Button } from '@/core/ui/button';
@@ -15,9 +16,7 @@ export function Sidebar() {
     <aside className="sticky top-0 h-dvh shrink-0 p-shell print:hidden">
       <div className="flex h-full w-60 flex-col gap-6 overflow-y-auto rounded-sidebar bg-sidebar p-4 text-sidebar-ink">
         <div className="flex items-center gap-3 px-2 pt-2">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary">
-            <Package className="size-5" aria-hidden="true" />
-          </span>
+          <img src={markWhite} alt={ar.app.logoAlt} className="h-10 w-auto shrink-0" />
           <div>
             <p className="text-md font-bold">{ar.app.title}</p>
             <p className="text-sm text-sidebar-muted">{ar.app.subtitle}</p>

@@ -1,10 +1,12 @@
 import { connectionProblem } from '@/app/connection';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, Package } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { transport } from '@/app/api';
+import markBlue from '@/assets/brand/sahli-mark-blue.svg';
+import markWhite from '@/assets/brand/sahli-mark-white.svg';
 import { isApiError } from '@/core/api';
 import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
@@ -80,9 +82,8 @@ export function LoginPage() {
       <div className="grid w-full max-w-4xl grid-cols-2 overflow-hidden rounded-sidebar border border-border bg-surface">
         <section className="flex flex-col justify-between gap-8 bg-sidebar p-8 text-sidebar-ink">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-control bg-primary">
-              <Package className="size-5" aria-hidden="true" />
-            </span>
+            {/* Decorative: the brand name is written right beside it. */}
+            <img src={markWhite} alt="" className="h-10 w-auto shrink-0" />
             <div>
               <p className="text-md font-bold">{authCopy.brandTitle}</p>
               <p className="text-sm text-sidebar-muted">{authCopy.brandSubtitle}</p>
@@ -97,6 +98,13 @@ export function LoginPage() {
 
         <section className="flex flex-col gap-6 p-8">
           <header className="flex flex-col gap-2">
+            {/* The logo blue (#1D4ED8) is too dark on the dark theme's surface: the white mark there. */}
+            <img src={markBlue} alt={authCopy.logoAlt} className="mb-4 h-12 w-auto self-start dark:hidden" />
+            <img
+              src={markWhite}
+              alt={authCopy.logoAlt}
+              className="mb-4 hidden h-12 w-auto self-start dark:block"
+            />
             <h1 className="text-2xl font-bold text-ink">{authCopy.title}</h1>
             <p className="text-md text-muted">{authCopy.subtitle}</p>
           </header>
