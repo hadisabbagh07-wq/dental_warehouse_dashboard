@@ -26,6 +26,7 @@ describe('products filters', () => {
       manufacturer: '',
       lowStock: true,
       active: 'all',
+      needs: '',
     });
     expect(hasActiveFilters(filters)).toBe(true);
     expect(hasActiveFilters(parseProductFilters(new URLSearchParams('page=3')))).toBe(false);

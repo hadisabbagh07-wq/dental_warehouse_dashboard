@@ -1,10 +1,12 @@
 import { useSearchParams } from 'react-router';
 import { capabilities } from '@/app/capabilities';
-import type { ProductFilters } from '../api/schemas';
+import { NEEDS_REASONS, type ProductFilters } from '../api/schemas';
+
+const NEEDS = ['any', ...NEEDS_REASONS] as const;
 
 const ACTIVE = ['all', 'active', 'inactive'] as const;
 
-/** Filters live in the URL (shareable, back button works): q, key, sub, maker, low, active, page. */
+/** Filters live in the URL (shareable, back button works): q, key, sub, maker, low, active, needs, page. */
 export function parseProductFilters(params: URLSearchParams): ProductFilters {
   const page = Number.parseInt(params.get('page') ?? '1', 10);
   const sub = Number.parseInt(params.get('sub') ?? '', 10);
@@ -18,6 +20,8 @@ export function parseProductFilters(params: URLSearchParams): ProductFilters {
     lowStock: params.get('low') === '1',
     // Ignored (never sent) while the real API has no status filter (BF-11).
     active: capabilities.productStatusFilter ? (ACTIVE.find((value) => value === active) ?? 'all') : 'all',
+    // Ignored (never sent) while the real API has no "بحاجة لإكمال" filter (BF-44).
+    needs: capabilities.needsCompletion ? (NEEDS.find((value) => value === params.get('needs')) ?? '') : '',
   };
 }
 
@@ -29,6 +33,7 @@ function toSearchParams(filters: ProductFilters): URLSearchParams {
   if (filters.manufacturer !== '') params.set('maker', filters.manufacturer);
   if (filters.lowStock) params.set('low', '1');
   if (filters.active !== 'all') params.set('active', filters.active);
+  if (filters.needs !== '') params.set('needs', filters.needs);
   if (filters.page > 1) params.set('page', String(filters.page));
   return params;
 }
@@ -39,7 +44,8 @@ export const hasActiveFilters = (f: ProductFilters) =>
   f.subcategoryId !== null ||
   f.manufacturer !== '' ||
   f.lowStock ||
-  f.active !== 'all';
+  f.active !== 'all' ||
+  f.needs !== '';
 
 export function useProductFilters() {
   const [params, setParams] = useSearchParams();

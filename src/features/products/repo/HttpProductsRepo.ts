@@ -31,6 +31,11 @@ export function productListParams(filters: ProductFilters): Record<string, strin
   if (filters.lowStock) params['low_stock'] = 1;
   // Fake-only until BF-11 (the real API ignores it today).
   if (filters.active !== 'all') params['is_active'] = filters.active === 'active' ? 1 : 0;
+  // BF-44 target, sent only on the fake API (the state never holds it otherwise).
+  if (filters.needs !== '') {
+    params['needs_completion'] = 1;
+    if (filters.needs !== 'any') params['reason'] = filters.needs;
+  }
   return params;
 }
 

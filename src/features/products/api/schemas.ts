@@ -87,9 +87,33 @@ export const productSchema = z.object({
   created_at: z.string(),
 });
 
+/** Why a product "بحاجة لإكمال" (BF-44, fake-only): decided by the server, never by the UI. */
+export const NEEDS_REASONS = [
+  'missing_prices',
+  'cost_missing',
+  'no_images',
+  'no_description',
+  'out_of_stock',
+  'general_subcategory',
+] as const;
+export type NeedsReason = (typeof NEEDS_REASONS)[number];
+
+/** BF-44 (fake-only): how many products match the other filters, in all and per reason. */
+export const needsCompletionCountsSchema = z.object({
+  all: intSchema,
+  missing_prices: intSchema,
+  cost_missing: intSchema,
+  no_images: intSchema,
+  no_description: intSchema,
+  out_of_stock: intSchema,
+  general_subcategory: intSchema,
+});
+
 export const productPageSchema = z.object({
   items: z.array(productSchema),
   pagination: paginationSchema,
+  /** BF-44 target, fake-only: sent with every list answer. */
+  needs_completion_counts: needsCompletionCountsSchema.optional(),
 });
 
 /** Typed decimals are sent exactly as typed; the server converts SYP and rounds (D7). */
@@ -176,4 +200,6 @@ export interface ProductFilters {
   manufacturer: string;
   lowStock: boolean;
   active: 'all' | 'active' | 'inactive';
+  /** "بحاجة لإكمال" (BF-44, fake-only): '' = off, 'any' = any reason, or one reason. */
+  needs: '' | 'any' | NeedsReason;
 }

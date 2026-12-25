@@ -324,6 +324,31 @@ function patchProduct(product: FakeProduct, fields: PatchFields, image: string |
   return updated ? ok(productJson(updated), 'تم التعديل بنجاح.') : fail(404, 'product_not_found', NOT_FOUND);
 }
 
+const NEEDS_REASONS = [
+  'missing_prices',
+  'cost_missing',
+  'no_images',
+  'no_description',
+  'out_of_stock',
+  'general_subcategory',
+] as const;
+type NeedsReason = (typeof NEEDS_REASONS)[number];
+
+/** BF-44 target (fake-only): why a product "بحاجة لإكمال". The server decides; the UI only shows. */
+function needsOf(p: FakeProduct): NeedsReason[] {
+  const json = productJson(p);
+  const category = liveCategory(p);
+  const reasons: NeedsReason[] = [];
+  if (json.missing_prices.length > 0) reasons.push('missing_prices');
+  if (json.cost_missing) reasons.push('cost_missing');
+  if (json.images.length === 0) reasons.push('no_images');
+  if ((p.description ?? '').trim() === '') reasons.push('no_description');
+  if (p.stock_quantity <= 0) reasons.push('out_of_stock');
+  // Saleh (2026-12-24): a subcategory whose name ends with "عام".
+  if (category.parent !== null && category.name.trim().endsWith('عام')) reasons.push('general_subcategory');
+  return reasons;
+}
+
 export const productsHandlers: HttpHandler[] = [
   http.get(`${API}/products`, ({ request }) => {
     const denied = requireUser(request);
@@ -361,7 +386,24 @@ export const productsHandlers: HttpHandler[] = [
       });
     }
     if (active === '1' || active === '0') list = list.filter((p) => p.is_active === (active === '1'));
+    // BF-44 target: counts over the other filters, then the "بحاجة لإكمال" filter itself.
+    const needs = new Map(list.map((p) => [p.id, needsOf(p)]));
+    const counts = Object.fromEntries([
+      ['all', list.filter((p) => (needs.get(p.id) ?? []).length > 0).length],
+      ...NEEDS_REASONS.map((reason) => [
+        reason,
+        list.filter((p) => (needs.get(p.id) ?? []).includes(reason)).length,
+      ]),
+    ]) as Record<'all' | NeedsReason, number>;
+    if (params.get('needs_completion') === '1') {
+      const reason = NEEDS_REASONS.find((value) => value === params.get('reason'));
+      list = list.filter((p) => {
+        const why = needs.get(p.id) ?? [];
+        return reason === undefined ? why.length > 0 : why.includes(reason);
+      });
+    }
     return ok({
+      needs_completion_counts: counts,
       items: list.slice((page - 1) * perPage, page * perPage).map(productJson),
       pagination: {
         current_page: page,

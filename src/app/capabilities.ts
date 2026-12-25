@@ -25,6 +25,8 @@ const onFake = fakeOnly();
  * Mutable only so tests can cover both states.
  */
 export const capabilities = {
+  /** `GET /products?needs_completion=1&reason=` and its counts ("بحاجة لإكمال") — BF-44. */
+  needsCompletion: onFake,
   /** `GET /products?is_active=` — BF-11. */
   productStatusFilter: onFake,
   /** `GET /invoices?from=&to=&payment_status=` — BF-04. */

@@ -51,6 +51,20 @@ export const productsCopy = {
     status: 'الحالة',
     lowStock: 'مخزون منخفض',
   },
+  needs: {
+    label: 'بحاجة لإكمال',
+    off: 'كل المنتجات',
+    any: (count: string) => `بحاجة لإكمال (${count})`,
+    reasons: {
+      missing_prices: 'سعر بيع ناقص',
+      cost_missing: 'بدون سعر تكلفة',
+      no_images: 'بدون صور',
+      no_description: 'بدون وصف',
+      out_of_stock: 'نفد من المخزون',
+      general_subcategory: 'في فئة «… عام»',
+    },
+    reason: (name: string, count: string) => `${name} (${count})`,
+  },
   status: {
     active: 'نشط',
     inactive: 'غير نشط',
