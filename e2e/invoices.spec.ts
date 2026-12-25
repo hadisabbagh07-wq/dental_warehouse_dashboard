@@ -49,6 +49,20 @@ test.describe('invoices (Phase 5)', () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  test('cancelled invoice: reason, who and when at the top, and "سجل العمليات" (v14)', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await signIn(page);
+    await page.goto('/invoices/8');
+    await expect(page.getByRole('alert')).toContainText('سبب الإلغاء: انعملت مرتين بالغلط');
+    await expect(page.getByRole('heading', { name: 'سجل العمليات' })).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('invoice-cancelled.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+
   test('cancel refused while paid: server message, then void the payment', async ({ page }) => {
     await signIn(page);
     await page.goto('/invoices/2');

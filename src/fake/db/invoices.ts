@@ -97,6 +97,8 @@ interface Seed {
   notes?: string;
   reissue?: FakeInvoice['reissue'];
   returned?: Record<number, number>;
+  /** v14 `history[]`, newest first. */
+  history?: FakeInvoiceHistory[];
 }
 
 const SEEDS: Seed[] = [
@@ -185,6 +187,15 @@ const SEEDS: Seed[] = [
     seller: 3,
     lines: [[16, 1, 'second', '39.50']],
     status: 'cancelled',
+    history: [
+      {
+        action: 'cancel',
+        reason: 'انعملت مرتين بالغلط',
+        user_id: 1,
+        payment_id: null,
+        at: '2026-12-09T16:05:00+00:00',
+      },
+    ],
   },
   {
     date: '2026-12-10T10:00:00+00:00',
@@ -337,7 +348,7 @@ function seed() {
       lines,
       payments,
       reissue: row.reissue ?? { reason: null, replaces: null, replaced_by: null },
-      history: [],
+      history: row.history ?? [],
     };
   });
   const replaced = invoices[5];

@@ -98,7 +98,7 @@ function historyJson(entry: FakeInvoiceHistory) {
   };
 }
 
-/** Adds a v14 `history[]` entry for an action done by the signed-in user. */
+/** Adds a v14 `history[]` entry for an action done by the signed-in user (newest first, as v14). */
 function logAction(
   request: Request,
   invoice: FakeInvoice,
@@ -106,7 +106,7 @@ function logAction(
   reason: string | null,
   paymentId: number | null = null,
 ) {
-  invoice.history.push({
+  invoice.history.unshift({
     action,
     reason,
     user_id: userOf(request)?.id ?? null,
