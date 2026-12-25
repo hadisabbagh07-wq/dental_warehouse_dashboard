@@ -55,15 +55,27 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     expect(prices).toHaveTextContent('طالب$34.00442,000 ل.س');
     expect(prices).toHaveTextContent(`سعر التكلفة${copy.unknownPrice}`);
     expect(prices).not.toHaveTextContent('$0.00');
-    // Until PR C, activation would resend the unknown price as 0: it says what to do instead.
+    // v14 PATCH sends is_active only, so a product with unknown prices can be stopped too.
     await userEvent.setup().click(screen.getByRole('button', { name: copy.details.deactivate }));
-    expect(await screen.findByText(copy.details.toggleNeedsPrices)).toBeVisible();
+    expect(await screen.findByRole('button', { name: copy.details.activate })).toBeVisible();
+    expect(productsDb.find(COMPOSITE)?.prices).toMatchObject({ first: '0', cost: '0' });
   });
 
-  it('deactivates the product with a PUT that only changes is_active', async () => {
+  it('shows the lowest selling prices the server computed from the max discount (v14)', async () => {
+    productsDb.update(COMPOSITE, { max_discount: { first: '10', second: null } });
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    const heading = await screen.findByRole('heading', { name: copy.details.minPrices });
+    const card = heading.closest('section');
+    if (!card) throw new Error('no prices card');
+    // 38.00 − 10 % = 34.20 (fake server).
+    expect(card).toHaveTextContent('طبيب$34.20444,600 ل.س' + copy.details.maxDiscount('10'));
+    expect(card).toHaveTextContent('طالب' + copy.details.noLimit);
+  });
+
+  it('deactivates the product with a PATCH that sends is_active only (v14)', async () => {
     let body: unknown;
     server.use(
-      http.put('*/products/:id', async ({ request }) => {
+      http.patch('*/products/:id', async ({ request }) => {
         body = await request.clone().json();
         return undefined;
       }),
@@ -73,24 +85,12 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     await user.click(await screen.findByRole('button', { name: copy.details.deactivate }));
     expect(await screen.findByRole('button', { name: copy.details.activate })).toBeVisible();
     expect(screen.getByText('تم التعديل بنجاح.')).toBeInTheDocument();
-    expect(body).toEqual({
-      name: 'كومبوزيت ضوئي فيلتك Z350',
-      product_code: 'DEN-021',
-      manufacturer: '3M',
-      barcode: '',
-      category_id: 11,
-      price_currency: 'usd',
-      cost_price: '29.50',
-      first_price: '38.00',
-      second_price: '34.00',
-      min_stock_alert: '10',
-      is_active: false,
-    });
+    expect(body).toEqual({ is_active: false });
     expect(productsDb.find(COMPOSITE)?.is_active).toBe(false);
   });
 
   it('shows the server message when the change is refused', async () => {
-    server.use(http.put('*/products/:id', () => fail(403, 'forbidden', 'لا تملك صلاحية تعديل المنتج.')));
+    server.use(http.patch('*/products/:id', () => fail(403, 'forbidden', 'لا تملك صلاحية تعديل المنتج.')));
     const user = userEvent.setup();
     renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
     await user.click(await screen.findByRole('button', { name: copy.details.deactivate }));

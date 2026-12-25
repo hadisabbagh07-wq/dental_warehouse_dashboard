@@ -3,15 +3,36 @@ import { categoryById } from '../db/categories';
 import { type FakeProduct, isLowStock, productsDb } from '../db/products';
 import { stockMovementsDb } from '../db/stock-movements';
 import { authDb } from '../db/users';
-import { minorHalfUp, pairJson, sypToUsdCents, toAmount, usdToSyp } from '../money';
+import { minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp } from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
 const RATE = 13_000n;
-const pair = (usd: string) => {
+const pairMinor = (usd: string) => {
   const usdCents = minorHalfUp(usd);
-  return pairJson({ usd: usdCents, syp: usdToSyp(usdCents, RATE) });
+  return { usd: usdCents, syp: usdToSyp(usdCents, RATE) };
 };
+type Slot = 'first' | 'second' | 'cost';
+const raw_ = (text: string | null | undefined) => (text === null || text === undefined ? null : raw(text));
+
+/** v14: a SYP-priced product keeps its SYP as typed; USD follows the rate. */
+function priceMinor(p: FakeProduct, slot: Slot) {
+  if (p.price_currency === 'syp' && p.syp_prices) {
+    const syp = minorHalfUp(p.syp_prices[slot]);
+    return { usd: sypToUsdCents(syp, RATE), syp };
+  }
+  return pairMinor(p.prices[slot]);
+}
+
+/** v14 `min_prices`: price × (100 − percent) / 100, half-up, per currency (fake server maths). */
+function minPrice(p: FakeProduct, slot: 'first' | 'second') {
+  const percent = p.max_discount?.[slot] ?? null;
+  if (percent === null) return null;
+  const keep = 10_000n - minorHalfUp(percent); // percent × 100
+  const price = priceMinor(p, slot);
+  const cut = (minor: bigint) => (minor * keep + 5_000n) / 10_000n;
+  return pairJson({ usd: cut(price.usd), syp: cut(price.syp) });
+}
 
 /** The product's category with its current names (categories can be renamed or moved). */
 export const liveCategory = (p: Pick<FakeProduct, 'category'>) => categoryById(p.category.id) ?? p.category;
@@ -33,14 +54,18 @@ export function productJson(p: FakeProduct) {
     images: p.image_url === null ? [] : [{ id: p.id, url: p.image_url, sort_order: 0, is_primary: true }],
     category_key: mainKeyOf(category),
     category,
-    price_currency: 'usd',
-    prices: { first: pair(p.prices.first), second: pair(p.prices.second), cost: pair(p.prices.cost) },
+    price_currency: p.price_currency ?? 'usd',
+    prices: {
+      first: pairJson(priceMinor(p, 'first')),
+      second: pairJson(priceMinor(p, 'second')),
+      cost: pairJson(priceMinor(p, 'cost')),
+    },
     // v14: an unknown price is 0 and listed here.
     missing_prices: (['first', 'second'] as const).filter((tier) => unknown(p.prices[tier])),
     cost_missing: unknown(p.prices.cost),
-    first_max_discount_percent: null,
-    second_max_discount_percent: null,
-    min_prices: { first: null, second: null },
+    first_max_discount_percent: raw_(p.max_discount?.first),
+    second_max_discount_percent: raw_(p.max_discount?.second),
+    min_prices: { first: minPrice(p, 'first'), second: minPrice(p, 'second') },
     stock_quantity: p.stock_quantity,
     min_stock_alert: p.min_stock_alert,
     is_low_stock: isLowStock(p),
@@ -158,6 +183,107 @@ function applyUpdate(product: FakeProduct, valid: Validated, image: string | nul
   return productsDb.update(product.id, { ...valid.fields, ...(image === null ? {} : { image_url: image }) });
 }
 
+type PatchFields = Record<string, string | null>;
+
+/** PATCH body: strings, numbers and booleans as text; `null` kept (clears / no limit). */
+function patchFields(body: unknown): PatchFields {
+  const fields: PatchFields = {};
+  if (typeof body === 'object' && body !== null) {
+    for (const [key, value] of Object.entries(body)) {
+      if (value === null) fields[key] = null;
+      else if (typeof value === 'string' || typeof value === 'number') fields[key] = String(value);
+      else if (typeof value === 'boolean') fields[key] = value ? '1' : '0';
+    }
+  }
+  return fields;
+}
+
+const PERCENT = /^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/;
+
+/** `PATCH /products/{id}` (v14): only the fields sent change. */
+function patchProduct(product: FakeProduct, fields: PatchFields, image: string | null): Response {
+  const errors: Record<string, string[]> = {};
+  const has = (key: string) => key in fields;
+  const text = (key: string) => fields[key]?.trim() ?? '';
+  const changes: Partial<FakeProduct> = {};
+  if (has('name')) {
+    if (text('name') === '') errors['name'] = ['اسم المنتج مطلوب.'];
+    else changes.name = text('name');
+  }
+  if (has('manufacturer')) changes.manufacturer = text('manufacturer') === '' ? null : text('manufacturer');
+  if (has('barcode')) changes.barcode = text('barcode') === '' ? null : text('barcode');
+  if (has('description')) changes.description = text('description') === '' ? null : text('description');
+  if (has('product_code')) {
+    if (productsDb.codeTaken(text('product_code'), product.id))
+      errors['product_code'] = ['رمز المنتج مستخدم من قبل.'];
+    else if (text('product_code') !== '') changes.product_code = text('product_code');
+  }
+  if (has('category_id')) {
+    const category = categoryById(Number.parseInt(text('category_id'), 10));
+    if (!category) errors['category_id'] = ['اختر فئة المنتج.'];
+    else changes.category = category;
+  }
+  if (has('min_stock_alert')) {
+    if (!WHOLE.test(text('min_stock_alert'))) errors['min_stock_alert'] = ['أدخل عدداً صحيحاً.'];
+    else changes.min_stock_alert = Number.parseInt(text('min_stock_alert'), 10);
+  }
+  if (has('is_active')) changes.is_active = text('is_active') === '1' || text('is_active') === 'true';
+  const discount = {
+    first: product.max_discount?.first ?? null,
+    second: product.max_discount?.second ?? null,
+  };
+  for (const slot of ['first', 'second'] as const) {
+    const key = `${slot}_max_discount_percent`;
+    if (!has(key)) continue;
+    const value = fields[key] ?? null;
+    if (value !== null && !PERCENT.test(value.trim())) errors[key] = ['أقصى خصم لازم يكون بين 0 و 100.'];
+    else discount[slot] = value === null ? null : value.trim();
+  }
+  changes.max_discount = discount;
+
+  // Prices: typed in `price_currency` (the new one, or the product's own); 0 = not known yet.
+  const from = product.price_currency ?? 'usd';
+  const currency =
+    fields['price_currency'] === 'syp' || (fields['price_currency'] === undefined && from === 'syp')
+      ? 'syp'
+      : 'usd';
+  const shown = (slot: Slot) => priceMinor(product, slot);
+  const usd = { ...product.prices };
+  const syp = {
+    first: toAmount(shown('first').syp),
+    second: toAmount(shown('second').syp),
+    cost: toAmount(shown('cost').syp),
+  };
+  for (const slot of ['first', 'second', 'cost'] as const) {
+    const key = `${slot}_price`;
+    if (!has(key)) continue;
+    const value = fields[key] === null ? '0' : text(key);
+    if (!PRICE.test(value)) {
+      errors[key] = ['السعر يجب أن يكون رقماً موجباً.'];
+      continue;
+    }
+    if (currency === 'syp') syp[slot] = value;
+    else usd[slot] = toAmount(minorHalfUp(value));
+  }
+  if (Object.keys(errors).length > 0) {
+    return fail(422, 'validation_failed', Object.values(errors)[0]?.[0] ?? INVALID, errors);
+  }
+  if (currency === 'syp') {
+    changes.syp_prices = syp;
+    changes.prices = {
+      first: toAmount(sypToUsdCents(minorHalfUp(syp.first), RATE)),
+      second: toAmount(sypToUsdCents(minorHalfUp(syp.second), RATE)),
+      cost: toAmount(sypToUsdCents(minorHalfUp(syp.cost), RATE)),
+    };
+  } else {
+    changes.prices = usd;
+  }
+  changes.price_currency = currency;
+  if (image !== null) changes.image_url = image;
+  const updated = productsDb.update(product.id, changes);
+  return updated ? ok(productJson(updated), 'تم التعديل بنجاح.') : fail(404, 'product_not_found', NOT_FOUND);
+}
+
 export const productsHandlers: HttpHandler[] = [
   http.get(`${API}/products`, ({ request }) => {
     const denied = requireUser(request);
@@ -267,13 +393,28 @@ export const productsHandlers: HttpHandler[] = [
       : fail(404, 'product_not_found', NOT_FOUND);
   }),
 
-  // Fake-only until BF-14: change the image with multipart `_method=PUT`.
+  http.patch(`${API}/products/:id`, async ({ request, params }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const product = productsDb.find(idOf(params));
+    if (!product) return fail(404, 'product_not_found', NOT_FOUND);
+    return patchProduct(product, patchFields(await request.json()), null);
+  }),
+
+  // Multipart edit with a new image (`_method=PATCH`; fake-only image until PR D).
   http.post(`${API}/products/:id`, async ({ request, params }) => {
     const denied = requireUser(request);
     if (denied) return denied;
     const product = productsDb.find(idOf(params));
     if (!product) return fail(404, 'product_not_found', NOT_FOUND);
     const form = await request.formData();
+    if (form.get('_method') === 'PATCH') {
+      const fields: PatchFields = {};
+      form.forEach((value, key) => {
+        if (typeof value === 'string' && key !== '_method') fields[key] = value === '' ? null : value;
+      });
+      return patchProduct(product, fields, await imageDataUrl(form.get('image')));
+    }
     const valid = validate(formFields(form), product);
     if (valid instanceof Response) return valid;
     const updated = applyUpdate(product, valid, await imageDataUrl(form.get('image')));

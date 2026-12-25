@@ -5,6 +5,8 @@ import {
   lowStockPageSchema,
   type ProductFilters,
   productPageSchema,
+  type ProductPatch,
+  productPatchSchema,
   type ProductRequest,
   productRequestSchema,
   productSchema,
@@ -27,11 +29,16 @@ export function productListParams(filters: ProductFilters): Record<string, strin
   return params;
 }
 
-function toFormData(request: ProductRequest, image: File | null, method?: 'PUT'): FormData {
+function toFormData(
+  fields: Record<string, string | number | boolean | null | undefined>,
+  image: File | null,
+  method?: 'PATCH',
+): FormData {
   const form = new FormData();
-  for (const [key, value] of Object.entries(productRequestSchema.parse(request))) {
+  for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) continue;
-    form.append(key, typeof value === 'boolean' ? (value ? '1' : '0') : String(value));
+    // Multipart has no null: an empty value clears the field (Laravel's ConvertEmptyStringsToNull).
+    form.append(key, typeof value === 'boolean' ? (value ? '1' : '0') : value === null ? '' : String(value));
   }
   if (image) form.append('image', image);
   if (method) form.append('_method', method);
@@ -78,20 +85,18 @@ export class HttpProductsRepo implements ProductsRepo {
   create(request: ProductRequest, image: File | null) {
     return this.#client.postWithMessage(productEndpoints.create, {
       schema: productSchema,
-      body: toFormData(request, image),
+      body: toFormData(productRequestSchema.parse(request), image),
     });
   }
 
-  update(id: number, request: ProductRequest, image: File | null) {
+  update(id: number, patch: ProductPatch, image: File | null) {
+    const body = productPatchSchema.parse(patch);
     return image
       ? this.#client.postWithMessage(productEndpoints.one(id), {
           schema: productSchema,
-          body: toFormData(request, image, 'PUT'),
+          body: toFormData(body, image, 'PATCH'),
         })
-      : this.#client.putWithMessage(productEndpoints.one(id), {
-          schema: productSchema,
-          body: productRequestSchema.parse(request),
-        });
+      : this.#client.patchWithMessage(productEndpoints.one(id), { schema: productSchema, body });
   }
 
   remove(id: number) {

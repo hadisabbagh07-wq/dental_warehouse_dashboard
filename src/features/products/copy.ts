@@ -38,8 +38,10 @@ export const productsCopy = {
     inactive: 'غير نشط',
   },
   details: {
-    /** Until PR C (PATCH is_active): PUT would send the unknown price back as 0. */
-    toggleNeedsPrices: 'أكمل الأسعار غير المحددة من «تعديل المنتج» أولاً، ثم أوقف المنتج أو فعّله.',
+    minPrices: 'أدنى سعر بيع',
+    minPricesHint: 'لا يبيع الأدمن أو العامل بأقل منه. يحسبه الخادم من أقصى خصم.',
+    maxDiscount: (percent: string) => `أقصى خصم ${percent}%`,
+    noLimit: 'بلا حد للخصم',
     back: 'كل المنتجات',
     edit: 'تعديل المنتج',
     activate: 'تفعيل المنتج',
@@ -88,7 +90,18 @@ export const productsCopy = {
     usd: 'دولار',
     syp: 'ليرة',
     pricesHintUsd: 'تُرسل الأسعار كما كتبتها، ويحسب الخادم السعر بالليرة.',
-    pricesHintSyp: 'يحوّل الخادم الأسعار إلى الدولار بسعر اليوم ويقرّب سعر الليرة لأقرب 10.',
+    pricesHintSyp:
+      'تبقى أسعار الليرة كما كتبتها ولا تتغير مع سعر الصرف، ويحسب الخادم سعر الدولار بسعر اليوم.',
+    /** Edit: switching the currency shows the server's amounts in the other currency. */
+    currencySwitchHint:
+      'تظهر الأسعار بالعملة الجديدة كما يحسبها الخادم. احفظ كما هي ليحوّلها الخادم، أو اكتب الأسعار الجديدة.',
+    unknownHint: 'غير محدد بعد. اتركه فارغاً أو اكتبه الآن.',
+    description: 'الوصف',
+    discountSection: 'أقصى خصم',
+    discountHint: 'نسبة من 0 إلى 100. اتركها فارغة إن لم يكن هناك حد. يحسب الخادم أدنى سعر بيع بعد الحفظ.',
+    maxDiscount: (price: string) => `أقصى خصم على سعر ${price} (%)`,
+    invalidPercent: 'أدخل نسبة من 0 إلى 100، مثل 10 أو 7.5.',
+    noChanges: 'لم تغيّر شيئاً بعد.',
     priceNamesHint: 'اسما السعرين يتبعان الفئة الرئيسية.',
     initialStock: 'الكمية الافتتاحية',
     minStock: 'حد التنبيه',

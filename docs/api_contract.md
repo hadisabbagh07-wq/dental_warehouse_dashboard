@@ -240,6 +240,7 @@ JSON: `name, product_code, manufacturer, category_id, cost_price, first_price, s
 ### `PATCH /products/{id}` [real] (PR C) — Product edit, activate / deactivate
 
 Only the fields sent change: any of the `PUT` fields plus `description`, `first_max_discount_percent`, `second_max_discount_percent` (0–100, `null` = no limit; 422 over 100). Switching `price_currency` with prices re-types them in that currency; with the currency only, the prices are converted by the server. 200 → `Product` with the new `min_prices`. `{ is_active }` alone activates / deactivates (BF-34 done).
+Dashboard (PR C): "تعديل المنتج" sends only the fields that differ from the product as returned. The form opens in the product's own `price_currency` (cost too); switching shows the server's amounts in the other currency, and saving them unchanged sends `{ price_currency }` alone. A price the server doesn't know may stay empty and is not sent. Empty description / percent → `null`. A new image goes as multipart `POST` + `_method=PATCH` (fake-only until PR D). "أدنى سعر بيع" on the product page shows `min_prices` with its percent, or "بلا حد للخصم".
 
 ### `POST /products/{id}` [real] (PR D) — Add photos
 

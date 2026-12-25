@@ -116,7 +116,7 @@ test.describe('products & prices (Phase 2)', () => {
     await page.getByRole('button', { name: 'حفظ المنتج' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'شريط قياس السكر' })).toBeVisible();
     await expect(page.getByText('تمت الإضافة بنجاح.')).toBeVisible();
-    await expect(page.getByText('طبيب', { exact: true })).toBeVisible();
+    await expect(page.getByText('طبيب', { exact: true }).first()).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });
 
@@ -131,6 +131,21 @@ test.describe('products & prices (Phase 2)', () => {
     await page.getByRole('button', { name: 'حفظ المنتج' }).click();
     await expect(page.getByText('تم التعديل بنجاح.')).toBeVisible();
     await expect(page.getByText('$9.25')).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('max discount: lowest selling price from the server on the product page (v14)', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await signIn(page);
+    await page.goto('/products/13/edit');
+    await page.getByLabel('أقصى خصم على سعر طبيب (%)').fill('10');
+    await page.getByRole('button', { name: 'حفظ المنتج' }).click();
+    await expect(page.getByText('أقصى خصم 10%')).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-details-min-price.png', { fullPage: true });
     expect(consoleErrors).toEqual([]);
   });
 });
