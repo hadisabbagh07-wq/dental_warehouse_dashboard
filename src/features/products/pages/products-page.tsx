@@ -1,4 +1,5 @@
-import { PackagePlus, SearchX } from 'lucide-react';
+import { FolderInput, PackagePlus, SearchX } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { isApiError } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
@@ -10,6 +11,8 @@ import { Pagination } from '@/core/ui/pagination';
 import { Skeleton } from '@/core/ui/skeleton';
 import { EmptyState, ErrorState } from '@/core/ui/states';
 import { useCategoryTree } from '@/features/categories/hooks/use-category-tree';
+import { PRODUCT_BULK_MAX } from '../api/schemas';
+import { BulkMoveDialog } from '../components/bulk-move-dialog';
 import { ProductFilters } from '../components/product-filters';
 import { hasActiveFilters, useProductFilters } from '../components/product-filters-state';
 import { ProductsTable } from '../components/products-table';
@@ -17,6 +20,7 @@ import { productsCopy } from '../copy';
 import { useProducts } from '../hooks/use-products';
 
 const copy = productsCopy.list;
+const bulk = productsCopy.bulk;
 
 /** المنتجات والأسعار (Phase 2a): server-paginated table with filters kept in the URL. */
 export function ProductsPage() {
@@ -24,6 +28,20 @@ export function ProductsPage() {
   const categories = useCategoryTree();
   const products = useProducts(filters);
   const filtered = hasActiveFilters(filters);
+  // v14 "نقل إلى فئة": the selection survives paging and filtering, until moved or cleared.
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [moving, setMoving] = useState(false);
+  const toggle = (ids: readonly number[], on: boolean) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  };
+  const tooMany = selected.size > PRODUCT_BULK_MAX;
 
   const addLink = (
     <Link to="/products/new" className={buttonVariants()}>
@@ -68,7 +86,10 @@ export function ProductsPage() {
     const { pagination } = products.data;
     body = (
       <div className="flex flex-col gap-4" aria-busy={products.isPlaceholderData || undefined}>
-        <ProductsTable products={products.data.items} />
+        <ProductsTable
+          products={products.data.items}
+          {...(categories.data ? { selection: { selected, onToggle: toggle } } : {})}
+        />
         <Pagination
           label={copy.tableCaption}
           page={pagination.current_page}
@@ -87,8 +108,55 @@ export function ProductsPage() {
       <PageHeader title={copy.title} actions={addLink} />
       <Card className="flex flex-col gap-6">
         <ProductFilters filters={filters} categories={categories.data} onChange={update} />
+        {selected.size > 0 && (
+          <div
+            role="region"
+            aria-label={bulk.selected(selected.size)}
+            className="flex flex-wrap items-center gap-3 rounded-tile bg-sky-tint px-4 py-3"
+          >
+            <p className="text-sm font-semibold text-ink">{bulk.selected(selected.size)}</p>
+            <p className="text-sm text-muted">
+              {tooMany ? bulk.tooMany(PRODUCT_BULK_MAX) : bulk.selectedHint}
+            </p>
+            <div className="ms-auto flex gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setSelected(new Set());
+                }}
+              >
+                {bulk.clear}
+              </Button>
+              <Button
+                size="sm"
+                disabled={tooMany}
+                onClick={() => {
+                  setMoving(true);
+                }}
+              >
+                <FolderInput className="size-4" aria-hidden="true" />
+                {bulk.move}
+              </Button>
+            </div>
+          </div>
+        )}
         {body}
       </Card>
+      {categories.data && (
+        <BulkMoveDialog
+          open={moving}
+          productIds={[...selected]}
+          categories={categories.data}
+          onClose={() => {
+            setMoving(false);
+          }}
+          onMoved={() => {
+            setMoving(false);
+            setSelected(new Set());
+          }}
+        />
+      )}
     </>
   );
 }

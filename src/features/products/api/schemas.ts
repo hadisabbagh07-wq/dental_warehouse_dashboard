@@ -133,6 +133,19 @@ export const productPatchSchema = productRequestSchema
 
 export type ProductPatch = z.input<typeof productPatchSchema>;
 
+/** `PATCH /products/bulk` (v14, PR E): up to 2000 products to one category, all or none. */
+export const PRODUCT_BULK_MAX = 2000;
+export const productBulkMoveSchema = z.object({
+  product_ids: z.array(z.number().int().positive()).min(1).max(PRODUCT_BULK_MAX),
+  category_id: z.number().int().positive(),
+});
+export type ProductBulkMove = z.input<typeof productBulkMoveSchema>;
+export const productBulkMoveResultSchema = z.object({
+  updated_count: intSchema,
+  category: z.object({ id: intSchema, name: z.string() }),
+});
+export type ProductBulkMoveResult = z.infer<typeof productBulkMoveResultSchema>;
+
 /** Photos (v14): at most 6, jpg / png / webp, 4 MB each. */
 export const PRODUCT_MAX_IMAGES = 6;
 export const PRODUCT_IMAGE_MAX_BYTES = 4 * 1024 * 1024;

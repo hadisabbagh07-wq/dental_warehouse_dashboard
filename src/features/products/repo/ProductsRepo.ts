@@ -4,6 +4,8 @@ import type {
   Product,
   ProductFilters,
   ProductPage,
+  ProductBulkMove,
+  ProductBulkMoveResult,
   ProductImagesArrange,
   ProductPatch,
   ProductRequest,
@@ -21,6 +23,8 @@ export interface ProductsRepo {
   /** `PATCH /products/{id}` with only the changed fields (v14). Never retried. */
   update(id: number, patch: ProductPatch): Promise<WithMessage<Product>>;
   remove(id: number): Promise<WithMessage<null>>;
+  /** `PATCH /products/bulk`: all of them move or none (v14). Never retried. */
+  bulkMove(body: ProductBulkMove): Promise<WithMessage<ProductBulkMoveResult>>;
   /** `POST /products/{id}` multipart `_method=PATCH` + `images[]`: added after the current ones (v14). */
   addImages(id: number, files: readonly File[]): Promise<WithMessage<Product>>;
   /** `PATCH /products/{id}/images` `{ order?, primary_id? }`. */

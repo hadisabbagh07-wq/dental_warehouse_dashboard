@@ -118,6 +118,13 @@ The backend runs API v14 (Postman collection v14, 2026-12-24). Saleh runs these 
 - Delete the main photo: the confirmation says the next one becomes main, and it does.
 - "تعديل المنتج" has no photo field any more; its link goes to the product page.
 
+### PR E: "نقل إلى فئة"
+
+- `/products`: tick 2 products on page 1 and 1 on page 2; the bar says "اخترت 3 منتج".
+- "نقل إلى فئة" → a main category and a subcategory → "نقل 3 منتج": one `PATCH /products/bulk` with the 3 ids; the toast names the count and the category from the answer; the rows show the new category and its price names.
+- Move to a new main category (key null, PR H): the price names follow its labels after H.
+- The page checkbox ticks every row of the page.
+
 ## 4. Checklist per page
 
 For each line: what to try → what you should see. **🔴** = changes real data (test records only). If something differs, note the page, what you did, and the Arabic message shown.

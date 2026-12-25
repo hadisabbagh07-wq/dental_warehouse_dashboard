@@ -258,6 +258,8 @@ Dashboard (PR D): photos are managed on the product page ("صور المنتج":
 
 Body `{ product_ids: id[] /* up to 2000 */, category_id /* main or subcategory */ }`. All move or none.
 
+Dashboard (PR E): a checkbox on each row and one for the page; the selection survives paging and filters until it is moved or cleared. "نقل إلى فئة" opens a dialog (main category, optional subcategory) and sends all selected ids at once; more than 2000 selected disables the button with a message. The toast shows the server message and its `updated_count` / `category.name`. A refusal is shown in the dialog and nothing is moved; never retried.
+
 ### `POST /products/import?type=stock` [real] (PR G) — Stock import page
 
 `multipart/form-data` `file` (.xlsx, max 5 MB) with columns `product_code, quantity, cost`, optional `cost_currency`. `quantity` is the **counted** quantity (it replaces the stock), not an increase. Without `dry_run=0` the server only checks the file and answers the preview (changes and errors); with `dry_run=0` it saves. 422 `import_file_invalid` (`errors.file`, e.g. missing columns), 422 `import_has_errors` (`errors["rows.{n}.{column}"]`, nothing saved).

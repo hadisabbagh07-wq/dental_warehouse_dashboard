@@ -435,6 +435,34 @@ export const productsHandlers: HttpHandler[] = [
       : fail(404, 'product_not_found', NOT_FOUND);
   }),
 
+  // v14 bulk move: before `/products/:id`, which would match "bulk".
+  http.patch(`${API}/products/bulk`, async ({ request }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const body = (await request.json()) as { product_ids?: unknown; category_id?: unknown };
+    const ids = Array.isArray(body.product_ids)
+      ? body.product_ids.filter((id) => typeof id === 'number')
+      : [];
+    const category = typeof body.category_id === 'number' ? categoryById(body.category_id) : null;
+    if (!category)
+      return fail(422, 'validation_failed', 'اختر فئة المنتج.', { category_id: ['اختر فئة المنتج.'] });
+    if (ids.length === 0 || ids.length > 2000) {
+      const message = 'اختار من 1 لـ 2000 منتج.';
+      return fail(422, 'validation_failed', message, { product_ids: [message] });
+    }
+    const products = ids.map((id) => productsDb.find(id));
+    // All or none.
+    if (products.some((p) => p === null)) {
+      const message = 'في منتجات مو موجودة، وما انتقل شي.';
+      return fail(422, 'validation_failed', message, { product_ids: [message] });
+    }
+    for (const id of ids) productsDb.update(id, { category });
+    return ok(
+      { updated_count: ids.length, category: { id: category.id, name: category.name } },
+      'تم التعديل بنجاح.',
+    );
+  }),
+
   http.patch(`${API}/products/:id`, async ({ request, params }) => {
     const denied = requireUser(request);
     if (denied) return denied;
