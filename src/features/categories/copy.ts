@@ -1,8 +1,11 @@
-/** Arabic copy of the categories page (Phase 3). Price names come from core/pricing only. */
+/** Arabic copy of the categories page. Price names: the server's labels (v14), core/pricing as fallback. */
 export const categoriesCopy = {
   page: {
     title: 'الفئات',
-    description: 'ست فئات رئيسية ثابتة، ولكل منها اسما سعرين. أضف تحتها الفئات الفرعية التي تحتاجها.',
+    description: 'لكل فئة رئيسية اسما سعرين يظهران في المنتجات. أضف فئات رئيسية وفرعية حسب حاجتك.',
+    addMain: 'إضافة فئة رئيسية',
+    deleteMainLabel: (name: string) => `حذف فئة ${name}`,
+    deleteMainBlocked: 'احذف فئاتها الفرعية وانقل منتجاتها أولاً',
     priceNames: 'اسما السعرين',
     productsCount: (count: number) => `المنتجات: ${String(count)}`,
     subcategoriesCaption: (main: string) => `الفئات الفرعية في ${main}`,
@@ -17,7 +20,7 @@ export const categoriesCopy = {
     deleteBlocked: 'انقل منتجاتها أولاً',
     noSubs: 'لا توجد فئات فرعية بعد. أضف واحدة لتصنيف منتجات هذه الفئة.',
     emptyTitle: 'لا توجد فئات',
-    emptyBody: 'لم يرسل الخادم الفئات الرئيسية الست. أعد المحاولة بعد قليل.',
+    emptyBody: 'لا توجد فئات بعد. أضف أول فئة رئيسية مع اسمي سعريها.',
   },
   status: {
     active: 'نشطة',
@@ -25,7 +28,14 @@ export const categoriesCopy = {
   },
   form: {
     editMainTitle: (name: string) => `تعديل فئة «${name}»`,
-    mainFixed: 'الفئات الرئيسية ثابتة: لا تُضاف ولا تُحذف. اسما السعرين يتبعان الفئة ولا يتغيران.',
+    newMainTitle: 'فئة رئيسية جديدة',
+    labelsHint: 'يظهر الاسمان مكان «السعر الأول» و«السعر الثاني» في المنتجات والفواتير، مثل طبيب وعموم.',
+    labelsChangeHint: 'تغيير الاسمين يغيّرهما في كل منتجات هذه الفئة وفئاتها الفرعية. الأسعار نفسها لا تتغير.',
+    firstLabel: 'اسم السعر الأول',
+    secondLabel: 'اسم السعر الثاني',
+    firstLabelRequired: 'اكتب اسم السعر الأول، مثل طبيب.',
+    secondLabelRequired: 'اكتب اسم السعر الثاني، مثل عموم.',
+    createMain: 'إضافة الفئة الرئيسية',
     newSubTitle: (main: string) => `فئة فرعية جديدة في «${main}»`,
     editSubTitle: (name: string) => `تعديل «${name}»`,
     name: 'اسم الفئة',
@@ -45,6 +55,8 @@ export const categoriesCopy = {
   remove: {
     title: (name: string) => `حذف «${name}»؟`,
     body: 'تُحذف الفئة الفرعية ولا يمكن التراجع. لا يمكن حذف فئة فيها منتجات: انقل منتجاتها إلى فئة أخرى أولاً.',
+    mainBody:
+      'تُحذف الفئة الرئيسية واسما سعريها ولا يمكن التراجع. لا يمكن حذفها ما دامت فيها فئات فرعية أو منتجات.',
     confirm: (name: string) => `حذف ${name}`,
   },
 } as const;

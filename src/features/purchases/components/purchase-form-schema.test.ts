@@ -7,7 +7,7 @@ import {
   serverFieldOf,
 } from './purchase-form-schema';
 
-const product = { id: 7, name: 'x', code: 'X-1', mainKey: 'labs', stock: 3 };
+const product = { id: 7, name: 'x', code: 'X-1', category: { id: 2, key: 'labs', parent: null }, stock: 3 };
 
 describe('purchase form', () => {
   it('refuses a future date and zero prices; keeps typed decimals exactly', () => {

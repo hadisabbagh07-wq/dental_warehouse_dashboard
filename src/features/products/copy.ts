@@ -60,6 +60,7 @@ export const productsCopy = {
     minPricesHint: 'لا يبيع الأدمن أو العامل بأقل منه. يحسبه الخادم من أقصى خصم.',
     maxDiscount: (percent: string) => `أقصى خصم ${percent}%`,
     noLimit: 'بلا حد للخصم',
+    noLimitAtAll: 'لا يوجد حد للخصم',
     back: 'كل المنتجات',
     edit: 'تعديل المنتج',
     activate: 'تفعيل المنتج',

@@ -29,13 +29,24 @@ export const categorySchema = categoryBaseSchema.extend({
   parent_id: intSchema.nullable(),
 });
 
-/** `POST /categories`: the dashboard creates subcategories only, so `parent_id` is always sent. */
+/** `POST /categories` for a subcategory: `parent_id` is always sent. */
 export const subcategoryCreateSchema = z.object({
   name: z.string().min(1),
   parent_id: z.number().int().positive(),
   description: z.string().optional(),
   sort_order: z.number().int().nonnegative().optional(),
 });
+
+/** `POST /categories` for a main category (v14, super admin): no `parent_id`, both price names. */
+export const mainCategoryCreateSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  sort_order: z.number().int().nonnegative().optional(),
+  first_price_label: z.string().min(1),
+  second_price_label: z.string().min(1),
+});
+
+export const categoryCreateSchema = z.union([subcategoryCreateSchema, mainCategoryCreateSchema]);
 
 /**
  * `PUT /categories/{id}`. A main category never sends `parent_id` (it never moves); a subcategory
@@ -47,6 +58,9 @@ export const categoryUpdateSchema = z.object({
   description: z.string().nullable(),
   sort_order: z.number().int().nonnegative(),
   is_active: z.boolean(),
+  /** Main categories only (v14). */
+  first_price_label: z.string().min(1).optional(),
+  second_price_label: z.string().min(1).optional(),
 });
 
 export type CategoryTree = z.infer<typeof categoryTreeSchema>;
@@ -54,4 +68,5 @@ export type MainCategory = CategoryTree[number];
 export type Subcategory = MainCategory['subcategories'][number];
 export type Category = z.infer<typeof categorySchema>;
 export type SubcategoryCreateRequest = z.input<typeof subcategoryCreateSchema>;
+export type CategoryCreateRequest = z.input<typeof categoryCreateSchema>;
 export type CategoryUpdateRequest = z.input<typeof categoryUpdateSchema>;

@@ -1,25 +1,36 @@
-import { FolderTree } from 'lucide-react';
+import { FolderTree, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { isApiError } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
+import { Button } from '@/core/ui/button';
 import { Card } from '@/core/ui/card';
 import { PageHeader } from '@/core/ui/page-header';
 import { Skeleton } from '@/core/ui/skeleton';
 import { EmptyState, ErrorState } from '@/core/ui/states';
-import type { Subcategory } from '../api/schemas';
 import { CategoryDialog, type CategoryTarget } from '../components/category-dialog';
-import { DeleteSubcategoryDialog } from '../components/delete-subcategory-dialog';
+import { DeleteCategoryDialog, type DeleteTarget } from '../components/delete-category-dialog';
 import { MainCategoryCard } from '../components/main-category-card';
 import { categoriesCopy } from '../copy';
 import { useCategoryTree } from '../hooks/use-category-tree';
 
 const copy = categoriesCopy.page;
 
-/** الفئات (Phase 3): the six fixed main categories with their price names, and subcategory CRUD. */
+/** الفئات: main categories with their price names (v14: add, rename labels, delete when empty) and subcategories. */
 export function CategoriesPage() {
   const tree = useCategoryTree();
   const [target, setTarget] = useState<CategoryTarget | null>(null);
-  const [deleting, setDeleting] = useState<Subcategory | null>(null);
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
+
+  const addMain = (
+    <Button
+      onClick={() => {
+        setTarget({ kind: 'new-main' });
+      }}
+    >
+      <Plus className="size-4" aria-hidden="true" />
+      {copy.addMain}
+    </Button>
+  );
 
   let body;
   if (tree.isPending) {
@@ -47,7 +58,7 @@ export function CategoriesPage() {
   } else if (tree.data.length === 0) {
     body = (
       <Card>
-        <EmptyState icon={FolderTree} title={copy.emptyTitle} description={copy.emptyBody} />
+        <EmptyState icon={FolderTree} title={copy.emptyTitle} description={copy.emptyBody} action={addMain} />
       </Card>
     );
   } else {
@@ -61,13 +72,18 @@ export function CategoriesPage() {
             onEdit={() => {
               setTarget({ kind: 'main', category: main });
             }}
+            onDelete={() => {
+              setDeleting({ id: main.id, name: main.name, isMain: true });
+            }}
             onAddSub={() => {
               setTarget({ kind: 'new-sub', parent: main });
             }}
             onEditSub={(sub) => {
               setTarget({ kind: 'edit-sub', category: sub, parent: main });
             }}
-            onDeleteSub={setDeleting}
+            onDeleteSub={(sub) => {
+              setDeleting({ id: sub.id, name: sub.name, isMain: false });
+            }}
           />
         ))}
       </div>
@@ -76,7 +92,7 @@ export function CategoriesPage() {
 
   return (
     <>
-      <PageHeader title={copy.title} description={copy.description} />
+      <PageHeader title={copy.title} description={copy.description} actions={addMain} />
       {body}
       <CategoryDialog
         target={target}
@@ -85,8 +101,8 @@ export function CategoriesPage() {
           setTarget(null);
         }}
       />
-      <DeleteSubcategoryDialog
-        subcategory={deleting}
+      <DeleteCategoryDialog
+        category={deleting}
         onClose={() => {
           setDeleting(null);
         }}

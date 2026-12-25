@@ -58,3 +58,23 @@ export function mainCategoryKey(category: {
 }): string | null {
   return category.key ?? category.parent?.key ?? null;
 }
+
+/** The two labels a category carries (v14 `first_price_label` / `second_price_label`). */
+export interface PriceLabels {
+  first_price_label?: string | null;
+  second_price_label?: string | null;
+}
+
+/**
+ * v14: the server's labels win (each one on its own); the key table is only the fallback when a
+ * label is missing or empty (PR H). A new main category has `key: null` and only its labels.
+ */
+export function resolvePriceNames(
+  labels: PriceLabels | null | undefined,
+  key: string | null | undefined,
+): PriceNames {
+  const fallback = priceNames(key);
+  const first = labels?.first_price_label?.trim() ?? '';
+  const second = labels?.second_price_label?.trim() ?? '';
+  return { first: first === '' ? fallback.first : first, second: second === '' ? fallback.second : second };
+}

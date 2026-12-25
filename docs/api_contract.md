@@ -168,7 +168,7 @@ Six main categories have a fixed `key`: `human` بشري · `labs` مخابر ·
 
 ### `POST /categories` [real] — "إضافة فئة فرعية", "إضافة فئة رئيسية" (PR H)
 
-Subcategory: body `{ name, parent_id, description?, sort_order? }`. Main category (super admin only, PR H): no `parent_id`, and both `first_price_label` and `second_price_label` are required (422 "اكتب اسم السعر الثاني كمان." when one is missing). 201 → `Category`.
+Subcategory: body `{ name, parent_id, description?, sort_order? }`. Main category (super admin only, PR H): no `parent_id`, and both `first_price_label` and `second_price_label` are required (422 "اكتب اسم السعر الثاني كمان." when one is missing; 403 `forbidden` "إضافة فئة رئيسية أو تغيير أسماء أسعارها للسوبر أدمن بس." for anyone else). 201 → `Category`. The dashboard sends `{ name, description?, sort_order?, first_price_label, second_price_label }`.
 
 ### `PUT /categories/{id}` [real] — "حفظ الفئة"
 
@@ -176,7 +176,7 @@ Body `{ name, parent_id?, description|null, sort_order, is_active }` (+ `first_p
 
 ### `DELETE /categories/{id}` [real] — "حذف الفئة"
 
-422 `category_not_empty` (v14) with `errors.category` when it has products → the server's message in the confirm dialog. A main category may be deleted only with no subcategories and no products (PR H).
+422 `category_not_empty` (v14) with `errors.category` when it has products → the server's message in the confirm dialog. A main category may be deleted only with no subcategories and no products (PR H): the dashboard disables its delete icon otherwise ("احذف فئاتها الفرعية وانقل منتجاتها أولاً"), and still shows the server's refusal if it comes.
 
 ---
 
@@ -184,7 +184,7 @@ Body `{ name, parent_id?, description|null, sort_order, is_active }` (+ `first_p
 
 ### Price names (one table, `core/pricing`)
 
-Two selling prices per product, `prices.first` and `prices.second`. v14 sends their names on every category (`first_price_label`, `second_price_label`); the dashboard switches to them in PR H. Until then, and later whenever they are missing, they are named by the **main category key** of the product (or of the invoice line):
+Two selling prices per product, `prices.first` and `prices.second`. v14 sends their names on every category (`first_price_label`, `second_price_label`). Since PR H the dashboard names a product's prices with its **main category's labels from the tree** (`GET /categories?tree=1`, matched by `category.parent.id ?? category.id`): products list, product page, product form and purchase lines. Only when a label is missing or blank (or while the tree loads or fails), and on invoice lines (no labels or main id there — BF-42), they are named by the **main category key**:
 
 | `key`                                      | `first` | `second` |
 | ------------------------------------------ | ------- | -------- |

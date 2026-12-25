@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { repos } from '@/app/repos';
-import type { CategoryUpdateRequest, SubcategoryCreateRequest } from '../api/schemas';
+import type { CategoryUpdateRequest, CategoryCreateRequest } from '../api/schemas';
 
 /**
  * Category writes (never retried). Afterwards the tree is refetched, and so are the product views
@@ -14,10 +14,10 @@ function useInvalidateCategories() {
     });
 }
 
-export function useCreateSubcategory() {
+export function useCreateCategory() {
   const invalidate = useInvalidateCategories();
   return useMutation({
-    mutationFn: (request: SubcategoryCreateRequest) => repos.categories.create(request),
+    mutationFn: (request: CategoryCreateRequest) => repos.categories.create(request),
     onSuccess: () => invalidate(),
   });
 }

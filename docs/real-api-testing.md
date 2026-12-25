@@ -125,6 +125,17 @@ The backend runs API v14 (Postman collection v14, 2026-12-24). Saleh runs these 
 - Move to a new main category (key null, PR H): the price names follow its labels after H.
 - The page checkbox ticks every row of the page.
 
+### PR H: main categories and their price names
+
+- `/categories`: every card shows "اسما السعرين" from the server's `first_price_label` / `second_price_label` (the six seeded ones read as before: طبيب / عموم, طبيب / طالب …).
+- **🔴** "إضافة فئة رئيسية" → leave both price names empty → "اكتب اسم السعر الأول، مثل طبيب." and "… الثاني …" under the fields, nothing sent. Fill name "فئة تجربة", "تجربة 1", "تجربة 2" → "إضافة الفئة الرئيسية": one `POST /categories` without `parent_id`; the new card shows تجربة 1 · تجربة 2 (its `key` is null).
+- **🔴** "تعديل الفئة" on that card → change "اسم السعر الثاني" → "حفظ الفئة": the `PUT` body has both labels; the card follows.
+- Add a product under it (`/products/new`, that main category): the two price fields are named تجربة 1 / تجربة 2; the list and the product page use the same names. A purchase line for it too.
+- A main category with subcategories or products: its delete icon is disabled with "احذف فئاتها الفرعية وانقل منتجاتها أولاً".
+- **🔴** Delete the empty "فئة تجربة" (after removing its test product): the dialog says the main category and its price names go; the card disappears. A refusal from the server is shown in the dialog.
+- Invoice lines of a new main category show no price name until BF-42 (lines carry `category_key` only, which is null there).
+- Product page: a product with **no** max discount on either price shows one line "أدنى سعر بيع لا يوجد حد للخصم"; with one set, the two tiles as before.
+
 ## 4. Checklist per page
 
 For each line: what to try → what you should see. **🔴** = changes real data (test records only). If something differs, note the page, what you did, and the Arabic message shown.
@@ -169,7 +180,7 @@ A server error must show the server's Arabic message, never a blank page.
 
 ### Categories (`/categories`)
 
-- Six fixed main categories with their price names; no "add main category" and no delete on them.
+- Main categories with their price names (the server's labels); "إضافة فئة رئيسية" in the header; delete only on an empty main category (PR H).
 - **🔴** Rename a main category, or change its description, order or active flag.
 - **🔴** Add / rename / delete a test subcategory. Deleting one with products is refused (icon disabled, "انقل منتجاتها أولاً").
 

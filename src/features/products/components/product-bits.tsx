@@ -1,9 +1,9 @@
 import { Package } from 'lucide-react';
 import { ar } from '@/core/i18n/ar';
-import { mainCategoryKey, priceNames } from '@/core/pricing';
 import { Money } from '@/core/ui/money';
 import { Pill } from '@/core/ui/pill';
 import { cn } from '@/core/ui/cn';
+import { usePriceNames } from '@/features/categories/hooks/use-price-names';
 import type { Product } from '../api/schemas';
 import { productsCopy } from '../copy';
 import { knownPrice } from './known-price';
@@ -25,9 +25,9 @@ export function ProductThumb({ product, size = 'sm' }: { product: Product; size?
   );
 }
 
-/** The two selling prices, named by the product's main category key (core/pricing), USD + SYP. */
+/** The two selling prices, named by the main category's labels (v14; key table as fallback), USD + SYP. */
 export function SellingPrices({ product }: { product: Product }) {
-  const names = priceNames(mainCategoryKey(product.category));
+  const names = usePriceNames()(product.category);
   return (
     <dl className="flex flex-col gap-1">
       {(['first', 'second'] as const).map((tier) => {

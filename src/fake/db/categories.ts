@@ -30,7 +30,13 @@ export const mainCategory = (main: FakeMainCategory) => ({
   parent: null,
 });
 
-export type FakeProductCategory = ReturnType<typeof subcategory> | ReturnType<typeof mainCategory>;
+/** `Product.category`: a new main category (v14) has `key: null`, and so does `parent.key` under it. */
+export interface FakeProductCategory {
+  id: number;
+  key: string | null;
+  name: string;
+  parent: { id: number; key: string | null; name: string } | null;
+}
 
 const M = MAIN_CATEGORIES;
 
@@ -61,6 +67,9 @@ export interface FakeCategoryRow {
   sort_order: number;
   is_active: boolean;
   created_at: string;
+  /** v14, main categories: the two price names. Unset on the six seeded ones = the key table. */
+  first_price_label?: string;
+  second_price_label?: string;
 }
 
 const SEEDED = '2026-06-01T08:00:00+00:00';
@@ -128,10 +137,10 @@ export function categoryById(id: number): FakeProductCategory | null {
   const row = categoriesDb.find(id);
   if (!row) return null;
   if (row.parent_id === null) {
-    return row.key === null ? null : { id: row.id, key: row.key, name: row.name, parent: null };
+    return { id: row.id, key: row.key, name: row.name, parent: null };
   }
   const parent = categoriesDb.find(row.parent_id);
-  if (!parent?.key) return null;
+  if (!parent) return null;
   return {
     id: row.id,
     key: null,

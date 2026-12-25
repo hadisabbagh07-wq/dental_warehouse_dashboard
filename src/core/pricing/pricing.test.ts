@@ -7,6 +7,7 @@ import {
   mainCategoryKey,
   priceName,
   priceNames,
+  resolvePriceNames,
 } from './index';
 
 describe('core/pricing', () => {
@@ -60,5 +61,20 @@ describe('core/pricing', () => {
     expect(mainCategoryKey({ key: null, parent: { key: 'dental' } })).toBe('dental');
     expect(mainCategoryKey({ key: null, parent: null })).toBeNull();
     expect(mainCategoryKey({})).toBeNull();
+  });
+});
+
+describe('resolvePriceNames (v14 labels)', () => {
+  it('uses the server labels, each one on its own, and falls back to the key table', () => {
+    expect(resolvePriceNames({ first_price_label: 'صيدلي', second_price_label: 'أهل' }, null)).toEqual({
+      first: 'صيدلي',
+      second: 'أهل',
+    });
+    expect(resolvePriceNames({ first_price_label: ' ', second_price_label: 'أهل' }, 'dental')).toEqual({
+      first: 'طبيب',
+      second: 'أهل',
+    });
+    expect(resolvePriceNames(null, 'dental')).toEqual({ first: 'طبيب', second: 'طالب' });
+    expect(resolvePriceNames({}, null)).toEqual(GENERIC_PRICE_NAMES);
   });
 });

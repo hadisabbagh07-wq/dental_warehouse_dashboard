@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { mainCategoryKey } from '@/core/pricing';
+import type { CategoryRef } from '@/features/categories/hooks/use-price-names';
 import { normaliseTypedNumber } from '@/core/utils/typed-number';
 import type { Product } from '@/features/products/api/schemas';
 import type { PurchaseRequest } from '../api/schemas';
@@ -12,8 +12,8 @@ export interface LineProduct {
   id: number;
   name: string;
   code: string;
-  /** Main category key: names the two selling prices (core/pricing). */
-  mainKey: string | null;
+  /** The product's category: its main category names the two selling prices (v14 labels). */
+  category: CategoryRef;
   stock: number;
 }
 
@@ -22,7 +22,7 @@ export const toLineProduct = (product: Product): LineProduct => ({
   id: product.id,
   name: product.name,
   code: product.product_code,
-  mainKey: mainCategoryKey(product.category),
+  category: product.category,
   stock: product.stock_quantity,
 });
 

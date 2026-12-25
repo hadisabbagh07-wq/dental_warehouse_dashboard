@@ -5,27 +5,33 @@ import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { Dialog } from '@/core/ui/dialog';
 import { useToast } from '@/core/ui/use-toast';
-import type { Subcategory } from '../api/schemas';
 import { categoriesCopy } from '../copy';
 import { useDeleteCategory } from '../hooks/use-category-mutations';
 
 const copy = categoriesCopy.remove;
 
-interface DeleteSubcategoryDialogProps {
-  subcategory: Subcategory | null;
+/** The category to delete: a subcategory, or (v14) an empty main category. */
+export interface DeleteTarget {
+  id: number;
+  name: string;
+  isMain: boolean;
+}
+
+interface DeleteCategoryDialogProps {
+  category: DeleteTarget | null;
   onClose: () => void;
 }
 
-/** "حذف الفئة": the server refuses while it has products (422); its message is shown as is. */
-export function DeleteSubcategoryDialog({ subcategory, onClose }: DeleteSubcategoryDialogProps) {
+/** "حذف الفئة": the server refuses while it has products or subcategories (422); its message is shown as is. */
+export function DeleteCategoryDialog({ category, onClose }: DeleteCategoryDialogProps) {
   const remove = useDeleteCategory();
   const toast = useToast();
   const [error, setError] = useState<string | null>(null);
   // After the server refuses (422), deleting again cannot work: only "إلغاء" stays.
   const [refused, setRefused] = useState(false);
-  const [shown, setShown] = useState(subcategory);
-  if (subcategory !== null && subcategory !== shown) {
-    setShown(subcategory);
+  const [shown, setShown] = useState(category);
+  if (category !== null && category !== shown) {
+    setShown(category);
     setError(null);
     setRefused(false);
   }
@@ -55,10 +61,10 @@ export function DeleteSubcategoryDialog({ subcategory, onClose }: DeleteSubcateg
   const name = shown?.name ?? '';
   return (
     <Dialog
-      open={subcategory !== null}
+      open={category !== null}
       onClose={close}
       title={copy.title(name)}
-      description={copy.body}
+      description={shown?.isMain === true ? copy.mainBody : copy.body}
       closeLabel={ar.common.close}
     >
       <div className="flex flex-col gap-4">

@@ -10,10 +10,7 @@ async function openCategories(page: Page) {
 }
 
 test.describe('categories (Phase 3)', () => {
-  test('six fixed main categories with their price names and subcategories', async ({
-    page,
-    consoleErrors,
-  }) => {
+  test('main categories with their price names and subcategories', async ({ page, consoleErrors }) => {
     await openCategories(page);
     await expect(page.getByRole('region')).toHaveCount(6);
     await expectNoA11yViolations(page);
@@ -32,6 +29,34 @@ test.describe('categories (Phase 3)', () => {
     await dialog.getByRole('button', { name: 'حفظ الفئة' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('مواد وأدوات طب الأسنان')).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('add a main category with its two price names (v14), then delete it while empty', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await openCategories(page);
+    await page.getByRole('button', { name: 'إضافة فئة رئيسية' }).click();
+    const dialog = page.getByRole('dialog', { name: 'فئة رئيسية جديدة' });
+    await dialog.getByRole('button', { name: 'إضافة الفئة الرئيسية' }).click();
+    await expect(dialog.getByText('اكتب اسم السعر الثاني، مثل عموم.')).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('category-new-main-errors.png');
+    await dialog.getByLabel('اسم الفئة').fill('تجميل');
+    await dialog.getByLabel('اسم السعر الأول').fill('صالون');
+    await dialog.getByLabel('اسم السعر الثاني').fill('عموم');
+    await dialog.getByRole('button', { name: 'إضافة الفئة الرئيسية' }).click();
+    const created = page.getByRole('region', { name: 'تجميل' });
+    await expect(created).toContainText('صالون');
+    await created.getByRole('button', { name: 'حذف فئة تجميل' }).click();
+    const confirm = page.getByRole('dialog', { name: 'حذف «تجميل»؟' });
+    await expect(confirm).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page).toHaveScreenshot('category-delete-main.png');
+    await confirm.getByRole('button', { name: 'حذف تجميل' }).click();
+    await expect(created).toBeHidden();
     expect(consoleErrors).toEqual([]);
   });
 

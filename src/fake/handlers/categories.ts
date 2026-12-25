@@ -17,11 +17,14 @@ const countIn = (id: number) =>
     return category.id === id || category.parent?.id === id;
   }).length;
 
-/** `Category` as v12 sends it (docs/api_contract.md §3). */
-const priceLabels = (mainKey: string | null) => {
-  const names = priceNames(mainKey);
-  return { first_price_label: names.first, second_price_label: names.second };
-};
+/** v14 labels of a main category row: its own, else the key table (the six seeded ones). */
+export function labelsOf(main: FakeCategoryRow) {
+  const names = priceNames(main.key);
+  return {
+    first_price_label: main.first_price_label ?? names.first,
+    second_price_label: main.second_price_label ?? names.second,
+  };
+}
 
 function categoryJson(row: FakeCategoryRow, withChildren: boolean): Record<string, unknown> {
   const parent = row.parent_id === null ? null : categoriesDb.find(row.parent_id);
@@ -34,7 +37,7 @@ function categoryJson(row: FakeCategoryRow, withChildren: boolean): Record<strin
     parent: parent ? { id: parent.id, key: parent.key, name: parent.name } : null,
     description: row.description,
     // v14: a subcategory carries its main category's price names.
-    ...priceLabels(parent?.key ?? row.key),
+    ...labelsOf(parent ?? row),
     sort_order: row.sort_order,
     is_active: row.is_active,
     products_count: countIn(row.id),
@@ -72,12 +75,29 @@ function validate(body: Body, existing: FakeCategoryRow | null) {
       errors['parent_id'] = ['الفئة الرئيسية غير صحيحة.'];
     else parentId = parent.id;
   }
+  // v14: a main category needs both price names (create), and keeps them when they are not sent.
+  const isMain = parentId === null;
+  const label = (key: 'first_price_label' | 'second_price_label', message: string) => {
+    const value = body[key];
+    if (!isMain || value === undefined) return undefined;
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (text === '') errors[key] = [message];
+    return text;
+  };
+  const first = label('first_price_label', 'اكتب اسم السعر الأول.');
+  const second = label('second_price_label', 'اكتب اسم السعر الثاني كمان.');
+  if (isMain && existing === null) {
+    if (first === undefined) errors['first_price_label'] = ['اكتب اسم السعر الأول.'];
+    if (second === undefined) errors['second_price_label'] = ['اكتب اسم السعر الثاني كمان.'];
+  }
   if (Object.keys(errors).length > 0) {
     return fail(422, 'validation_failed', Object.values(errors)[0]?.[0] ?? INVALID, errors);
   }
   return {
     name,
     parent_id: parentId,
+    ...(first === undefined ? {} : { first_price_label: first }),
+    ...(second === undefined ? {} : { second_price_label: second }),
     ...(description === undefined
       ? {}
       : {
@@ -133,6 +153,8 @@ export const categoriesHandlers: HttpHandler[] = [
       sort_order: valid.sort_order ?? 0,
       is_active: valid.is_active ?? true,
       created_at: '2026-12-16T07:00:00+00:00',
+      ...(valid.first_price_label === undefined ? {} : { first_price_label: valid.first_price_label }),
+      ...(valid.second_price_label === undefined ? {} : { second_price_label: valid.second_price_label }),
     };
     categoriesDb.add(row);
     return ok(categoryJson(row, true), 'تمت الإضافة بنجاح.', 201);
@@ -155,10 +177,7 @@ export const categoriesHandlers: HttpHandler[] = [
     if (denied) return denied;
     const row = categoriesDb.find(Number(params['id']));
     if (!row) return fail(404, 'not_found', NOT_FOUND);
-    if (row.key !== null) {
-      const message = 'لا يمكن حذف فئة أساسية.';
-      return fail(422, 'validation_failed', message, { category: [message] });
-    }
+    // v14: any category (main too) may go once it has no subcategories and no products.
     if (countIn(row.id) > 0 || categoriesDb.childrenOf(row.id).length > 0) {
       return fail(422, 'category_not_empty', HAS_PRODUCTS, { category: [HAS_PRODUCTS] });
     }

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { isApiError } from '@/core/api';
 import { formatDate } from '@/core/dates';
 import { ar } from '@/core/i18n/ar';
-import { COST_PRICE_NAME, mainCategoryKey, priceNames } from '@/core/pricing';
+import { COST_PRICE_NAME } from '@/core/pricing';
 import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { buttonVariants } from '@/core/ui/button-variants';
@@ -16,6 +16,7 @@ import { Pill } from '@/core/ui/pill';
 import { Skeleton } from '@/core/ui/skeleton';
 import { ErrorState } from '@/core/ui/states';
 import { useToast } from '@/core/ui/use-toast';
+import { usePriceNames } from '@/features/categories/hooks/use-price-names';
 import type { Product } from '../api/schemas';
 import { categoryPath } from '../components/category-path';
 import { knownPrice } from '../components/known-price';
@@ -90,7 +91,7 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 }
 
 function ProductDetails({ product }: { product: Product }) {
-  const names = priceNames(mainCategoryKey(product.category));
+  const names = usePriceNames()(product.category);
   return (
     <div className="grid grid-cols-1 gap-4 desktop:grid-cols-3">
       <Card className="desktop:col-span-2">
@@ -100,24 +101,32 @@ function ProductDetails({ product }: { product: Product }) {
           <PriceTile name={names.second} value={knownPrice(product, 'second')} />
           <PriceTile name={COST_PRICE_NAME} value={knownPrice(product, 'cost')} />
         </div>
-        <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
-          <div>
+        {product.first_max_discount_percent === null && product.second_max_discount_percent === null ? (
+          // Neither price has a limit: one line instead of two empty tiles (Saleh, 25 Dec).
+          <div className="mt-4 flex items-baseline gap-3 border-t border-border pt-4">
             <h3 className="text-md font-semibold text-ink">{copy.minPrices}</h3>
-            <p className="text-sm text-muted">{copy.minPricesHint}</p>
+            <p className="text-sm text-muted">{copy.noLimitAtAll}</p>
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <MinPrice
-              name={names.first}
-              percent={product.first_max_discount_percent}
-              value={product.min_prices.first}
-            />
-            <MinPrice
-              name={names.second}
-              percent={product.second_max_discount_percent}
-              value={product.min_prices.second}
-            />
+        ) : (
+          <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+            <div>
+              <h3 className="text-md font-semibold text-ink">{copy.minPrices}</h3>
+              <p className="text-sm text-muted">{copy.minPricesHint}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <MinPrice
+                name={names.first}
+                percent={product.first_max_discount_percent}
+                value={product.min_prices.first}
+              />
+              <MinPrice
+                name={names.second}
+                percent={product.second_max_discount_percent}
+                value={product.min_prices.second}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </Card>
       <Card>
         <CardHeader title={copy.stock} />
