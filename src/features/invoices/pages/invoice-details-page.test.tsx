@@ -121,6 +121,58 @@ describe('InvoiceDetailsPage (Phase 5)', () => {
     expect(cancels).toEqual([{ reason: 'خطأ بالبيع' }, { reason: 'خطأ بالبيع' }]);
     expect((await screen.findAllByText('ملغاة')).length).toBeGreaterThan(0);
     expect(invoicesDb.find(2)?.status).toBe('cancelled');
+    // v14 history, newest first, and the reason at the top of the now-cancelled invoice.
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent(copy.cancelledTitle);
+    expect(notice).toHaveTextContent(copy.cancelledReason('خطأ بالبيع'));
+    const history = within(
+      screen.getByRole('heading', { name: copy.history }).closest('section') ?? document.body,
+    )
+      .getAllByRole('listitem')
+      .map((row) => row.textContent);
+    expect(history).toHaveLength(2);
+    expect(history[0]).toContain('إلغاء الفاتورة');
+    expect(history[1]).toContain('إبطال دفعة');
+    expect(history[1]).toContain(copy.historyReason('خطأ بالبيع'));
+  });
+
+  it('a cancelled invoice shows its reason, who cancelled it and when, at the top and in "سجل العمليات"', async () => {
+    renderAsSuperAdmin('/invoices/8');
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent(copy.cancelledTitle);
+    expect(notice).toHaveTextContent(copy.cancelledReason('انعملت مرتين بالغلط'));
+    expect(notice).toHaveTextContent('ألغاها المدير العام في');
+    expect(notice).toHaveTextContent('9 كانون الأول 2026');
+    const section = screen.getByRole('heading', { name: copy.history }).closest('section');
+    if (!section) throw new Error('no history card');
+    expect(within(section).getByRole('listitem')).toHaveTextContent('إلغاء الفاتورة');
+    expect(within(section).getByRole('listitem')).toHaveTextContent(copy.historyBy('المدير العام'));
+    expect(screen.queryByRole('button', { name: actions.cancel })).toBeNull();
+  });
+
+  it('"سجل العمليات" says so when there is nothing yet', async () => {
+    renderAsSuperAdmin('/invoices/12');
+    const section = (await screen.findByRole('heading', { name: copy.history })).closest('section');
+    if (!section) throw new Error('no history card');
+    expect(section).toHaveTextContent(copy.historyEmpty);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('"سجل العمليات" says "بواسطة النظام" and "بدون سبب" for an entry the server made alone', async () => {
+    invoicesDb.find(12)?.history.unshift({
+      action: 'payment_void',
+      reason: null,
+      user_id: null,
+      payment_id: 5,
+      at: '2026-12-14T08:30:00+00:00',
+    });
+    renderAsSuperAdmin('/invoices/12');
+    const section = (await screen.findByRole('heading', { name: copy.history })).closest('section');
+    if (!section) throw new Error('no history card');
+    const entry = await within(section).findByRole('listitem');
+    expect(entry).toHaveTextContent('إبطال دفعة');
+    expect(entry).toHaveTextContent(copy.historySystem);
+    expect(entry).toHaveTextContent(copy.historyNoReason);
   });
 
   it('payment status: unpaid is disabled on a walk-in invoice with the reason', async () => {

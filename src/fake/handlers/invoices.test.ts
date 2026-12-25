@@ -74,9 +74,8 @@ describe('fake invoices API (v12 rules + targets)', () => {
     expect(cancelled.json.data['status']).toBe('cancelled');
     expect(productsDb.find(1)?.stock_quantity).toBe(stock + 2);
     expect((await call('POST', '/invoices/6/cancel', { reason: 'خطأ' })).status).toBe(422);
-    // v14 history: the void, then the cancel, each with its reason and who did it.
+    // v14 history, newest first: the cancel, then the void before it, each with its reason and who did it.
     expect(cancelled.json.data['history']).toEqual([
-      expect.objectContaining({ action: 'payment_void', reason: 'خطأ', payment_id: paymentId }),
       expect.objectContaining({
         action: 'cancel',
         action_label: 'إلغاء الفاتورة',
@@ -84,6 +83,7 @@ describe('fake invoices API (v12 rules + targets)', () => {
         user: { id: fakeUsers[0]?.id, name: fakeUsers[0]?.name },
         payment_id: null,
       }),
+      expect.objectContaining({ action: 'payment_void', reason: 'خطأ', payment_id: paymentId }),
     ]);
     expect(cancelled.json.data).toMatchObject({ payment_status: 'unpaid', payment_status_label: 'دين' });
     const again = await call('POST', '/invoices/2/cancel', { reason: 'خطأ' });

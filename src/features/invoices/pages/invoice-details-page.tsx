@@ -5,6 +5,7 @@ import { isApiError } from '@/core/api';
 import { formatDate, formatDateTime } from '@/core/dates';
 import { ar } from '@/core/i18n/ar';
 import { formatRate } from '@/core/money';
+import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { buttonVariants } from '@/core/ui/button-variants';
 import { Card, CardHeader } from '@/core/ui/card';
@@ -16,6 +17,7 @@ import { AddItemDialog } from '../components/add-item-dialog';
 import { CancelInvoiceDialog } from '../components/cancel-invoice-dialog';
 import { CustomerDialog } from '../components/customer-dialog';
 import { InvoiceStatusPill, PaymentPill } from '../components/invoice-bits';
+import { InvoiceHistory } from '../components/invoice-history';
 import { InvoiceLines } from '../components/invoice-lines';
 import { InvoicePayments } from '../components/invoice-payments';
 import { InvoiceReturns } from '../components/invoice-returns';
@@ -114,8 +116,31 @@ function Summary({ invoice, editable, onEdit }: { invoice: Invoice; editable: bo
 }
 
 /**
+ * Top of a cancelled invoice: why it was cancelled, by whom and when, from the newest `cancel`
+ * entry of `history[]` (v14 sends newest first). Older invoices may have none: title only.
+ */
+function CancelledNotice({ invoice }: { invoice: Invoice }) {
+  const entry = invoice.history.find((row) => row.action === 'cancel');
+  return (
+    <Alert tone="danger" title={copy.cancelledTitle}>
+      {entry !== undefined && (
+        <span className="flex flex-col gap-1">
+          {entry.reason !== null && <span>{copy.cancelledReason(entry.reason)}</span>}
+          <span>
+            {entry.user === null
+              ? copy.cancelledBySystem(formatDateTime(entry.at))
+              : copy.cancelledBy(entry.user.name, formatDateTime(entry.at))}
+          </span>
+        </span>
+      )}
+    </Alert>
+  );
+}
+
+/**
  * Sale invoice (Phase 5): customer, seller, lines with price names and real vs selling prices
- * (super admin), payments, returns history, replacement links, and the super-admin actions.
+ * (super admin), payments, returns history, "سجل العمليات" (v14), replacement links, and the
+ * super-admin actions.
  */
 export function InvoiceDetailsPage() {
   const id = Number.parseInt(useParams()['id'] ?? '', 10);
@@ -208,6 +233,7 @@ export function InvoiceDetailsPage() {
           </>
         }
       />
+      {data.status === 'cancelled' && <CancelledNotice invoice={data} />}
       <Summary
         invoice={data}
         editable={editable}
@@ -255,6 +281,7 @@ export function InvoiceDetailsPage() {
         <InvoicePayments invoice={data} />
         <InvoiceReturns invoiceId={data.id} />
       </div>
+      <InvoiceHistory history={data.history} />
       {open?.kind === 'cancel' && <CancelInvoiceDialog invoice={data} open onClose={close} />}
       {open?.kind === 'payment' && <PaymentStatusDialog invoice={data} open onClose={close} />}
       {open?.kind === 'customer' && <CustomerDialog invoice={data} onClose={close} />}
