@@ -1,9 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
-import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { server } from '@/fake/node';
@@ -20,14 +19,6 @@ function renderAsSuperAdmin(path: string) {
 const table = () => screen.findByRole('table', { name: copy.list.tableCaption });
 
 describe('InvoicesPage (Phase 5)', () => {
-  // Tests run against the fake API, where date range and payment status exist (BF-04).
-  beforeEach(() => {
-    capabilities.invoiceDateAndPaymentFilters = true;
-  });
-  afterEach(() => {
-    capabilities.invoiceDateAndPaymentFilters = false;
-  });
-
   it('lists every seller’s invoices newest first with server totals, payment and status', async () => {
     renderAsSuperAdmin('/invoices');
     const rows = within(await table())
@@ -72,9 +63,12 @@ describe('InvoicesPage (Phase 5)', () => {
       seller_id: '4',
       status: 'final',
       payment_status: 'paid',
-      from: '2026-12-01',
-      to: '2026-12-31',
+      date_from: '2026-12-01',
+      date_to: '2026-12-31',
     });
+    // v14 names only: the old fake-only `from` / `to` are never sent.
+    expect(params?.has('from')).toBe(false);
+    expect(params?.has('to')).toBe(false);
     await waitFor(() => {
       expect(screen.getByText('صفحة 1 من 1 · 1 نتيجة')).toBeInTheDocument();
     });
@@ -84,8 +78,21 @@ describe('InvoicesPage (Phase 5)', () => {
     expect(within(await table()).getAllByRole('row')).toHaveLength(16);
   });
 
-  it('hides the date range and payment status on the real API and never sends them (BF-04)', async () => {
-    capabilities.invoiceDateAndPaymentFilters = false;
+  it('filters by invoice date range on the real API too (v14 date_from / date_to)', async () => {
+    renderAsSuperAdmin('/invoices?from=2026-12-15&to=2026-12-15&payment=unpaid');
+    const rows = within(await table())
+      .getAllByRole('row')
+      .slice(1);
+    expect(screen.getByLabelText(copy.list.from)).toHaveValue('2026-12-15');
+    expect(screen.getByLabelText(copy.list.payment)).toHaveValue('unpaid');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row).toHaveTextContent('15 كانون الأول 2026');
+      expect(row).toHaveTextContent('غير مدفوعة');
+    }
+  });
+
+  it('ignores a malformed date or payment in the URL and sends nothing for it', async () => {
     let query = '';
     server.use(
       http.get('*/invoices', ({ request }) => {
@@ -93,11 +100,9 @@ describe('InvoicesPage (Phase 5)', () => {
         return undefined;
       }),
     );
-    renderAsSuperAdmin('/invoices?from=2026-12-01&payment=paid');
+    renderAsSuperAdmin('/invoices?from=15-12-2026&payment=partial');
     await table();
-    expect(screen.queryByLabelText(copy.list.payment)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(copy.list.from)).not.toBeInTheDocument();
-    expect(query).not.toContain('from');
+    expect(query).not.toContain('date_from');
     expect(query).not.toContain('payment_status');
   });
 });

@@ -1,4 +1,3 @@
-import { capabilities } from '@/app/capabilities';
 import type { ApiClient } from '@/core/api';
 import { invoiceEndpoints as paths } from '../api/endpoints';
 import {
@@ -27,12 +26,8 @@ import type { InvoicesRepo } from './InvoicesRepo';
 
 export const INVOICES_PER_PAGE = 15;
 
-/**
- * Query params of `GET /invoices`; empty filters are left out. Date range and payment status are
- * sent only where the server supports them (BF-04), so it never silently ignores a filter.
- */
+/** Query params of `GET /invoices` (v14 names); empty filters are left out. */
 export function invoiceListParams(filters: InvoiceFilters) {
-  const extra = capabilities.invoiceDateAndPaymentFilters;
   return {
     page: filters.page,
     per_page: INVOICES_PER_PAGE,
@@ -40,9 +35,9 @@ export function invoiceListParams(filters: InvoiceFilters) {
     ...(filters.customer === '' ? {} : { customer_name: filters.customer }),
     ...(filters.seller === '' ? {} : { seller_id: filters.seller }),
     ...(filters.status === 'all' ? {} : { status: filters.status }),
-    ...(extra && filters.from !== '' ? { from: filters.from } : {}),
-    ...(extra && filters.to !== '' ? { to: filters.to } : {}),
-    ...(extra && filters.payment !== 'all' ? { payment_status: filters.payment } : {}),
+    ...(filters.from === '' ? {} : { date_from: filters.from }),
+    ...(filters.to === '' ? {} : { date_to: filters.to }),
+    ...(filters.payment === 'all' ? {} : { payment_status: filters.payment }),
   };
 }
 

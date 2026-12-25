@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { capabilities } from '@/app/capabilities';
 import { TextField } from '@/core/ui/field';
 import { SelectField } from '@/core/ui/select-field';
 import { useDebouncedText } from '@/core/ui/use-debounced-text';
@@ -36,7 +35,6 @@ export function InvoiceFilters({ filters, onChange }: InvoiceFiltersProps) {
     setShown((current) => ({ ...current, ...changes }));
     onChange(changes);
   };
-  const extra = capabilities.invoiceDateAndPaymentFilters;
   return (
     <div role="search" aria-label={copy.filtersLabel} className="grid grid-cols-4 items-end gap-4">
       <TextField
@@ -80,40 +78,36 @@ export function InvoiceFilters({ filters, onChange }: InvoiceFiltersProps) {
           change({ status: STATUSES.find((status) => status === event.target.value) ?? 'all' });
         }}
       />
-      {extra && (
-        <>
-          <TextField
-            label={copy.from}
-            type="date"
-            value={shown.from}
-            max={shown.to === '' ? undefined : shown.to}
-            onChange={(event) => {
-              change({ from: event.target.value });
-            }}
-          />
-          <TextField
-            label={copy.to}
-            type="date"
-            value={shown.to}
-            min={shown.from === '' ? undefined : shown.from}
-            onChange={(event) => {
-              change({ to: event.target.value });
-            }}
-          />
-          <SelectField
-            label={copy.payment}
-            value={shown.payment}
-            options={[
-              { value: 'all', label: copy.paymentAll },
-              { value: 'paid', label: copy.paymentPaid },
-              { value: 'unpaid', label: copy.paymentUnpaid },
-            ]}
-            onChange={(event) => {
-              change({ payment: PAYMENTS.find((payment) => payment === event.target.value) ?? 'all' });
-            }}
-          />
-        </>
-      )}
+      <TextField
+        label={copy.from}
+        type="date"
+        value={shown.from}
+        max={shown.to === '' ? undefined : shown.to}
+        onChange={(event) => {
+          change({ from: event.target.value });
+        }}
+      />
+      <TextField
+        label={copy.to}
+        type="date"
+        value={shown.to}
+        min={shown.from === '' ? undefined : shown.from}
+        onChange={(event) => {
+          change({ to: event.target.value });
+        }}
+      />
+      <SelectField
+        label={copy.payment}
+        value={shown.payment}
+        options={[
+          { value: 'all', label: copy.paymentAll },
+          { value: 'paid', label: copy.paymentPaid },
+          { value: 'unpaid', label: copy.paymentUnpaid },
+        ]}
+        onChange={(event) => {
+          change({ payment: PAYMENTS.find((payment) => payment === event.target.value) ?? 'all' });
+        }}
+      />
     </div>
   );
 }

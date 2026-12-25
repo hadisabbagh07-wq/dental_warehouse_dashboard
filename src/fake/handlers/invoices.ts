@@ -264,9 +264,9 @@ export const invoicesHandlers: HttpHandler[] = [
     const customer = params.get('customer_name')?.trim() ?? '';
     const seller = params.get('seller_id') ?? '';
     const status = params.get('status') ?? '';
-    // BF-04 (fake-only): date range and payment status.
-    const from = params.get('from') ?? '';
-    const to = params.get('to') ?? '';
+    // v14: invoice date range (inclusive) and payment status.
+    const from = params.get('date_from') ?? '';
+    const to = params.get('date_to') ?? '';
     const paymentStatus = params.get('payment_status') ?? '';
     const list = invoicesDb
       .all()

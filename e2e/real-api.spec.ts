@@ -57,7 +57,9 @@ test.describe('real API today: fake-only features are hidden or say "غير مت
     await expect(page.getByLabel('الحالة', { exact: true })).toHaveCount(0);
     await page.goto('/invoices');
     await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByLabel('من تاريخ')).toHaveCount(0);
+    // v14: date range and payment status are real now.
+    await expect(page.getByLabel('من تاريخ')).toHaveCount(1);
+    await expect(page.getByLabel('حالة الدفع')).toHaveCount(1);
     await shot(page, 'real-invoices.png');
     await page.goto('/customers');
     await expect(page.getByRole('table')).toBeVisible();
