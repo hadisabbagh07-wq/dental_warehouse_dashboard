@@ -135,6 +135,54 @@ describe('ProductsPage (Phase 2a)', () => {
     expect(await screen.findByText('صفحة 1 من 1 · 5 نتيجة')).toBeInTheDocument();
   });
 
+  it('hides "بحاجة لإكمال" on the real API and never sends it (BF-44)', async () => {
+    let query = '';
+    server.use(
+      http.get('*/products', ({ request }) => {
+        query = new URL(request.url).search;
+        return undefined;
+      }),
+    );
+    renderAsSuperAdmin('/products?needs=no_images');
+    await table();
+    expect(screen.queryByRole('group', { name: copy.needs.label })).not.toBeInTheDocument();
+    expect(query).not.toContain('needs_completion');
+    expect(screen.getByText('صفحة 1 من 2 · 18 نتيجة')).toBeInTheDocument();
+  });
+
+  it('"بحاجة لإكمال" (fake-only until BF-44): server counts per reason, filter, and back to all', async () => {
+    capabilities.needsCompletion = true;
+    const queries: URLSearchParams[] = [];
+    server.use(
+      http.get('*/products', ({ request }) => {
+        queries.push(new URL(request.url).searchParams);
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/products');
+    await table();
+    const group = screen.getByRole('group', { name: copy.needs.label });
+    const chip = (name: string) => within(group).getByRole('button', { name });
+    expect(await within(group).findByRole('button', { name: copy.needs.any('18') })).toBeInTheDocument();
+    expect(chip(copy.needs.reason(copy.needs.reasons.no_description, '8'))).toBeInTheDocument();
+    expect(chip(copy.needs.reason(copy.needs.reasons.missing_prices, '1'))).toBeInTheDocument();
+    expect(chip(copy.needs.off)).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(chip(copy.needs.reason(copy.needs.reasons.no_description, '8')));
+    expect(await screen.findByText('صفحة 1 من 1 · 8 نتيجة')).toBeInTheDocument();
+    const asked = queries.at(-1);
+    expect(asked?.get('needs_completion')).toBe('1');
+    expect(asked?.get('reason')).toBe('no_description');
+    expect(screen.queryByRole('link', { name: 'إبر تخدير 27G' })).toBeNull();
+
+    // Pressing the chosen reason again shows every product.
+    await user.click(chip(copy.needs.reason(copy.needs.reasons.no_description, '8')));
+    expect(await screen.findByText('صفحة 1 من 2 · 18 نتيجة')).toBeInTheDocument();
+    expect(queries.at(-1)?.get('needs_completion')).toBeNull();
+    capabilities.needsCompletion = false;
+  });
+
   it('searches after a pause and offers to clear filters when nothing matches', async () => {
     const user = userEvent.setup();
     const { router } = renderAsSuperAdmin('/products');

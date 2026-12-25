@@ -243,6 +243,7 @@ A server error must show the server's Arabic message, never a blank page.
 | Feature                                     | Follow-up           | On the real API                       |
 | ------------------------------------------- | ------------------- | ------------------------------------- |
 | Product status filter                       | BF-11               | hidden                                |
+| "بحاجة لإكمال" filter and counts            | BF-44               | hidden                                |
 | Change a product's image                    | BF-14               | "غير متاح بعد من الخادم." in the form |
 | Invoice date range + payment-status filters | BF-04               | hidden                                |
 | Delete an invoice line                      | handoff "Also open" | hidden                                |
@@ -265,3 +266,11 @@ Check on the real API:
 5. If any report still says "وصل ردّ غير متوقع", the browser console shows `API: unexpected response for GET /reports/…: <field> (<code>)`. Send that line.
 
 Still fake-only after PR I: worker share and price-edit columns (v14 names it `sales_share_percent`; price edits are a separate `/reports/price-edits`), debt aging (`/reports/debt-aging`), rate change over 30 days (no `change` in v14).
+
+## PR F: "بحاجة لإكمال" (fake-only until BF-44)
+
+On the real API nothing changes: the products page shows no "بحاجة لإكمال" chips, and a `needs=` in the URL is ignored and never sent. Once the backend ships BF-44, set `needsCompletion` in `src/app/capabilities.ts` to on and check:
+
+1. `/products` → the chips "كل المنتجات", "بحاجة لإكمال (N)" and the six reasons, each with the server's count.
+2. Pick a reason → the request carries `needs_completion=1&reason=<reason>`, and the list and its total match the chip's count.
+3. Press the chosen chip again → every product, no `needs_completion` in the request.

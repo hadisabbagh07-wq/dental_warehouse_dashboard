@@ -171,6 +171,12 @@ const rows: Row[] = [
   ['مرهم بانثينول', 'HU-044', 'ابن حيان', sub(32, 'مراهم', HUMAN), ['2.20', '2.70', '1.60'], 15, 5, null],
 ];
 
+/**
+ * Products with a description (BF-44 fake data: the rest are "بدون وصف"). Not 1, 13, 15 or 17,
+ * whose pages are in the e2e snapshots.
+ */
+const DESCRIBED: ReadonlySet<number> = new Set([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+
 const toProduct = (
   [name, code, manufacturer, category, [first, second, cost], stock, min, lastSold]: Row,
   index: number,
@@ -180,7 +186,7 @@ const toProduct = (
   product_code: code,
   manufacturer,
   barcode: null,
-  description: null,
+  description: DESCRIBED.has(index + 1) ? `${name}: يُحفظ في مكان جاف بعيداً عن الحرارة.` : null,
   image_url: null,
   category,
   prices: { first, second, cost },

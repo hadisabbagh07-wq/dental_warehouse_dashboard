@@ -1,5 +1,6 @@
 import { FolderInput, PackagePlus, SearchX } from 'lucide-react';
 import { useState } from 'react';
+import { capabilities } from '@/app/capabilities';
 import { Link } from 'react-router';
 import { isApiError } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
@@ -13,6 +14,7 @@ import { EmptyState, ErrorState } from '@/core/ui/states';
 import { useCategoryTree } from '@/features/categories/hooks/use-category-tree';
 import { PRODUCT_BULK_MAX } from '../api/schemas';
 import { BulkMoveDialog } from '../components/bulk-move-dialog';
+import { NeedsCompletionChips } from '../components/needs-completion-chips';
 import { ProductFilters } from '../components/product-filters';
 import { hasActiveFilters, useProductFilters } from '../components/product-filters-state';
 import { ProductsTable } from '../components/products-table';
@@ -108,6 +110,15 @@ export function ProductsPage() {
       <PageHeader title={copy.title} actions={addLink} />
       <Card className="flex flex-col gap-6">
         <ProductFilters filters={filters} categories={categories.data} onChange={update} />
+        {capabilities.needsCompletion && (
+          <NeedsCompletionChips
+            value={filters.needs}
+            counts={products.data?.needs_completion_counts}
+            onChange={(needs) => {
+              update({ needs });
+            }}
+          />
+        )}
         {selected.size > 0 && (
           <div
             role="region"

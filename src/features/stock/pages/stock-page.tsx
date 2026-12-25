@@ -35,6 +35,7 @@ function useStockFilters() {
     manufacturer: '',
     lowStock: params.get('low') === '1',
     active: 'all',
+    needs: '',
   };
   const update = (changes: { search?: string; lowStock?: boolean; page?: number }) => {
     setParams(

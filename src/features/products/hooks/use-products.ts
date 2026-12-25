@@ -34,6 +34,7 @@ export function useProductSearch(text: string) {
           manufacturer: '',
           lowStock: false,
           active: 'all',
+          needs: '',
         },
         signal,
       ),
