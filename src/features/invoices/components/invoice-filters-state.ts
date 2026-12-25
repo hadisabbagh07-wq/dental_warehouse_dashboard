@@ -2,10 +2,13 @@ import { useSearchParams } from 'react-router';
 import type { InvoiceFilters } from '../api/schemas';
 
 const STATUSES = ['all', 'final', 'replaced', 'cancelled'] as const;
-const PAYMENTS = ['all', 'paid', 'unpaid'] as const;
+const PAYMENTS = ['all', 'paid', 'unpaid', 'partial'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Filters live in the URL. Payment status offers paid / unpaid only (partial is never offered, D9). */
+/**
+ * Filters live in the URL. Payment status filters by v14 `payment_status` (paid | unpaid | partial).
+ * Filtering by partial is fine: D9 only forbids setting an invoice to partial.
+ */
 export function parseInvoiceFilters(params: URLSearchParams): InvoiceFilters {
   const page = Number.parseInt(params.get('page') ?? '1', 10);
   const from = params.get('from') ?? '';

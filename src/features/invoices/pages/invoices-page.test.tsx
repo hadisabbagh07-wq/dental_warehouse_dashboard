@@ -92,6 +92,30 @@ describe('InvoicesPage (Phase 5)', () => {
     }
   });
 
+  it('filters partly paid invoices on their own (v14 payment_status=partial)', async () => {
+    let query: URLSearchParams | undefined;
+    server.use(
+      http.get('*/invoices', ({ request }) => {
+        query = new URL(request.url).searchParams;
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/invoices');
+    await table();
+    await user.selectOptions(screen.getByLabelText(copy.list.payment), copy.list.paymentPartial);
+    await waitFor(() => {
+      expect(query?.get('payment_status')).toBe('partial');
+    });
+    await waitFor(() => {
+      const rows = within(screen.getByRole('table', { name: copy.list.tableCaption }))
+        .getAllByRole('row')
+        .slice(1);
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) expect(row).toHaveTextContent('مدفوعة جزئياً');
+    });
+  });
+
   it('ignores a malformed date or payment in the URL and sends nothing for it', async () => {
     let query = '';
     server.use(
@@ -100,7 +124,7 @@ describe('InvoicesPage (Phase 5)', () => {
         return undefined;
       }),
     );
-    renderAsSuperAdmin('/invoices?from=15-12-2026&payment=partial');
+    renderAsSuperAdmin('/invoices?from=15-12-2026&payment=overdue');
     await table();
     expect(query).not.toContain('date_from');
     expect(query).not.toContain('payment_status');

@@ -286,6 +286,6 @@ On the real API nothing changes: the products page shows no "بحاجة لإكم
 Check on the real API:
 
 1. `/invoices` → "من تاريخ" and "إلى تاريخ" are shown. Pick a range → the request carries `date_from=YYYY-MM-DD&date_to=YYYY-MM-DD` (never `from` / `to`), and every row's date is inside it (both days included).
-2. "حالة الدفع" → "مدفوعة" sends `payment_status=paid`; "غير مدفوعة (دين)" sends `payment_status=unpaid`. In v14 `unpaid` means nothing paid yet: a partly paid debt is not in that list (it stays on `/debts`).
+2. "حالة الدفع" → "مدفوعة" sends `payment_status=paid`; "غير مدفوعة" sends `payment_status=unpaid` (nothing paid yet); "مدفوعة جزئياً" sends `payment_status=partial` and lists only debts paid in part. A "كل الديون" option waits for BF-46.
 3. Reload the page with the filters set → the same filters and results (they live in the URL as `from`, `to`, `payment`).
 4. "مسح الفلاتر" → every invoice again, with none of the three params.

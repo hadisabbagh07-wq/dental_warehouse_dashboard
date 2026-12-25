@@ -8,7 +8,7 @@ import { useSellers } from '../hooks/use-invoices';
 
 const copy = invoicesCopy.list;
 const STATUSES = ['all', 'final', 'replaced', 'cancelled'] as const;
-const PAYMENTS = ['all', 'paid', 'unpaid'] as const;
+const PAYMENTS = ['all', 'paid', 'unpaid', 'partial'] as const;
 
 interface InvoiceFiltersProps {
   filters: Filters;
@@ -103,6 +103,7 @@ export function InvoiceFilters({ filters, onChange }: InvoiceFiltersProps) {
           { value: 'all', label: copy.paymentAll },
           { value: 'paid', label: copy.paymentPaid },
           { value: 'unpaid', label: copy.paymentUnpaid },
+          { value: 'partial', label: copy.paymentPartial },
         ]}
         onChange={(event) => {
           change({ payment: PAYMENTS.find((payment) => payment === event.target.value) ?? 'all' });
