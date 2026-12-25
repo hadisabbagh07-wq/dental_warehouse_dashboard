@@ -40,6 +40,7 @@ export const reportsCopy = {
     total: 'إجمالي الفترة',
     totalHint: 'كل مبيعات الفترة',
     noMargin: '—',
+    withoutCost: (n: number) => `${piecesText(n)} بدون سعر تكلفة`,
   },
   sales: {
     caption: 'المبيعات حسب الفترة',
@@ -108,3 +109,11 @@ export const reportsCopy = {
     noMatchHint: 'امسح اسم الزبون أو ألغِ «المتأخرة فقط».',
   },
 };
+
+/** "قطعة واحدة", "قطعتان", "3 قطع", "12 قطعة". */
+export function piecesText(n: number): string {
+  if (n === 1) return 'قطعة واحدة';
+  if (n === 2) return 'قطعتان';
+  if (n <= 10) return `${String(n)} قطع`;
+  return `${String(n)} قطعة`;
+}

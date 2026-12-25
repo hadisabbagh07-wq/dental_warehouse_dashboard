@@ -1,25 +1,17 @@
-import { capabilities } from '@/app/capabilities';
 import { isApiError } from '@/core/api';
-import { ProportionBar } from '@/core/charts/proportion-bar';
 import { ar } from '@/core/i18n/ar';
-import { formatPercent } from '@/core/money';
+import { AgeBuckets } from '@/core/ui/age-buckets';
 import { Card, CardHeader, Tile } from '@/core/ui/card';
-import { cn } from '@/core/ui/cn';
 import { Money } from '@/core/ui/money';
 import { Skeleton } from '@/core/ui/skeleton';
 import { ErrorState } from '@/core/ui/states';
 import { debtsCopy } from '../copy';
+import { useDebtAging } from '../hooks/use-debt-aging';
 import { useDebtsSummary } from '../hooks/use-debts-summary';
 
 const copy = debtsCopy.summary;
 
-const bucketTone = {
-  lt30: { bar: 'fill-primary', dot: 'bg-primary' },
-  '30to60': { bar: 'fill-warning', dot: 'bg-warning' },
-  gt60: { bar: 'fill-danger', dot: 'bg-danger' },
-} as const;
-
-/** Totals and debt aging (BF-22, fake-only) from `GET /debts`. */
+/** Totals from `GET /debts`, then debt by age from `GET /reports/debt-aging`. */
 export function DebtsSummary() {
   const summary = useDebtsSummary();
   if (summary.isPending)
@@ -68,39 +60,28 @@ export function DebtsSummary() {
           <span className="text-sm text-danger-text">{copy.overdueInvoices(data.overdue_invoices)}</span>
         </Tile>
       </section>
-      {capabilities.debtAging && data.aging && data.aging.length > 0 && (
-        <Card className="flex flex-col gap-4">
-          <CardHeader title={copy.aging} description={copy.agingHint} />
-          <ProportionBar
-            segments={data.aging.map((b) => ({
-              key: b.bucket,
-              percent: b.share_percent,
-              className: bucketTone[b.bucket].bar,
-            }))}
-          />
-          <ul className="grid grid-cols-3 gap-4">
-            {data.aging.map((b) => (
-              <li key={b.bucket}>
-                <Tile className="flex flex-col gap-1 bg-page">
-                  <p className="flex items-center gap-2 text-sm text-muted">
-                    <span
-                      className={cn('size-2 rounded-full', bucketTone[b.bucket].dot)}
-                      aria-hidden="true"
-                    />
-                    {copy.buckets[b.bucket]}
-                  </p>
-                  <p className="text-lg font-bold text-ink">
-                    <Money value={b.amount.usd} currency="usd" />
-                  </p>
-                  <p className="text-sm text-muted">
-                    {copy.customers(b.customers_count)} · {copy.share(formatPercent(b.share_percent))}
-                  </p>
-                </Tile>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <DebtAgingCard />
     </>
+  );
+}
+
+/** "عمر الديون": the server's four buckets. Hidden while loading, on error or with no open debt. */
+function DebtAgingCard() {
+  const aging = useDebtAging();
+  if (!aging.data || aging.data.invoices_count === 0) return null;
+  return (
+    <Card className="flex flex-col gap-4">
+      <CardHeader title={copy.aging} description={copy.agingHint} />
+      <AgeBuckets
+        className="grid-cols-4"
+        buckets={aging.data.buckets.map((b) => ({
+          bucket: b.bucket,
+          label: b.label,
+          debtUsd: b.debt.usd,
+          detail: copy.invoices(b.invoices_count),
+          share: b.share_percent,
+        }))}
+      />
+    </Card>
   );
 }

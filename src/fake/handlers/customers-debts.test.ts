@@ -98,7 +98,16 @@ describe('fake debts and payments API (one ledger)', () => {
       open_invoices: 8,
       overdue_invoices: 3,
     });
-    expect(debts.text).toContain('"bucket":"gt60","amount":{"usd":186.00,"syp":24740.00}');
+    // v14 debt aging covers the same open invoices (the split by age moves with the real clock).
+    const aging = await call('GET', '/reports/debt-aging');
+    expect(aging.text).toContain('"invoices_count":8,"total":{"usd":909.00,"syp":120890.00}');
+    expect((aging.json.data['buckets'] as Row[]).map((b) => b['bucket'])).toEqual([
+      '0_30',
+      '31_60',
+      '61_90',
+      'over_90',
+    ]);
+    expect(items(aging.json.data['customers'] as Row)).toHaveLength(7);
     const debtors = items(debts.json.data['debtors'] as Row);
     expect(debtors[0]).toMatchObject({
       customer_name: 'عيادة النور',

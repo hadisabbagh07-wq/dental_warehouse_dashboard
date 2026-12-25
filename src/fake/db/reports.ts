@@ -109,6 +109,8 @@ function reportRow(t: Totals) {
       total: pairJson(profit),
     },
     margin_percent: margin === null ? null : raw(margin),
+    // The fake knows every cost (no product misses one), like a fully set-up catalogue.
+    units_without_cost: 0,
   };
 }
 
@@ -231,7 +233,7 @@ function split<T extends { weight: number }>(totals: Totals, parts: readonly T[]
 export const reportsDb = {
   /**
    * `GET /reports/sellers` rows: the range's totals split between four workers, so their sales
-   * add up to the period's. `share_percent` (BF-05) and `price_edits_count` (BF-06) are fake-only.
+   * add up to the period's, with `sales_share_percent` (v14).
    */
   sellers(from: string, to: string, today: string) {
     const totals = periodTotals(from, to, today);
@@ -241,8 +243,29 @@ export const reportsDb = {
         ...reportRow(t),
         seller_id: seller.id,
         seller_name: seller.name,
-        share_percent: share === null ? null : raw(share),
-        price_edits_count: seller.priceEdits,
+        sales_share_percent: share === null ? null : raw(share),
+      };
+    });
+  },
+  /**
+   * `GET /reports/price-edits` (v14): only workers who sold a line off the list price, with a
+   * fixed count per worker. The dashboard shows only `edited_lines`, so the fake amounts are zero.
+   */
+  priceEdits(from: string, to: string, today: string) {
+    const totals = periodTotals(from, to, today);
+    if (totals.invoices === 0) return [];
+    return SELLERS.filter((seller) => seller.priceEdits > 0).map((seller) => {
+      const increased = Math.ceil(seller.priceEdits / 3);
+      return {
+        seller_id: seller.id,
+        seller_name: seller.name,
+        invoices_count: Math.min(seller.priceEdits, totals.invoices),
+        edited_lines: seller.priceEdits,
+        increased_lines: increased,
+        decreased_lines: seller.priceEdits - increased,
+        increase: pairJson(zeroPair()),
+        decrease: pairJson(zeroPair()),
+        net: pairJson(zeroPair()),
       };
     });
   },

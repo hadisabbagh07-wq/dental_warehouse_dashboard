@@ -32,68 +32,71 @@ function card(title: string) {
 }
 
 describe('OverviewPage – debts', () => {
-  beforeEach(() => {
-    capabilities.debtAging = true;
-  });
-
-  it('shows the server total, aging buckets and the biggest debtors', async () => {
+  it('shows the server total, the four age buckets and the biggest debtors', async () => {
     signIn();
-    const [summary, debtors] = await Promise.all([repos.debts.summary(), repos.debts.topDebtors(4)]);
+    const [summary, debtors, aging] = await Promise.all([
+      repos.debts.summary(),
+      repos.debts.topDebtors(4),
+      repos.debts.aging(),
+    ]);
+    expect(aging.buckets).toHaveLength(4);
     renderOverview();
     const table = await screen.findByRole('table', { name: copy.debts.debtorsTitle });
     const debts = card(copy.debts.title);
     expect(debts).toHaveTextContent(formatUsd(summary.total_debt.usd));
     expect(debts).toHaveTextContent(copy.debts.total(summary.debtors_count));
-    for (const bucket of summary.aging ?? []) {
-      expect(debts).toHaveTextContent(copy.debts.buckets[bucket.bucket]);
-      expect(debts).toHaveTextContent(formatUsd(bucket.amount.usd));
+    const first = aging.buckets[0];
+    if (!first) throw new Error('no buckets');
+    await within(debts).findByText(first.label);
+    for (const bucket of aging.buckets) {
+      const tile = within(debts).getByText(bucket.label).closest('li');
+      expect(tile).toHaveTextContent(formatUsd(bucket.debt.usd));
+      expect(tile).toHaveTextContent(copy.debts.invoices(bucket.invoices_count));
     }
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(debtors.items.length);
-    const first = debtors.items[0];
-    if (!first?.oldest_invoice_at) throw new Error('no debtors');
-    expect(rows[0]).toHaveTextContent(first.customer.name);
-    expect(rows[0]).toHaveTextContent(formatUsd(first.remaining.usd));
-    expect(rows[0]).toHaveTextContent(daysText(daysSince(first.oldest_invoice_at, new Date())));
+    const top = debtors.items[0];
+    if (!top?.oldest_invoice_at) throw new Error('no debtors');
+    expect(rows[0]).toHaveTextContent(top.customer.name);
+    expect(rows[0]).toHaveTextContent(formatUsd(top.remaining.usd));
+    expect(rows[0]).toHaveTextContent(daysText(daysSince(top.oldest_invoice_at, new Date())));
     expect(within(debts).getByRole('link', { name: copy.debts.all })).toHaveAttribute('href', '/debts');
   });
 
-  it('works without the fake-only aging field (real API today)', async () => {
+  it('draws the age bar only when the server sends every bucket share', async () => {
     signIn();
-    const summary = await repos.debts.summary();
-    const realSummary: Partial<typeof summary> = { ...summary };
-    delete realSummary.aging;
+    const aging = await repos.debts.aging();
+    const shares = ['60.00', '25.00', '10.00', '5.00'];
     server.use(
-      http.get('*/debts', () =>
-        ok({ summary: realSummary, debtors: { items: [], pagination: { total: 0 } } }),
-      ),
-      http.get('*/reports/debtors', () =>
+      http.get('*/reports/debt-aging', () =>
         ok({
-          items: [
-            {
-              customer: { id: 1, name: 'عيادة النور', shop_name: null, phone: '0933' },
-              open_invoices: 1,
-              remaining: { usd: 195, syp: 2535000 },
-              oldest_invoice_at: '2026-12-07 12:30:00',
-            },
-          ],
-          pagination: { total: 1 },
+          ...aging,
+          buckets: aging.buckets.map((b, i) => ({ ...b, share_percent: shares[i] })),
         }),
       ),
     );
     renderOverview();
+    const debts = await screen.findByRole('heading', { level: 2, name: copy.debts.title });
+    const section = debts.closest('section');
+    if (!section) throw new Error('no debts card');
+    await within(section).findByText(aging.buckets[0]?.label ?? '');
+    expect(section.querySelectorAll('svg[aria-hidden="true"] rect')).toHaveLength(4);
+  });
+
+  it('keeps the debts card when debt aging fails', async () => {
+    signIn();
+    server.use(http.get('*/reports/debt-aging', () => fail(500, 'server_error', 'خطأ')));
+    renderOverview();
     const table = await screen.findByRole('table', { name: copy.debts.debtorsTitle });
-    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('عيادة النور');
-    expect(card(copy.debts.title)).not.toHaveTextContent(copy.debts.buckets.lt30);
+    expect(table).toBeInTheDocument();
+    expect(card(copy.debts.title)).not.toHaveTextContent('خطأ');
   });
 
   it('says there are no debts when nobody owes anything', async () => {
     signIn();
     const summary = await repos.debts.summary();
     server.use(
-      http.get('*/debts', () =>
-        ok({ summary: { ...summary, debtors_count: 0, aging: [] }, debtors: { items: [] } }),
-      ),
+      http.get('*/debts', () => ok({ summary: { ...summary, debtors_count: 0 }, debtors: { items: [] } })),
     );
     renderOverview();
     expect(await screen.findByText(copy.debts.empty)).toBeInTheDocument();
@@ -118,25 +121,70 @@ describe('OverviewPage – debts', () => {
 });
 
 describe('OverviewPage – workers', () => {
-  beforeEach(() => {
-    capabilities.sellerShareAndEdits = true;
-  });
-
   it('shows each worker with server invoices, sales, share and price edits', async () => {
     signIn();
-    const sellers = await repos.reports.sellers(thisMonth(new Date()));
+    const month = thisMonth(new Date());
+    const [sellers, edits] = await Promise.all([
+      repos.reports.sellers(month),
+      repos.reports.priceEdits(month),
+    ]);
     renderOverview();
     const table = await screen.findByRole('table', { name: copy.workers.title });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(sellers.length);
+    await within(table).findByText(copy.workers.edits(edits[0]?.edited_lines ?? 0));
     sellers.forEach((s, i) => {
       expect(rows[i]).toHaveTextContent(s.seller_name);
       expect(rows[i]).toHaveTextContent(formatUsd(s.revenue.usd));
       expect(rows[i]).toHaveTextContent(formatSyp(s.revenue.syp));
-      if (s.share_percent) expect(rows[i]).toHaveTextContent(formatPercent(s.share_percent));
-      if (s.price_edits_count !== undefined) {
-        expect(rows[i]).toHaveTextContent(copy.workers.edits(s.price_edits_count));
-      }
+      if (s.sales_share_percent) expect(rows[i]).toHaveTextContent(formatPercent(s.sales_share_percent));
+      const edited = edits.find((e) => e.seller_id === s.seller_id)?.edited_lines ?? 0;
+      expect(rows[i]).toHaveTextContent(copy.workers.edits(edited));
+    });
+  });
+
+  it('joins price edits by seller id and counts a missing seller as no edits', async () => {
+    signIn();
+    const sellers = await repos.reports.sellers(thisMonth(new Date()));
+    const [first, second] = sellers;
+    if (!first || !second) throw new Error('need two sellers');
+    server.use(
+      http.get('*/reports/price-edits', () =>
+        ok([
+          {
+            seller_id: second.seller_id,
+            seller_name: second.seller_name,
+            invoices_count: 3,
+            edited_lines: 12,
+            increased_lines: 5,
+            decreased_lines: 7,
+            increase: { usd: 2.1, syp: 300 },
+            decrease: { usd: 4, syp: 520 },
+            net: { usd: -1.9, syp: -220 },
+          },
+        ]),
+      ),
+    );
+    renderOverview();
+    const table = await screen.findByRole('table', { name: copy.workers.title });
+    const rows = within(table).getAllByRole('row').slice(1);
+    const secondRow = rows[1];
+    if (!secondRow) throw new Error('no second row');
+    await within(secondRow).findByText(copy.workers.edits(12));
+    expect(rows[0]).toHaveTextContent(copy.workers.edits(0));
+  });
+
+  it('shows a dash for price edits when that report fails', async () => {
+    signIn();
+    server.use(http.get('*/reports/price-edits', () => fail(500, 'server_error', 'خطأ')));
+    renderOverview();
+    const table = await screen.findByRole('table', { name: copy.workers.title });
+    await waitFor(() => {
+      const cells = within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => r.lastElementChild);
+      expect(cells.every((c) => c?.textContent === '—')).toBe(true);
     });
   });
 

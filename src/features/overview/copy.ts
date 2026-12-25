@@ -1,3 +1,5 @@
+import { piecesText } from '@/features/reports/copy';
+
 /** Arabic copy of the overview page. */
 export const overviewCopy = {
   rate: {
@@ -12,6 +14,7 @@ export const overviewCopy = {
     invoices: (count: number) => `${String(count)} فاتورة`,
     margin: (percent: string) => `هامش ${percent}`,
     noMargin: 'لا مبيعات بعد',
+    withoutCost: (n: number) => `${piecesText(n)} بدون سعر تكلفة`,
   },
   chart: {
     title: 'المبيعات وصافي الربح',
@@ -79,12 +82,7 @@ export const overviewCopy = {
     title: 'الديون',
     all: 'كل الديون',
     total: (count: number) => `إجمالي الديون على ${customersText(count)}، بالدولار`,
-    buckets: {
-      lt30: 'أقل من 30 يوماً',
-      '30to60': 'من 30 إلى 60 يوماً',
-      gt60: 'أكثر من 60 يوماً',
-    },
-    customers: (n: number) => customersText(n),
+    invoices: (n: number) => invoicesText(n),
     debtorsTitle: 'أكبر المدينين',
     customer: 'الزبون',
     debt: 'الدين',
@@ -119,6 +117,15 @@ function customersText(n: number): string {
   if (n === 2) return 'زبونان';
   if (n <= 10) return `${String(n)} زبائن`;
   return `${String(n)} زبوناً`;
+}
+
+/** "لا فواتير", "فاتورة واحدة", "فاتورتان", "3 فواتير", "12 فاتورة". */
+function invoicesText(n: number): string {
+  if (n === 0) return 'لا فواتير';
+  if (n === 1) return 'فاتورة واحدة';
+  if (n === 2) return 'فاتورتان';
+  if (n <= 10) return `${String(n)} فواتير`;
+  return `${String(n)} فاتورة`;
 }
 
 /** "3 أيام", "يومين", "118 يوماً" (Arabic number agreement for day counts). */

@@ -32,9 +32,16 @@ function Cells({ row }: { row: ReportRow }) {
       </td>
       <td className={`${td} text-ink tabular-nums`}>
         {row.margin_percent === null ? copy.noMargin : formatPercent(row.margin_percent)}
+        <WithoutCost count={row.units_without_cost} />
       </td>
     </>
   );
+}
+
+/** v14 `units_without_cost`: cost, profit and margin leave these units out, so say so. */
+export function WithoutCost({ count }: { count: number | undefined }) {
+  if (count === undefined || count === 0) return null;
+  return <p className="text-sm text-warning-text">{copy.withoutCost(count)}</p>;
 }
 
 /**

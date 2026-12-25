@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
-import { capabilities } from '@/app/capabilities';
+import { repos } from '@/app/repos';
 import { appRoutes } from '@/app/routes';
+import { formatUsd } from '@/core/money';
 import { fail } from '@/fake/handlers/envelope';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { server } from '@/fake/node';
@@ -27,18 +28,20 @@ const rowWith = (number: string) => {
 };
 
 describe('DebtsPage (Phase 6)', () => {
-  beforeEach(() => {
-    capabilities.debtAging = true;
-  });
-
-  it('shows the server’s totals, aging buckets and the biggest debtors first', async () => {
+  it('shows the server’s totals, age buckets and the biggest debtors first', async () => {
     renderAsSuperAdmin('/debts');
     const summary = await screen.findByRole('region', { name: copy.summary.label });
     expect(summary).toHaveTextContent('$909.00');
     expect(summary).toHaveTextContent('$450.00');
     expect(summary).toHaveTextContent(copy.summary.overdueInvoices(3));
-    expect(screen.getByText(copy.summary.buckets.gt60).closest('li')).toHaveTextContent('$186.00');
-    expect(screen.getByText(copy.summary.buckets['30to60']).closest('li')).toHaveTextContent('29%');
+    const aging = await repos.debts.aging();
+    expect(aging.buckets.map((b) => b.bucket)).toEqual(['0_30', '31_60', '61_90', 'over_90']);
+    await screen.findByText(aging.buckets[0]?.label ?? '');
+    for (const bucket of aging.buckets) {
+      const tile = screen.getByText(bucket.label).closest('li');
+      expect(tile).toHaveTextContent(formatUsd(bucket.debt.usd));
+      expect(tile).toHaveTextContent(copy.summary.invoices(bucket.invoices_count));
+    }
     const debtors = rowsOf(await screen.findByRole('table', { name: copy.debtors.caption }));
     expect(debtors).toHaveLength(7);
     expect(debtors[0]).toHaveTextContent('عيادة النور');

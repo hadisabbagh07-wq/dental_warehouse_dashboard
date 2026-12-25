@@ -37,6 +37,14 @@ export function useSellers(range: DateRange) {
   });
 }
 
+/** Price edits per worker in a range (`GET /reports/price-edits`). */
+export function usePriceEdits(range: DateRange) {
+  return useQuery({
+    queryKey: reportKeys.priceEdits(range),
+    queryFn: ({ signal }) => repos.reports.priceEdits(range, signal),
+  });
+}
+
 /** `GET /reports/stagnant-products` (v14): products without a sale for `days` days. */
 export function useStagnantProducts(days: number, limit: number) {
   return useQuery({

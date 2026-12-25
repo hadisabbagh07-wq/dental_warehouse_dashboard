@@ -1,29 +1,23 @@
-import { capabilities } from '@/app/capabilities';
 import { Wallet } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
-import { ProportionBar } from '@/core/charts/proportion-bar';
 import { daysSince } from '@/core/dates';
 import { buttonVariants } from '@/core/ui/button-variants';
-import { Card, CardHeader, Tile } from '@/core/ui/card';
+import { AgeBuckets } from '@/core/ui/age-buckets';
+import { Card, CardHeader } from '@/core/ui/card';
 import { cn } from '@/core/ui/cn';
 import { Money } from '@/core/ui/money';
 import { Pill } from '@/core/ui/pill';
 import { LoadingRegion, Skeleton } from '@/core/ui/skeleton';
 import { EmptyState, ErrorState } from '@/core/ui/states';
 import type { DebtorsPage, DebtsSummary } from '@/features/debts/api/schemas';
+import { useDebtAging } from '@/features/debts/hooks/use-debt-aging';
 import { useDebtsSummary } from '@/features/debts/hooks/use-debts-summary';
 import { useTopDebtors } from '@/features/debts/hooks/use-top-debtors';
 import { daysText, overviewCopy } from '../copy';
 
 const copy = overviewCopy.debts;
 const DEBTORS = 4;
-
-const bucketTone = {
-  lt30: { bar: 'fill-primary', dot: 'bg-primary' },
-  '30to60': { bar: 'fill-warning', dot: 'bg-warning' },
-  gt60: { bar: 'fill-danger', dot: 'bg-danger' },
-} as const;
 
 /** Age pill of the oldest open invoice: older debts stand out. */
 function agePillTone(days: number) {
@@ -32,7 +26,7 @@ function agePillTone(days: number) {
   return 'primary';
 }
 
-/** "الديون" (Option B): server total, aging (BF-22, fake-only) and the biggest debtors. */
+/** "الديون" (Option B): server total, debt by age (`/reports/debt-aging`) and the biggest debtors. */
 export function DebtsCard({ className }: { className?: string | undefined }) {
   const summary = useDebtsSummary();
   const debtors = useTopDebtors(DEBTORS);
@@ -85,36 +79,7 @@ function DebtsBody({ summary, debtors }: { summary: DebtsSummary; debtors: Debto
         <span className="text-sm text-muted">{copy.total(summary.debtors_count)}</span>
       </p>
 
-      {capabilities.debtAging && summary.aging && summary.aging.length > 0 && (
-        <>
-          <ProportionBar
-            segments={summary.aging.map((b) => ({
-              key: b.bucket,
-              percent: b.share_percent,
-              className: bucketTone[b.bucket].bar,
-            }))}
-          />
-          <ul className="grid grid-cols-3 gap-3">
-            {summary.aging.map((b) => (
-              <li key={b.bucket}>
-                <Tile className="flex flex-col gap-1 bg-page">
-                  <p className="flex items-center gap-2 text-sm text-muted">
-                    <span
-                      className={cn('size-2 rounded-full', bucketTone[b.bucket].dot)}
-                      aria-hidden="true"
-                    />
-                    {copy.buckets[b.bucket]}
-                  </p>
-                  <p className="text-lg font-bold text-ink">
-                    <Money value={b.amount.usd} currency="usd" />
-                  </p>
-                  <p className="text-sm text-muted">{copy.customers(b.customers_count)}</p>
-                </Tile>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <DebtAgingTiles />
 
       <table className="w-full text-sm">
         <caption className="mb-2 text-start text-md font-bold text-ink">{copy.debtorsTitle}</caption>
@@ -151,5 +116,23 @@ function DebtsBody({ summary, debtors }: { summary: DebtsSummary; debtors: Debto
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** The server's age buckets; secondary, so nothing is shown while they load or if they fail. */
+function DebtAgingTiles() {
+  const aging = useDebtAging();
+  if (!aging.data || aging.data.invoices_count === 0) return null;
+  return (
+    <AgeBuckets
+      className="grid-cols-4"
+      buckets={aging.data.buckets.map((b) => ({
+        bucket: b.bucket,
+        label: b.label,
+        debtUsd: b.debt.usd,
+        detail: copy.invoices(b.invoices_count),
+        share: b.share_percent,
+      }))}
+    />
   );
 }

@@ -51,16 +51,10 @@ describe('OverviewPage on the real API today (fake-only features off)', () => {
     const series = seen.filter((u) => u.pathname.endsWith('/reports/sales-series'));
     expect(series.every((u) => u.searchParams.get('group') === 'week')).toBe(true);
 
-    // Workers: no share (BF-05) or price-edits (BF-06) columns.
+    // Workers: v14 share and price edits are real columns now.
     const workers = await screen.findByRole('table', { name: copy.workers.title });
-    expect(within(workers).queryByRole('columnheader', { name: copy.workers.share })).not.toBeInTheDocument();
-    expect(
-      within(workers).queryByRole('columnheader', { name: copy.workers.priceEdits }),
-    ).not.toBeInTheDocument();
-
-    // Debts: no aging buckets (BF-22), even if the server sent them.
-    await screen.findByRole('table', { name: copy.debts.debtorsTitle });
-    expect(screen.queryByText(copy.debts.buckets.lt30)).not.toBeInTheDocument();
+    expect(within(workers).getByRole('columnheader', { name: copy.workers.share })).toBeInTheDocument();
+    expect(within(workers).getByRole('columnheader', { name: copy.workers.priceEdits })).toBeInTheDocument();
 
     // Rate change over 30 days (BF-09): not shown.
     expect(screen.queryByText(/خلال 30 يوماً/)).not.toBeInTheDocument();

@@ -5,6 +5,7 @@ import {
   categoriesReportSchema,
   customersReportSchema,
   dashboardSchema,
+  priceEditsSchema,
   salesSeriesSchema,
   sellersSchema,
   type SeriesGroup,
@@ -48,6 +49,14 @@ export class HttpReportsRepo implements ReportsRepo {
   sellers(range: DateRange, signal?: AbortSignal) {
     return this.#client.get(reportEndpoints.sellers, {
       schema: sellersSchema,
+      params: { from: range.from, to: range.to },
+      ...(signal ? { signal } : {}),
+    });
+  }
+
+  priceEdits(range: DateRange, signal?: AbortSignal) {
+    return this.#client.get(reportEndpoints.priceEdits, {
+      schema: priceEditsSchema,
       params: { from: range.from, to: range.to },
       ...(signal ? { signal } : {}),
     });

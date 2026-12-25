@@ -4,6 +4,7 @@ export const reportEndpoints = {
   salesSeries: '/reports/sales-series',
   topProducts: '/reports/top-products',
   sellers: '/reports/sellers',
+  priceEdits: '/reports/price-edits',
   customers: '/reports/customers',
   categories: '/reports/categories',
   stagnantProducts: '/reports/stagnant-products',

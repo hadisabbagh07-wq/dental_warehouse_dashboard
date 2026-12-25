@@ -26,13 +26,8 @@ export const debtsCopy = {
     overdueInvoices: (n: number) => `${String(n)} متأخرة`,
     aging: 'عمر الديون',
     agingHint: 'حسب تاريخ الفاتورة.',
-    buckets: {
-      lt30: 'أقل من 30 يوماً',
-      '30to60': 'من 30 إلى 60 يوماً',
-      gt60: 'أكثر من 60 يوماً',
-    },
-    share: (percent: string) => `${percent} من الديون`,
-    customers: (n: number) => plural(n, 'زبون واحد', 'زبونان', 'زبائن', 'زبوناً'),
+    invoices: (n: number) =>
+      n === 0 ? 'لا فواتير' : plural(n, 'فاتورة واحدة', 'فاتورتان', 'فواتير', 'فاتورة'),
   },
   debtors: {
     title: 'أكبر المدينين',

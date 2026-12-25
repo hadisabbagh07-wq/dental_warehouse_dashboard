@@ -68,12 +68,20 @@ export function KpiRow() {
             tone="success"
             value={monthRow?.profit.total.usd}
             detail={
-              monthRow &&
-              `${formatSyp(monthRow.profit.total.syp)}، ${
-                monthRow.margin_percent === null
-                  ? copy.noMargin
-                  : copy.margin(formatPercent(monthRow.margin_percent))
-              }`
+              monthRow && (
+                <>
+                  {`${formatSyp(monthRow.profit.total.syp)}، ${
+                    monthRow.margin_percent === null
+                      ? copy.noMargin
+                      : copy.margin(formatPercent(monthRow.margin_percent))
+                  }`}
+                  {(monthRow.units_without_cost ?? 0) > 0 && (
+                    <span className="block text-warning-text">
+                      {copy.withoutCost(monthRow.units_without_cost ?? 0)}
+                    </span>
+                  )}
+                </>
+              )
             }
           />
         </>
