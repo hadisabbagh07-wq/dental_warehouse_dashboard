@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { intSchema } from '@/core/api';
-import { moneyPairSchema } from '@/core/money';
+import { decimalSchema, moneyPairSchema } from '@/core/money';
 
 export const paginationSchema = z.object({
   current_page: intSchema,
@@ -33,7 +33,19 @@ export const productCategorySchema = z.object({
   parent: z.object({ id: intSchema, key: z.string().nullable(), name: z.string() }).nullable(),
 });
 
-/** `Product` (docs/api_contract.md §4). `prices.cost` is sent to the super admin only (BF-12 for lists). */
+/** `Product.images[]` (v14): up to 6, ordered by `sort_order`; one of them is the primary photo. */
+export const productImageSchema = z.object({
+  id: intSchema,
+  url: z.string(),
+  sort_order: intSchema,
+  is_primary: z.boolean(),
+});
+
+/** A price tier the server lists in `missing_prices` (its amount is 0 and means "not known"). */
+const PRICE_SLOTS = ['first', 'second'] as const;
+export type PriceSlot = (typeof PRICE_SLOTS)[number];
+
+/** `Product` (docs/api_contract.md §4, v14). `prices.cost` and `cost_missing` reach the super admin only. */
 export const productSchema = z.object({
   id: intSchema,
   name: z.string(),
@@ -42,13 +54,32 @@ export const productSchema = z.object({
   manufacturer: z.string().nullable(),
   barcode: z.string().nullable(),
   description: z.string().nullable(),
+  /** The primary photo's URL (same as the primary `images[]` entry), or null. */
   image_url: z.string().nullable(),
+  images: z.array(productImageSchema),
+  /** The main category's key; null for a main category created in the dashboard (v14). */
+  category_key: z.string().nullable(),
   category: productCategorySchema,
+  /** The currency the prices were typed in; the server converts the other one. */
+  price_currency: z.enum(['usd', 'syp']),
   prices: z.object({
     first: moneyPairSchema,
     second: moneyPairSchema,
     cost: moneyPairSchema.optional(),
   }),
+  /** Tiers whose price is not known yet: their amount is 0 and is shown as "غير محدد". */
+  missing_prices: z
+    .array(z.string())
+    .transform((tiers) =>
+      tiers.filter((tier): tier is PriceSlot => PRICE_SLOTS.some((slot) => slot === tier)),
+    ),
+  /** True when the cost is not known (its amount is 0). Super admin only. */
+  cost_missing: z.boolean().optional(),
+  /** 0–100, or null for no limit. */
+  first_max_discount_percent: decimalSchema.nullable(),
+  second_max_discount_percent: decimalSchema.nullable(),
+  /** The lowest price the server accepts per tier (from the max discount), or null for no limit. */
+  min_prices: z.object({ first: moneyPairSchema.nullable(), second: moneyPairSchema.nullable() }),
   stock_quantity: intSchema,
   min_stock_alert: intSchema,
   is_low_stock: z.boolean(),
@@ -85,6 +116,7 @@ export const productRequestSchema = z.object({
 
 export type ProductCategory = z.infer<typeof productCategorySchema>;
 export type Product = z.infer<typeof productSchema>;
+export type ProductImage = z.infer<typeof productImageSchema>;
 export type ProductPage = z.infer<typeof productPageSchema>;
 export type ProductRequest = z.input<typeof productRequestSchema>;
 

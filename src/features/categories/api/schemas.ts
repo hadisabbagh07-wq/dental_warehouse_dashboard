@@ -10,6 +10,12 @@ const categoryBaseSchema = z.object({
   sort_order: intSchema,
   is_active: z.boolean(),
   products_count: intSchema,
+  /**
+   * The names of the two selling prices (v14). Set on main categories; a subcategory carries its
+   * main category's names.
+   */
+  first_price_label: z.string(),
+  second_price_label: z.string(),
 });
 
 /** `GET /categories?tree=1`: main categories with their subcategories (two levels only). */

@@ -9,6 +9,7 @@ export {
   type ApiClient,
   type ApiClientOptions,
   createApiClient,
+  type SessionEndReason,
   type RequestOptions,
   type WithMessage,
 } from './client';

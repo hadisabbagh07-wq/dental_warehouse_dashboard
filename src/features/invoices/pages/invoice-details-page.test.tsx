@@ -102,7 +102,9 @@ describe('InvoiceDetailsPage (Phase 5)', () => {
     await user.type(within(dialog).getByLabelText(actions.reason), 'خطأ بالبيع');
     await user.click(confirm);
     expect(
-      await within(dialog).findByText('لا يمكن إلغاء فاتورة عليها دفعات. ألغِ الدفعات أولاً.'),
+      await within(dialog).findByText(
+        'على الفاتورة دفعات مسجّلة. أبطِل الدفعات أولاً (سوبر أدمن) ثم ألغِ الفاتورة.',
+      ),
     ).toBeVisible();
     expect(confirm).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: actions.voidPayments(1) }));

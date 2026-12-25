@@ -31,6 +31,7 @@ function initialAlert(state: unknown): FormAlert | null {
   const notice = noticeFromState(state);
   if (notice === 'not-super-admin') return NOT_SUPER_ADMIN;
   if (notice === 'session-expired') return { tone: 'info', body: authCopy.sessionExpired };
+  if (notice === 'account-disabled') return { tone: 'danger', body: authCopy.accountDisabled };
   return null;
 }
 
@@ -158,6 +159,9 @@ function alertFor(error: unknown, setFieldError: (field: Field, message: string)
   const unreachable = connectionProblem(error);
   if (unreachable) return { tone: 'danger', ...unreachable };
   if (error.is(429)) return { tone: 'warning', title: authCopy.tooManyTitle, body: error.message };
+  if (error.is(403, 'account_disabled')) {
+    return { tone: 'danger', title: authCopy.accountDisabledTitle, body: error.message };
+  }
   if (error.is(401, 'invalid_credentials')) {
     return { tone: 'danger', title: authCopy.wrongCredentialsTitle, body: error.message };
   }

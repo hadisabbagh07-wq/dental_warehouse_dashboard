@@ -1,12 +1,13 @@
 # API contract — Super Admin dashboard
 
-Source of truth: the Postman collection **"Medical Warehouse API"**, export **v12** (`MedicalWarehouse-Full-API (12).json`, 114 requests, shared by Saleh on 2026-12-21). It replaces "Copy 2". The collection file is **not** committed (it holds sample tokens).
+Source of truth: the Postman collection **"Medical Warehouse API"**, export **v14** (`MedicalWarehouse-Full-API-v14.postman_collection.json`, 159 requests, shared by Saleh on 2026-12-24, backend live). It replaces v12 (2026-12-21) and the v13 change list (`docs/api_changes_backend.md`, kept as a record). The collection file is **not** committed (it holds sample tokens).
+Every v14 success example of an endpoint the dashboard reads was parsed with the dashboard's zod schemas on 2026-12-24 (PR A). Differences that don't break the dashboard are noted under each endpoint.
 This file lists only what the dashboard uses, the page or widget that uses it, and every gap.
 
 `scripts/check-endpoints.mjs` fails CI if code calls a path that is not written here (in backticks, as `METHOD /path`).
 Paths are relative to `VITE_API_BASE_URL` (Postman: `http://127.0.0.1:8000/api/v1`). Path params are written `{id}`.
 
-Legend: **[real]** in v12 · **[fake-only]** not in v12: the fake API serves it until the backend adds it (see [Backend follow-ups](#backend-follow-ups)) · **[target]** a field the dashboard is built on that v12 does not send yet (fake-only too).
+Legend: **[real]** in v14 · **[fake-only]** not in v14: the fake API serves it until the backend adds it (see [Backend follow-ups](#backend-follow-ups)) · **[target]** a field the dashboard is built on that v14 does not send yet (fake-only too). **(PR x)** = in v14, wired in that PR of the v14 plan (order A, B, G, C, D, E, H, I, J, K, F); until then the dashboard keeps its current behaviour.
 
 Follow-ups shared with the mobile app use the mobile app's numbers and names from `docs/backend_handoff.md` (repo `dental_warehouse`, `main`), written **[n] Name**, e.g. **[10] Customer type and per-line price**. Dashboard-only follow-ups keep their **BF-xx** ids.
 
@@ -36,22 +37,31 @@ Every response, success or error, has exactly 4 keys:
 
 ### Error codes
 
-| HTTP | `error_code`                                              | Dashboard behaviour                                                                         |
-| ---- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 422  | `validation_failed`                                       | Map `errors` to form fields (`setError`); unknown keys (e.g. `category`) → form-level alert |
-| 401  | `invalid_credentials`                                     | Login form only: "wrong email/password" (server message)                                    |
-| 401  | `unauthenticated`                                         | Clear session → `/login`                                                                    |
-| 403  | `forbidden`                                               | Inline "no permission" state (server message)                                               |
-| 403  | `invoice_edit_forbidden`                                  | Not expected (super admin may edit final invoices); form-level alert if it appears          |
-| 404  | `not_found`, `product_not_found`                          | Not-found state with a back link                                                            |
-| 404  | `draft_not_found`                                         | Not used by the dashboard (sale cart only)                                                  |
-| 422  | `insufficient_stock`                                      | Form-level alert (purchase cancel, line edits)                                              |
-| 422  | `below_cost`, `customer_required`, `return_window_closed` | Form-level alert if they appear                                                             |
-| 429  | `too_many_requests`                                       | Show message; login is throttled to 5/min                                                   |
-| 503  | `service_busy`                                            | Error state with retry                                                                      |
-| 500  | `server_error`                                            | Error state with retry                                                                      |
+| HTTP | `error_code`                                                                                               | Dashboard behaviour                                                                                                                                           |
+| ---- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 422  | `validation_failed`                                                                                        | Map `errors` to form fields (`setError`); unknown keys (e.g. `category`) → form-level alert                                                                   |
+| 401  | `invalid_credentials`                                                                                      | Login form only: "wrong email/password" (server message)                                                                                                      |
+| 401  | `unauthenticated`                                                                                          | Clear session → `/login` ("انتهت الجلسة")                                                                                                                     |
+| 403  | `account_disabled` (v14)                                                                                   | Login form: title "الحساب موقوف" + server message. Any other request (an old token of a deactivated account): clear session → `/login`, "الحساب موقوف" notice |
+| 403  | `forbidden`                                                                                                | Inline "no permission" state (server message)                                                                                                                 |
+| 403  | `invoice_edit_forbidden`                                                                                   | Not expected (super admin may edit final invoices); form-level alert if it appears                                                                            |
+| 404  | `not_found`, `product_not_found`                                                                           | Not-found state with a back link                                                                                                                              |
+| 404  | `draft_not_found`                                                                                          | Not used by the dashboard (sale cart only)                                                                                                                    |
+| 405  | `method_not_allowed`                                                                                       | Not expected; form-level alert with the server message                                                                                                        |
+| 422  | `insufficient_stock`                                                                                       | Form-level alert (purchase cancel, line edits)                                                                                                                |
+| 422  | `invoice_has_payments` (v14)                                                                               | Cancel dialog: server message + "إلغاء الدفعات" (void the payments with the same reason, then cancel again)                                                   |
+| 422  | `invoice_cancelled`, `invoice_replaced` (v14)                                                              | Server message in the action's dialog (the dashboard offers no action on those invoices)                                                                      |
+| 422  | `below_min_price`, `price_missing`, `price_tier_draft_only`, `invoice_empty` (v14)                         | Server message where the action happens (`errors` key → that line or field when it matches, otherwise form-level alert). Mostly sale-flow codes               |
+| 422  | `already_paid`, `amount_exceeds_due`, `payment_already_voided` (v14)                                       | Server message in the payment dialog (`errors.amount` under the amount field)                                                                                 |
+| 422  | `category_not_empty`, `customer_has_debt`, `cannot_change_own_account`, `purchase_already_cancelled` (v14) | Server message in the confirm dialog; only "تراجع" stays                                                                                                      |
+| 422  | `too_many_images` (v14)                                                                                    | Photos (PR D): server message under the photos                                                                                                                |
+| 422  | `import_file_invalid`, `import_has_errors` (v14)                                                           | Stock import (PR G): file error / per-row errors (`errors["rows.{n}.{column}"]`), nothing saved                                                               |
+| 422  | `below_cost`, `customer_required`, `return_window_closed`, `return_quantity_exceeded`                      | Form-level alert if they appear                                                                                                                               |
+| 429  | `too_many_requests`                                                                                        | Show message; login is throttled to 5/min                                                                                                                     |
+| 503  | `service_busy`                                                                                             | Error state with retry                                                                                                                                        |
+| 500  | `server_error`                                                                                             | Error state with retry                                                                                                                                        |
 
-Any other / missing `error_code`, a non-JSON body, or a body that fails the zod schema → `ApiError{ kind: 'invalid_response' }` (never a crash).
+A missing `error_code`, a non-JSON body, or a body that fails the zod schema → `ApiError{ kind: 'invalid_response' }` (never a crash). A schema failure also logs, with `console.warn`, the request and the path of each field that broke (`API: unexpected response for GET /products: items.3.manufacturer (invalid_type)`), never a value. An unknown `error_code` is an `http` error that shows the server's message.
 Network failure / timeout → `ApiError{ kind: 'network' }` + offline banner. Only **GET** is retried (timeouts, 5xx, max 2, backoff). POST/PUT/PATCH/DELETE are never retried (no `Idempotency-Key` yet: handoff "Also open").
 
 ### Money
@@ -70,22 +80,25 @@ Network failure / timeout → `ApiError{ kind: 'network' }` + offline banner. On
 - Plain dates: `YYYY-MM-DD` (`due_date`, `purchased_at`, `from`, `to`, `period`).
 - Displayed in `Asia/Damascus`, Arabic Levantine month names (`16 كانون الأول 2026`), Latin digits.
 
-### Enums in v12
+### Enums (v14)
 
-| Field                              | Values                                                                                                                                                                                                                                                                                                                                          |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user.role`                        | `super_admin`, `admin`, `worker`                                                                                                                                                                                                                                                                                                                |
-| `category.key` (main only)         | `human`, `labs`, `dental`, `pharmacists`, `braces`, `medical_devices`; `null` on subcategories                                                                                                                                                                                                                                                  |
-| `category.type`                    | `category` (main), `subcategory`                                                                                                                                                                                                                                                                                                                |
-| `price_tier`                       | `first`, `second`. Per line = the seller's choice (**[target]**, [10]); on the customer and the invoice v12 still sends it, the dashboard ignores it                                                                                                                                                                                            |
-| `invoice.status`                   | `draft`, `final`, `replaced`, `cancelled`                                                                                                                                                                                                                                                                                                       |
-| `payment.status`, `payment_status` | `paid`, `unpaid`, `partial` (a debt paid in part, the normal state between installments). Never offered as a choice on a sale or in "تغيير حالة الدفع" ([3]). The dashboard shows `partial` as "مدفوعة جزئياً" (Saleh's wording, as in the mobile app; v12's `payment_status_label` says "دفعة جزئية", BF-40) next to the server's own `summary` |
-| `payment.method`                   | `cash`, `card`, `bank_transfer`                                                                                                                                                                                                                                                                                                                 |
-| `purchase.status`                  | `final` ("مُدخلة للمستودع"), `cancelled`                                                                                                                                                                                                                                                                                                         |
-| `stock_movement.type`              | `purchase`, `sale` (others: BF-10)                                                                                                                                                                                                                                                                                                              |
-| `stock_movement.source`            | `manual`, `purchase`, `invoice`                                                                                                                                                                                                                                                                                                                 |
-| `return.settlement`                | `store_credit`, `refund`, debt reduction                                                                                                                                                                                                                                                                                                        |
-| `reissue.reason`                   | `return`, `settlement`                                                                                                                                                                                                                                                                                                                          |
+| Field                              | Values                                                                                                                                                                                                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user.role`                        | `super_admin`, `admin`, `worker`                                                                                                                                                                                                                                                  |
+| `category.key` (main only)         | `human`, `labs`, `dental`, `pharmacists`, `braces`, `medical_devices`; `null` on subcategories and on main categories created later (v14)                                                                                                                                         |
+| `category.type`                    | `category` (main), `subcategory`                                                                                                                                                                                                                                                  |
+| `price_tier`                       | `first`, `second`. Per line = the seller's choice (v14 `items[].price_tier`); on the customer and the invoice v14 still sends it, the dashboard ignores it                                                                                                                        |
+| `price_currency` (product)         | `usd`, `syp`: the currency the prices were typed in (v14)                                                                                                                                                                                                                         |
+| `missing_prices[]` (product)       | `first`, `second`: that price is not known; its amount is `0` and is shown "غير محدد", never "0 ل.س" (PR B). Unknown entries are ignored                                                                                                                                          |
+| `history[].action` (invoice)       | `cancel`, `edit`, `payment_void` (more may come: shown with `action_label`)                                                                                                                                                                                                       |
+| `invoice.status`                   | `draft`, `final`, `replaced`, `cancelled`                                                                                                                                                                                                                                         |
+| `payment.status`, `payment_status` | `paid`, `unpaid`, `partial` (a debt paid in part, the normal state between installments). Never offered as a choice on a sale or in "تغيير حالة الدفع" ([3]). v14 labels: "مدفوعة" / "دين" / "مدفوعة جزئياً" (BF-40 done for this label). Shown next to the server's own `summary` |
+| `payment.method`                   | `cash`, `card`, `bank_transfer`                                                                                                                                                                                                                                                   |
+| `purchase.status`                  | `final` ("مُدخلة للمستودع"), `cancelled`                                                                                                                                                                                                                                           |
+| `stock_movement.type`              | `purchase`, `sale` (others: BF-10)                                                                                                                                                                                                                                                |
+| `stock_movement.source`            | `manual`, `purchase`, `invoice`                                                                                                                                                                                                                                                   |
+| `return.settlement`                | `store_credit`, `refund`, debt reduction                                                                                                                                                                                                                                          |
+| `reissue.reason`                   | `return`, `settlement`                                                                                                                                                                                                                                                            |
 
 Zod schemas accept the listed values and map anything else to `unknown` with the server's `*_label` text, so a new backend enum never crashes a page.
 
@@ -94,7 +107,7 @@ Zod schemas accept the listed values and map anything else to `unknown` with the
 - `Accept: application/json`, `Accept-Language: ar`.
 - Bearer mode: `Authorization: Bearer <token>`. Cookie mode: `withCredentials` + `X-XSRF-TOKEN` (ADR-0003, BF-24).
 
-### Roles (v12, 2026-12-17)
+### Roles (v12, 2026-12-17; unchanged in v14)
 
 - **worker**: customers (list/add), products (browse), sell cash or debt.
 - **admin**: + products, stock, purchase invoices, payments, payment status, returns. Sees prices with the increase only.
@@ -107,14 +120,14 @@ Zod schemas accept the listed values and map anything else to `unknown` with the
 ### `POST /auth/login` [real] — Login page
 
 Body `{ email, password }`. 200 → `data: { token, token_type: "Bearer", user: User }`.
-401 `invalid_credentials`, 422 `validation_failed`, 429 `too_many_requests`.
+401 `invalid_credentials`, 403 `account_disabled` (right password, deactivated account: "هذا الحساب موقوف، راجع المدير."), 422 `validation_failed`, 429 `too_many_requests`.
 After success: if `user.role !== "super_admin"` → `POST /auth/logout` with that token, discard it, show **"هذه اللوحة مخصصة للمدير العام فقط"**.
 
 `User = { id, name, email, phone, role, role_label, is_active }`
 
 ### `GET /auth/me` [real] — App start (session restore), sidebar user card
 
-200 → `User`. 401 `unauthenticated` → login. Same role check as login.
+200 → `User`. 401 `unauthenticated` → login. 403 `account_disabled` (the account was deactivated: v14 answers this to every old token) → session cleared, login with the "الحساب موقوف" notice. Same role check as login.
 
 ### `POST /auth/logout` [real] — Sidebar logout button, non-super-admin rejection
 
@@ -141,9 +154,11 @@ No date filter: the client pages back until it finds a rate older than 30 days (
 
 ## 3. Categories
 
-Six **fixed main categories**, each with a `key` that never changes: `human` بشري · `labs` مخابر · `dental` أسنان · `pharmacists` صيادلة · `braces` مشدات · `medical_devices` أجهزة طبية. Main categories are edited only for **name, description, sort order and active** (Saleh, 2026-12-22): the dashboard never offers "add main category", delete or move on a main category, and each one shows the two price names of its key (`core/pricing`). v12 still lets a client create a main category with `key: null`: **[7] Fixed main categories**. Subcategories (`key: null`, two levels only) are full CRUD. The main key of a subcategory is `parent.key`.
+Six main categories have a fixed `key`: `human` بشري · `labs` مخابر · `dental` أسنان · `pharmacists` صيادلة · `braces` مشدات · `medical_devices` أجهزة طبية. **v14: the super admin may add main categories** (Saleh, 2026-12-23); they have `key: null` and their own price names. Every category carries `first_price_label` / `second_price_label`: set on main categories, inherited by subcategories. The server's names win everywhere; `core/pricing` is the fallback only when they are missing (PR H). Subcategories (`key: null`, two levels only) are full CRUD. The main key of a subcategory is `parent.key`.
 
-`Category = { id, key|null, name, type, parent_id|null, parent?: { id, key, name }|null, description|null, sort_order, is_active, products_count, subcategories?, created_at }`
+`Category = { id, key|null, name, type, parent_id|null, parent?: { id, key, name }|null, description|null, first_price_label, second_price_label, sort_order, is_active, products_count, subcategories?, created_at }`
+
+`GET /categories` without `tree=1` is a flat list without `subcategories` (the dashboard always asks for the tree).
 
 ### `GET /categories?tree=1` [real] — Categories page (tree), product form category picker, product filters
 
@@ -151,17 +166,17 @@ Six **fixed main categories**, each with a `key` that never changes: `human` ب�
 
 ### `GET /categories/{id}` [real] — not used (the tree carries every field the edit dialogs need)
 
-### `POST /categories` [real] — "إضافة فئة فرعية"
+### `POST /categories` [real] — "إضافة فئة فرعية", "إضافة فئة رئيسية" (PR H)
 
-Body `{ name, parent_id, description?, sort_order? }`. The dashboard always sends `parent_id` (subcategories only). 201 → `Category`.
+Subcategory: body `{ name, parent_id, description?, sort_order? }`. Main category (super admin only, PR H): no `parent_id`, and both `first_price_label` and `second_price_label` are required (422 "اكتب اسم السعر الثاني كمان." when one is missing). 201 → `Category`.
 
 ### `PUT /categories/{id}` [real] — "حفظ الفئة"
 
-Body `{ name, parent_id?, description|null, sort_order, is_active }`. A main category never sends `parent_id`; a subcategory always does (it can move to another main category, and its products follow).
+Body `{ name, parent_id?, description|null, sort_order, is_active }` (+ `first_price_label`, `second_price_label` on a main category, PR H). A main category never sends `parent_id`; a subcategory always does (it can move to another main category, and its products follow).
 
 ### `DELETE /categories/{id}` [real] — "حذف الفئة"
 
-Subcategories only. 422 `validation_failed` with `errors.category` when it has products → the server's message in the confirm dialog.
+422 `category_not_empty` (v14) with `errors.category` when it has products → the server's message in the confirm dialog. A main category may be deleted only with no subcategories and no products (PR H).
 
 ---
 
@@ -169,7 +184,7 @@ Subcategories only. 422 `validation_failed` with `errors.category` when it has p
 
 ### Price names (one table, `core/pricing`)
 
-Two selling prices per product, `prices.first` and `prices.second`, named by the **main category key** of the product (or of the invoice line):
+Two selling prices per product, `prices.first` and `prices.second`. v14 sends their names on every category (`first_price_label`, `second_price_label`); the dashboard switches to them in PR H. Until then, and later whenever they are missing, they are named by the **main category key** of the product (or of the invoice line):
 
 | `key`                                      | `first` | `second` |
 | ------------------------------------------ | ------- | -------- |
@@ -183,14 +198,22 @@ Never show "السعر الأول/الثاني" (v12's `tier_label`). `prices.co
 
 ### `GET /products` [real] — Products page table, low-stock widget, purchase product picker
 
-Query `page, per_page, search` (name / product_code / barcode / manufacturer, Arabic-normalized), `category_id` (main includes subs) or `category_key`, `manufacturer`, `low_stock` (0/1), `price_tier` (adds `price`). Paged `Product[]`.
-Missing: `sort`/`direction`, `is_active` filter — BF-11. The status filter is shown on the fake API only (`is_active=1|0`); on the real API it is hidden until BF-11 ships (`app/capabilities.ts`). Whether list items carry `prices.cost` for the super admin is not shown in v12 — BF-12.
+Query `page, per_page, search` (name / product_code / barcode / manufacturer, Arabic-normalized), `category_id` (main includes subs) or `category_key`, `manufacturer`, `low_stock` (0/1), `is_active` (v14), `price_tier` (adds `price`). Paged `Product[]`.
+The dashboard filters a main category by its `category_id`, never `category_key` (Saleh, 2026-12-24): the v14 example of `?category_key=dental` answers the light search shape, not `Product`. Missing: `sort`/`direction` — BF-11; the "بحاجة لإكمال" filter and its counts — BF-44 (PR F, fake-only). The status filter stays fake-only until the dashboard switches to v14's `is_active` (BF-11). v14 list items carry `prices.cost` for the super admin (BF-12 done).
 
 ```ts
 Product = {
-  id, name, product_code, manufacturer, barcode|null, description|null, image_url|null,
+  id, name, product_code, manufacturer|null /* null on imported products (Al-Ameen) */,
+  barcode|null, description|null, image_url|null /* the primary photo */,
+  images: [{ id, url, sort_order, is_primary }],          // v14, up to 6
+  category_key|null,                                       // v14, the main key (null for a new main)
   category: { id, key|null, name, parent: { id, key, name }|null },
+  price_currency: 'usd'|'syp',                             // v14, the currency the prices were typed in
   prices: { first: MoneyPair, second: MoneyPair, cost?: MoneyPair /* super admin only */ },
+  missing_prices: ('first'|'second')[],                    // v14: amount 0 = not known → "غير محدد"
+  cost_missing?: boolean,                                  // v14, super admin only: cost 0 = not known
+  first_max_discount_percent|null, second_max_discount_percent|null,  // v14, 0–100, null = no limit
+  min_prices: { first: MoneyPair|null, second: MoneyPair|null },      // v14, from the max discount
   price?: { tier, tier_label, usd, syp },   // only with price_tier=; the dashboard ignores tier_label
   stock_quantity, min_stock_alert, is_low_stock, is_active, created_at
 }
@@ -204,15 +227,37 @@ Super admin gets `prices.cost`. 404 `product_not_found`.
 
 ### `GET /products/search` [real] — Header search (products), purchase-form product picker
 
-Query `q` (required: 422 without it), `category_key?`, `price_tier?`. Light results without count; exact barcode / code first. `category_key` on each result is **[8] Main category key on lines and search**.
+Query `q` (required: 422 without it), `category_key?`, `price_tier?`, `limit?`. Light results without count; exact barcode / code first. v14 sends `category_key` on each result ([8] done); new main categories have `key: null`, so their price names need BF-42.
 
 ### `POST /products` [real] — "حفظ المنتج" (new)
 
-`multipart/form-data`: `name, product_code?` (auto `P-00027`), `manufacturer, category_id, barcode?, price_currency (usd|syp), cost_price, first_price, second_price, initial_stock?, min_stock_alert?, image?`. Prices are sent as the exact decimal strings typed; with `syp` the **server** converts. 201 → `Product`. 422 field errors (`product_code` duplicate, `*_price` required).
+`multipart/form-data`: `name, product_code?` (auto `P-00027`), `manufacturer, category_id, barcode?, price_currency (usd|syp), cost_price, first_price, second_price, initial_stock?, min_stock_alert?, image?` (v14 also takes `images[]`, up to 6: PR D; a price may be left out and is then listed in `missing_prices`). Prices are sent as the exact decimal strings typed; with `syp` the **server** converts. 201 → `Product`. 422 field errors (`product_code` duplicate, `*_price` required).
 
 ### `PUT /products/{id}` [real] — "حفظ المنتج" (edit)
 
-JSON: `name, product_code, manufacturer, category_id, cost_price, first_price, second_price, min_stock_alert, is_active` (+ `price_currency`). Changing the image is not in v12 — BF-14 (`POST /products/{id}` with `_method=PUT`, [fake-only]).
+JSON: `name, product_code, manufacturer, category_id, cost_price, first_price, second_price, min_stock_alert, is_active` (+ `price_currency`). Replaced by `PATCH` in PR C.
+
+### `PATCH /products/{id}` [real] (PR C) — Product edit, activate / deactivate
+
+Only the fields sent change: any of the `PUT` fields plus `description`, `first_max_discount_percent`, `second_max_discount_percent` (0–100, `null` = no limit; 422 over 100). Switching `price_currency` with prices re-types them in that currency; with the currency only, the prices are converted by the server. 200 → `Product` with the new `min_prices`. `{ is_active }` alone activates / deactivates (BF-34 done).
+
+### `POST /products/{id}` [real] (PR D) — Add photos
+
+`multipart/form-data` with `_method=PATCH` and `images[]`. New photos go after the current ones; 6 in all, else 422 `too_many_images`. 200 → `Product`.
+
+### `PATCH /products/{id}/images` [real] (PR D) — Reorder photos, set the main photo
+
+Body `{ order?: id[] /* every image id, in the new order */, primary_id?: id }`, one or both. 200 → `Product`.
+
+### `DELETE /products/{id}/images/{image}` [real] (PR D) — Remove a photo. 200 → `Product`; 404 `not_found` ("الصورة غير موجودة.").
+
+### `PATCH /products/bulk` [real] (PR E) — "نقل إلى فئة"
+
+Body `{ product_ids: id[] /* up to 2000 */, category_id /* main or subcategory */ }`. All move or none.
+
+### `POST /products/import?type=stock` [real] (PR G) — Stock import page
+
+`multipart/form-data` `file` (.xlsx, max 5 MB) with columns `product_code, quantity, cost`, optional `cost_currency`. `quantity` is the **counted** quantity (it replaces the stock), not an increase. Without `dry_run=0` the server only checks the file and answers the preview (changes and errors); with `dry_run=0` it saves. 422 `import_file_invalid` (`errors.file`, e.g. missing columns), 422 `import_has_errors` (`errors["rows.{n}.{column}"]`, nothing saved).
 
 ### `DELETE /products/{id}` [real] — "حذف المنتج" (confirmation names the product). 200 `data: null`.
 
@@ -222,14 +267,14 @@ Body `{ quantity, type: "purchase", note? }`. 201 → `StockMovement`. The dashb
 
 ### `GET /stock-movements` [real] — Stock page (movements), product history
 
-Query `product_id?, page, per_page`. Used on `/stock/{productId}`. Paged `StockMovement[]`.
+Query `product_id?, page, per_page` (v14 also `user_id, type, date_from, date_to, category_key, category_id`). Used on `/stock/{productId}`. Paged `StockMovement[]`.
 `StockMovement = { id, product: { id, name, stock_quantity }, user: { id, name }, quantity /* signed: sales are negative */, type, source, invoice_id|null, purchase_invoice_id|null, note|null, created_at }`
 
 ---
 
 ## 5. Purchases (stock in)
 
-Admin and super admin; worker has no access. Cancelling is super admin only. The super admin sees every cost (`unit_cost`, `line_total`, `total`); hiding them from admin is **[2] Purchase costs hidden from admin** (no effect on the dashboard).
+Admin and super admin; worker has no access. Cancelling is super admin only. The super admin sees every cost (`unit_cost`, `line_total`, `total`); v14 leaves them out for admin ([2] done, no effect on the dashboard). A cancel of a cancelled purchase → 422 `purchase_already_cancelled`.
 
 ```ts
 Purchase = {
@@ -277,7 +322,7 @@ Query `page, per_page, search` (name / shop_name / phone). Paged `Customer[]`. T
 
 ### `DELETE /customers/{id}` [real] — "حذف الزبون"
 
-The fake API refuses a customer with invoices (`422`, message shown as is, only "تراجع" stays). v12 has no refusal example — BF-38.
+v14 refuses a customer with unpaid debts: 422 `customer_has_debt` ("لا يمكن حذف زبون عليه ديون غير مسدّدة."), shown as is, only "تراجع" stays (BF-38 done). The fake API also refuses a customer with any invoice.
 
 ### `GET /customers/{id}/account` [real] — Customer page: balance card + open invoices
 
@@ -295,7 +340,7 @@ Body `{ amount, currency: usd|syp, method: cash|card|bank_transfer, note? }`. Th
 
 ### `GET /invoices` [real] — Invoices page
 
-Query `page, per_page, status, customer_name` (name + shop name), `search` (also invoice number), `seller_id`. Paged `InvoiceSummary[]` (= `Invoice` without `items`, `payments`). Missing: `from`/`to`, `payment_status`, sort — BF-04. The dashboard offers number (`search`), customer, seller (options from `GET /users`) and status (`final|replaced|cancelled`); date range and payment status (`paid|unpaid` only, [3]) are shown only on the fake API until BF-04 ships (`capabilities.invoiceDateAndPaymentFilters`). A cancelled invoice shows no payment pill; `partial` shows the server's `payment.summary`.
+Query `page, per_page, status, customer_name` (name + shop name), `search` (also invoice number), `seller_id` (v14 also `payment_status, customer_id, invoice_number, overdue, date_from, date_to, category_key, category_id`). Paged `InvoiceSummary[]` (= `Invoice` without `items`, `payments`, `history`). Missing: sort — BF-04 (the date and payment filters are in v14; the dashboard switches to them with PR K). The dashboard offers number (`search`), customer, seller (options from `GET /users`) and status (`final|replaced|cancelled`); date range and payment status (`paid|unpaid` only, [3]) are shown only on the fake API until BF-04 ships (`capabilities.invoiceDateAndPaymentFilters`). A cancelled invoice shows no payment pill; `partial` shows the server's `payment.summary`.
 
 ### `GET /invoices/{id}` [real] — Invoice details page
 
@@ -305,19 +350,24 @@ Invoice = {
   customer: { id, name, shop_name, price_tier, price_tier_label, phone } | null,
   seller: { id, name },
   totals: { real?: MoneyPair /* super admin */, adjusted: MoneyPair },
-  payment: { status, paid: MoneyPair, due: MoneyPair, summary, due_date|null, is_overdue },
-  returns: { window_days, deadline, is_window_open, returned: MoneyPair },
+  payment_status, payment_status_label,      // v14, same as payment.status
+  payment: { status, status_label, paid: MoneyPair, due: MoneyPair, summary, due_date|null, is_overdue },
+  returns: { window_days, deadline|null, is_window_open, returned: MoneyPair },
   reissue: { reason, reason_label, replaces: {…}|null, replaced_by: {…}|null },
-  notes, items: InvoiceItem[], payments: InvoicePayment[], finalized_at, created_at
+  notes, items: InvoiceItem[], payments: InvoicePayment[],
+  history: InvoiceHistory[],                  // v14, detail only
+  expires_at|null,                            // v14: when an open draft expires; null once final
+  finalized_at|null, created_at
 }
 InvoiceItem = { id, product_id, product_name, quantity, returned_quantity, returnable_quantity,
   real_unit_price?, real_line_total?,          // super admin only
   adjusted_unit_price, adjusted_line_total: MoneyPair,
-  price_tier?, category_key? }                 // [target]: [10] and [8]
+  price_tier|null, category_key|null }         // v14 ([10] and [8] done)
 InvoicePayment = { payment_id, amount: MoneyPair, currency, original_amount, method, paid_at, is_voided }
+InvoiceHistory = { action, action_label, reason|null, user: { id, name }|null /* null = the system */, payment_id|null, at }
 ```
 
-A line shows its price name (`core/pricing`, from `category_key` + `price_tier`) only when both fields are present; until [10] and [8] ship, lines show no price name (as in the mobile app). The invoice-level `price_tier` is ignored. Line cost / profit is not exposed — BF-15.
+A line shows its price name (from `category_key` + `price_tier`) when both are present. The invoice-level `price_tier` is ignored. "سجل العمليات" (history) and the cancel reason are shown in PR K. Line cost / profit is not exposed — BF-15.
 
 ### `GET /invoices/number/{invoice_number}` [real] — Header search: exact invoice number
 
@@ -329,18 +379,18 @@ A line shows its price name (`core/pricing`, from `category_key` + `price_tier`)
 
 ### Invoice actions (super admin)
 
-Every action below is never retried automatically, disables its button while pending, and refreshes the invoice, the customer's account and the debts views afterwards. **Cancel and every final-invoice edit require a `reason` in the UI** (Saleh, 2026-12-21: super-admin actions must be explainable later). The dashboard sends `reason` in the body; v12 ignores unknown fields, so storing it is **BF-33**. Payment status `unpaid` keeps its own optional `reason`.
+Every action below is never retried automatically, disables its button while pending, and refreshes the invoice, the customer's account and the debts views afterwards. **Cancel and every final-invoice edit require a `reason` in the UI** (Saleh, 2026-12-21: super-admin actions must be explainable later). The dashboard sends `reason` in the body; v14 stores it in `history[]` (BF-33 done). Payment status `unpaid` keeps its own optional `reason`.
 
 ### `PATCH /invoices/{id}/payment-status` [real] — "تغيير حالة الدفع"
 
 Final invoices, admin and super admin. Body either
 `{ payment_status: "paid", currency: usd|syp, method: cash|card|bank_transfer, note? }` (records one payment for everything still due) or
 `{ payment_status: "unpaid", reason? }` (voids the payments recorded on this invoice only: a full debt again).
-200 → `Invoice`. 422 when a payment is shared with other invoices or left credit (only the super admin can void it from the payments list; a distinct `error_code` is handoff "Also open"). `unpaid` on a walk-in invoice (no customer) → **[11] A debt needs a customer** (the dashboard never offers it). There is **no partial** status anywhere in the dashboard: **[3] No partial payment**. The dialog offers paid / unpaid as radios: paid is off when nothing is due; unpaid is off on a walk-in invoice ("لا يمكن تحويل فاتورة بلا زبون إلى دين.") and when there is no active payment. The confirmation shows the server's `due` (paid) or `paid` (unpaid).
+200 → `Invoice`. 422 `already_paid` when nothing is due. 422 when a payment is shared with other invoices or left credit (only the super admin can void it from the payments list; a distinct `error_code` is handoff "Also open"). `unpaid` on a walk-in invoice (no customer) → **[11] A debt needs a customer** (the dashboard never offers it). There is **no partial** status anywhere in the dashboard: **[3] No partial payment**. The dialog offers paid / unpaid as radios: paid is off when nothing is due; unpaid is off on a walk-in invoice ("لا يمكن تحويل فاتورة بلا زبون إلى دين.") and when there is no active payment. The confirmation shows the server's `due` (paid) or `paid` (unpaid).
 
 ### `POST /invoices/{id}/cancel` [real] — "إلغاء الفاتورة"
 
-200 → `Invoice` with `status: cancelled`; stock is released. Body `{ reason }` (BF-33). Refused while the invoice has payments (the super admin first voids them with `POST /payments/{id}/void`), and never allowed with returns or once replaced (backend rule, confirmed by Saleh 2026-12-21). When the server refuses, the dashboard shows the server's `message`. Cancelling a final invoice must be super admin only: **[6] Admin can't cancel a final invoice**. The confirmation names the invoice and its effect. The dialog lists the stock each line gives back and the server's total. After a refusal the confirm button stays off; if the invoice still has payments it offers "إلغاء الدفعات": every active payment is voided one by one with the same reason (`POST /payments/{id}/void`, never retried, stops at the first refusal), then the super admin may try the cancel again. v12 has no example of this refusal: BF-36.
+200 → `Invoice` with `status: cancelled` and a `cancel` entry in `history[]`; stock is released. Body `{ reason }` (required for a final invoice; v14 answers 422 without it). Refused while the invoice has payments: 422 `invoice_has_payments` ("على الفاتورة دفعات مسجّلة. أبطِل الدفعات أولاً (سوبر أدمن) ثم ألغِ الفاتورة.", `errors.invoice`; the super admin first voids them with `POST /payments/{id}/void`); 422 `invoice_cancelled` / `invoice_replaced` on those invoices; never allowed with returns (backend rule, confirmed by Saleh 2026-12-21). When the server refuses, the dashboard shows the server's `message`. Cancelling a final invoice must be super admin only: **[6] Admin can't cancel a final invoice**. The confirmation names the invoice and its effect. The dialog lists the stock each line gives back and the server's total. After a refusal the confirm button stays off; if the invoice still has payments it offers "إلغاء الدفعات": every active payment is voided one by one with the same reason (`POST /payments/{id}/void`, never retried, stops at the first refusal), then the super admin may try the cancel again (BF-36 done in v14).
 
 ### Editing a final invoice (replaces the old revise flow)
 
@@ -350,15 +400,17 @@ After finalize only the super admin edits an invoice (items, prices, customer, n
 
 ### `PATCH /invoices/{id}/items/{item}` [real] — Change a line's quantity. Body `{ quantity, reason }` (per-line `price_tier`: [10]).
 
-### `DELETE /invoices/{id}/items/{item}` [fake-only] — Remove a line
+### `DELETE /invoices/{id}/items/{item}` [real] — Remove a line
 
-Not in v12 (handoff "Also open": `DELETE /invoices/{id}/items/{item_id}`, answer the whole `Invoice`).
+In v14 (super admin, final invoices; answers the whole `Invoice`). The dashboard still shows it on the fake API only (`capabilities.removeInvoiceLine`) until PR K turns it on.
 
 ### `PUT /invoices/{id}/prices` [real] — Change unit prices
 
 Body `{ currency: usd|syp, items: [{ id, adjusted_unit_price }], reason }` (exact decimal strings typed). The server may answer `below_cost` for other roles; the super admin may sell below cost.
 
 ### `PATCH /invoices/{id}` [real] — Change customer or notes. Body `{ customer_id?, notes?, reason }`.
+
+`price_tier` on a final invoice → 422 `price_tier_draft_only` (the tier changes on drafts only; on a final invoice the price itself is edited). The dashboard never sends it.
 
 ---
 
@@ -367,13 +419,17 @@ Body `{ currency: usd|syp, items: [{ id, adjusted_unit_price }], reason }` (exac
 ### `GET /payments` [real] — Debts page: payments tab
 
 Query `page, per_page, voided` (0/1). Paged `Payment[]`.
-`Payment = { id, customer: { id, name }, received_by: { id, name }, currency, amount, value: MoneyPair, exchange_rate, method, note, paid_at, is_voided, voided_at, void_reason, allocations: [{ invoice_id, invoice_number, amount_usd }] }`
+`Payment = { id, customer: { id, name }, received_by?: { id, name }, currency, amount, value: MoneyPair, exchange_rate, method, note, paid_at, is_voided, voided_at, void_reason, allocations: [{ invoice_id, invoice_number, amount_usd }] }` (v14 pay answers leave `received_by` out).
+
+### `GET /payments/summary` [real] (PR I) — Reports: payments in a period
+
+Query `from, to`.
 
 ### `POST /invoices/{id}/payments` [real] — Debts page → فواتير الدين → "تسجيل دفعة"
 
-Body `{ amount, currency: usd|syp, method: cash|card|bank_transfer, note? }`. 201 → `Payment`. A debt is paid later in one or more payments (installments) or in one full payment, same as the admin mobile app ("no partial payment" is about the sale only, D9 / [3]). The amount field starts at the server's own `remaining.usd` / `remaining.syp` text ("كامل المتبقي" refills it) and is sent exactly as typed; the UI only checks it is > 0. More than the remaining → 422 `validation_failed` with `errors.amount` (v12 example "المبلغ أكبر من المتبقي على الفاتورة (7.94 $ = 1,054.23 ل.س)."), shown under the field. After a part payment the invoice shows the server's new remaining and `partial` ("مدفوعة جزئياً") until it reaches 0. Never retried.
+Body `{ amount, currency: usd|syp, method: cash|card|bank_transfer, note? }`. 201 → `Payment`. A debt is paid later in one or more payments (installments) or in one full payment, same as the admin mobile app ("no partial payment" is about the sale only, D9 / [3]). The amount field starts at the server's own `remaining.usd` / `remaining.syp` text ("كامل المتبقي" refills it) and is sent exactly as typed; the UI only checks it is > 0. More than the remaining → 422 `amount_exceeds_due` (v14; v12 said `validation_failed`) with `errors.amount` ("المبلغ أكبر من المتبقي على الفاتورة (23.27 $ = 3,090 ل.س)."), shown under the field. After a part payment the invoice shows the server's new remaining and `partial` ("مدفوعة جزئياً") until it reaches 0. Never retried.
 
-### `POST /payments/{id}/void` [real] — "إلغاء الدفعة" (super admin only). Body `{ reason }`. The dialog names the payment, its customer and the invoices it returns to as debt.
+### `POST /payments/{id}/void` [real] — "إلغاء الدفعة" (super admin only). Body `{ reason }`. The dialog names the payment, its customer and the invoices it returns to as debt. Already voided → 422 `payment_already_voided`. v14 adds a `payment_void` entry to each invoice's `history[]`.
 
 ### `GET /debts` [real] — Sidebar badge (overdue count), Debts page header, overview debts card
 
@@ -395,7 +451,7 @@ Sorted by remaining, largest first (v12 sample). No customer type column.
 
 ## 9. Reports (super admin)
 
-Checked 2026-12-21: every v12 example response of the endpoints the overview uses (`/reports/dashboard`, `sales-series`, `top-products`, `sellers`, `/reports/debtors`, `/debts`, `/exchange-rates`, `/exchange-rates/current`, `/auth/me`, `/auth/login`) parses with the dashboard's zod schemas; no field changed.
+Checked 2026-12-24: every v14 example response of the report endpoints the dashboard reads today parses with its zod schemas, except `sales-series` with `group=month` (`period` = `YYYY-MM`), which the dashboard asks for only on the fake API until PR I. v14 adds `units_without_cost` to report rows; it is shown in PR I wherever the server sends it.
 
 All take `from`, `to` (`YYYY-MM-DD`, inclusive) unless noted. `ReportRow`:
 `{ invoices_count, units_sold, revenue, list_revenue, cost: MoneyPair, profit: { from_list_prices, from_price_adjustments, total: MoneyPair }, margin_percent }`
@@ -407,25 +463,37 @@ All take `from`, `to` (`YYYY-MM-DD`, inclusive) unless noted. `ReportRow`:
 
 ### `GET /reports/sales-series` [real] — Overview sales + profit chart, Reports page
 
-Query `from, to, group`. Only `group=day` is in v12; `week|month` — BF-07. `data: Array<ReportRow & { period }>`; days without sales are omitted.
+Query `from, to, group` (`day|week|month`, v14: week starts Saturday, `period` = its first day; month `period` = `YYYY-MM`; BF-07 done, wired in PR I). `data: Array<ReportRow & { period }>`; days without sales are omitted.
 
 ### `GET /reports/top-products` [real] — Overview "الأكثر مبيعاً" (`sort=quantity`) / "الأكثر ربحاً" (`sort=profit`)
 
 Query `from, to, sort, limit`. `data: Array<ReportRow & { product_id, product_name }>`. Category key and unit: BF-16, BF-18.
 
-### `GET /reports/stagnant-products` [fake-only] — Overview "منتجات راكدة" (BF-21)
+### `GET /reports/stagnant-products` [real] (PR I) — Overview "منتجات راكدة"
 
-Query `days` (default 60), `limit`. `data: Array<{ product: Product, stock_quantity, last_sold_at|null }>`, oldest sale first; never sold last.
+v14: query `days, page, per_page, category_key, category_id`; paged (`{ items, pagination }`), in stock, active, not sold for N days (or never sold and added before that), `stock_value` at cost. The dashboard's fake-only shape (`days, limit` → plain array) is replaced in PR I (BF-21 done).
 
 ### `GET /reports/sellers` [real] — Overview "أداء العمال هذا الشهر"
 
-`data: Array<ReportRow & { seller_id, seller_name }>`. Missing: `share_percent` (BF-05), `price_edits_count` (BF-06).
+`data: Array<ReportRow & { seller_id, seller_name, sales_share_percent }>` (v14: `sales_share_percent`, BF-05 done; price edits per seller come from `GET /reports/price-edits`, BF-06 done; both wired in PR I).
 
 ### `GET /reports/customers` [real] — Reports page: top customers. Query `from, to, limit`. `data: Array<ReportRow & { customer_id, customer_name }>`.
 
-### `GET /reports/categories` [fake-only] — Reports page "الفئات" (BF-41)
+### `GET /reports/categories` [real] (PR I) — Reports page "الفئات"
 
-Query `from, to`. `data: Array<ReportRow & { category_key: MainCategoryKey | null, category_name }>`: one row per main category (the six keys, sales of its subcategories included), best first. Hidden on the real API (`capabilities.categoryReport`) until BF-41 ships.
+Query `from, to`. Sales by main category (BF-41 done). Hidden on the real API (`capabilities.categoryReport`) until PR I checks its v14 shape.
+
+### `GET /reports/margin` [real] (PR I) — Margin, total and by main category
+
+Query `from, to`. Only sales with a known cost; what was left out is in `excluded_without_cost` (`products_count`, `units_sold`, `revenue`), shown as "مبيعات بدون تكلفة معروفة".
+
+### `GET /reports/price-edits` [real] (PR I) — Lines sold at a price other than the list price, per seller. Query `from, to`.
+
+### `GET /reports/adjustments` [real] (PR I) — Price adjustments by invoice. Query `from, to, page, per_page`.
+
+### `GET /reports/daily-sales` [real] (PR I) — One day's sales (`date`), one row per seller; no cost, no profit; that day's returns subtracted.
+
+### `GET /reports/debt-aging` [real] (PR I) — Open debt by invoice age (0–30, 31–60, 61–90, over 90 days), in total and per customer. Query `page, per_page, customer_id, seller_id` (BF-22 can move here).
 
 ### `GET /reports/inventory` [real] — Stock page header, Reports page
 
@@ -441,15 +509,19 @@ Query `from, to`. `data: Array<ReportRow & { category_key: MainCategoryKey | nul
 
 ### `POST /users` [real] — "إضافة مستخدم". Body `{ name, email, password, phone, role }`. The dashboard offers `admin` and `worker` only (v12: other roles → 422 "الدور غير صالح."). The first password is typed by the super admin (8+ characters on the form; the server decides).
 
-### `PUT /users/{id}` [real] — "حفظ التعديلات" and "إيقاف / تفعيل الحساب". Body `{ name, email, phone, role, is_active }` (no password): activate/deactivate resends the row as the server sent it with `is_active` flipped. The signed-in super admin is never offered "إيقاف الحساب" on their own row (disabled, tooltip "لا يمكنك إيقاف حسابك"), and their own role is not editable. Whether the server also refuses this is not in v12 — BF-39 (the fake API refuses with 422 `errors.is_active` / `errors.role`). Deactivating must also sign the user out everywhere (BF-39; the fake API rejects a deactivated user's token with 401). Roles are shown as "سوبر أدمن" / "أدمن" / "عامل" by the dashboard, not v12's `role_label` (BF-40).
+### `PATCH /users/{id}` [real] (PR J) — "إيقاف / تفعيل الحساب": body `{ is_active }`. Signs the user out on every device; their login and old tokens then answer 403 `account_disabled`. Own account → 422 `cannot_change_own_account` (`errors.user`). BF-39 done.
 
-### `POST /users/{id}/password` [fake-only] — "تغيير كلمة المرور" (BF-20). Body `{ password }`. Shown only on the fake API (`capabilities.resetUserPassword`).
+### `PUT /users/{id}` [real] — "حفظ التعديلات" and, until PR J, "إيقاف / تفعيل الحساب". Body `{ name, email, phone, role, is_active }` (no password): activate/deactivate resends the row as the server sent it with `is_active` flipped. The signed-in super admin is never offered "إيقاف الحساب" on their own row (disabled, tooltip "لا يمكنك إيقاف حسابك"), and their own role is not editable. Whether the server also refuses this is not in v12 — BF-39 (the fake API refuses with 422 `errors.is_active` / `errors.role`). Deactivating must also sign the user out everywhere (BF-39; the fake API rejects a deactivated user's token with 401). Roles are shown as "سوبر أدمن" / "أدمن" / "عامل" by the dashboard, not v12's `role_label` (BF-40).
+
+### `PUT /users/{id}/password` [real] (PR J) — "تغيير كلمة المرور". Body `{ password }`. Signs the user out on every device (BF-20 done).
+
+### `POST /users/{id}/password` [fake-only] — The dashboard's current call, shown only on the fake API (`capabilities.resetUserPassword`); replaced by `PUT` in PR J.
 
 ---
 
 ## 11. Not used by the dashboard (mobile app only)
 
-`POST /invoices/draft`, `POST /invoices/{id}/finalize`, `POST /invoices`, `POST /invoices/{id}/items/{item}/return`, `POST /invoices/{id}/returns`, `POST /invoices/{id}/reissue`, `POST /invoices/{id}/settle`, `POST /customers/{id}/apply-credit`, `POST /products/identify`. Drafts: **[1] Drafts: seller cancels, drafts expire** (mobile only).
+`POST /invoices/draft`, `PATCH /invoices/draft/{id}/items/{item}`, `DELETE /invoices/draft/{id}/items/{item}`, `POST /invoices/{id}/finalize`, `POST /invoices`, `POST /invoices/{id}/scan`, `POST /invoices/{id}/scan/{scan}/confirm`, `POST /invoices/{id}/items/{item}/return`, `POST /invoices/{id}/returns`, `POST /invoices/{id}/returns/scan`, `POST /invoices/{id}/reissue`, `POST /invoices/{id}/settle`, `GET /returns/{id}`, `POST /customers/{id}/apply-credit`, `PATCH /customers/{id}`, `POST /products/identify`. Drafts expire (`expires_at`): [1] done in v14 (mobile only).
 
 ---
 
@@ -495,63 +567,66 @@ Query `from, to`. `data: Array<ReportRow & { category_key: MainCategoryKey | nul
 
 ## Backend follow-ups
 
-Each item is built on the fake API first (marked `[fake-only]` / `[target]`, listed in `src/fake/FOLLOW_UPS.ts`), then switched to the real endpoint once the backend ships it.
+Each item is built on the fake API first (marked `[fake-only]` / `[target]`, listed in `src/fake/FOLLOW_UPS.ts`), then switched to the real endpoint once the backend ships it. **v14 (2026-12-24)** ships many of them: they are marked "done in v14" below and leave this list once the dashboard uses them (PR named in the endpoint's section).
 
 ### Shared with the mobile app (`docs/backend_handoff.md`, names and numbers as there)
 
-| #         | Name (handoff)                                                                | Dashboard impact                                                                                                                                                        |
-| --------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [10]      | Customer type and per-line price (HIGH)                                       | **Narrowed 22 Dec 2026:** no customer type; only the per-line `price_tier` the seller picks remains. Invoice lines show their price name only with `items[].price_tier` |
-| [1]       | Drafts: seller cancels, drafts expire (HIGH)                                  | None (mobile sale flow)                                                                                                                                                 |
-| [4]       | Paid SYP stays as paid                                                        | Invoice and debts pages show server values; SYP decimals appear until fixed                                                                                             |
-| [5]       | SYP product prices rounded to 10                                              | Products show server values (`665` until fixed)                                                                                                                         |
-| [2]       | Purchase costs hidden from admin                                              | None (super admin sees costs)                                                                                                                                           |
-| [3]       | No partial payment at sale                                                    | Sale is full or debt; a debt may be paid in installments; `partial` shown with the server label                                                                         |
-| [11]      | A debt needs a customer                                                       | "دين" not offered on walk-in invoices                                                                                                                                   |
-| [6]       | Admin can't cancel a final invoice                                            | None (super admin only)                                                                                                                                                 |
-| [7]       | Fixed main categories                                                         | No "add main category" in the dashboard                                                                                                                                 |
-| [8]       | Main category key on lines and search                                         | Price names on invoice lines and search results                                                                                                                         |
-| [9]       | USD with 2 decimals (low)                                                     | Display already rounds half-up (BF-01)                                                                                                                                  |
-| Also open | `DELETE /invoices/{id}/items/{item_id}`                                       | Remove a line from a final invoice ([fake-only])                                                                                                                        |
-| Also open | `PATCH /invoices/{id}` `{"customer_id": null}`                                | Take the customer off an invoice                                                                                                                                        |
-| Also open | `Idempotency-Key` header on money POSTs                                       | Until then nothing but GET is retried                                                                                                                                   |
-| Also open | Distinct `error_code` for the shared-payment `422` and `return_window_closed` | Until then the dashboard shows the message                                                                                                                              |
+| #         | Name (handoff)                                                                | Dashboard impact                                                                                        |
+| --------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [10]      | Customer type and per-line price (HIGH)                                       | **Done in v14:** `items[].price_tier` on every line. Narrowed 22 Dec 2026: no customer type             |
+| [1]       | Drafts: seller cancels, drafts expire (HIGH)                                  | Done in v14 (`expires_at`); none for the dashboard (mobile sale flow)                                   |
+| [4]       | Paid SYP stays as paid                                                        | Invoice and debts pages show server values; SYP decimals appear until fixed                             |
+| [5]       | SYP product prices rounded to 10                                              | Products show server values (`665` until fixed)                                                         |
+| [2]       | Purchase costs hidden from admin                                              | Done in v14; none (super admin sees costs)                                                              |
+| [3]       | No partial payment at sale                                                    | Sale is full or debt; a debt may be paid in installments; `partial` shown with the server label         |
+| [11]      | A debt needs a customer                                                       | Done in v14 (`customer_required`); "دين" not offered on walk-in invoices                                |
+| [6]       | Admin can't cancel a final invoice                                            | None (super admin only)                                                                                 |
+| [7]       | Fixed main categories                                                         | **Reversed** (Saleh, 2026-12-23): the super admin may add main categories with their price names (PR H) |
+| [8]       | Main category key on lines and search                                         | **Done in v14** on lines and search; new main categories have `key: null` → BF-42                       |
+| [9]       | USD with 2 decimals (low)                                                     | Display already rounds half-up (BF-01)                                                                  |
+| Also open | `DELETE /invoices/{id}/items/{item_id}`                                       | Done in v14; turned on in PR K                                                                          |
+| Also open | `PATCH /invoices/{id}` `{"customer_id": null}`                                | Take the customer off an invoice                                                                        |
+| Also open | `Idempotency-Key` header on money POSTs                                       | Until then nothing but GET is retried                                                                   |
+| Also open | Distinct `error_code` for the shared-payment `422` and `return_window_closed` | Until then the dashboard shows the message                                                              |
 
 ### Dashboard only
 
 Priority: **P1** blocks a planned page, **P2** blocks part of a widget, **P3** nice to have.
 
-| #     | P   | Need                                                                                                                                                                                                                                                                      | Used by                       | Proposed shape                                                                                                                                                                                                          |
-| ----- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BF-01 | P1  | Money as display-ready decimal strings or a documented precision per field (see [9], [4])                                                                                                                                                                                 | everything                    | `{"usd": "57.86", "syp": "7694"}`                                                                                                                                                                                       |
-| BF-04 | P1  | Invoice list filters `from`, `to`, `payment_status`, sorting                                                                                                                                                                                                              | invoices page                 | query params                                                                                                                                                                                                            |
-| BF-05 | P2  | Seller share of sales in the period                                                                                                                                                                                                                                       | overview workers table        | `share_percent` on `/reports/sellers` rows                                                                                                                                                                              |
-| BF-06 | P2  | Count of price edits per seller ("تعديلات السعر"), counted by the server                                                                                                                                                                                                  | overview workers table        | `price_edits_count` on `/reports/sellers` rows                                                                                                                                                                          |
-| BF-07 | P1  | `group=week\|month` on sales-series (week starts Saturday, Asia/Damascus)                                                                                                                                                                                                 | overview chart toggle         | same shape, `period` = first day                                                                                                                                                                                        |
-| BF-08 | P3  | `from`/`to` on `GET /exchange-rates`                                                                                                                                                                                                                                      | rate history (30 days)        | query params                                                                                                                                                                                                            |
-| BF-09 | P3  | Rate change over the period                                                                                                                                                                                                                                               | rate history pill             | `change` on `/reports/dashboard.exchange_rate`                                                                                                                                                                          |
-| BF-10 | P1  | Stock adjustment types and sign (damaged, expired, count correction), reason                                                                                                                                                                                              | stock page                    | `type: purchase\|adjustment\|damage…`, signed `quantity`                                                                                                                                                                |
-| BF-11 | P2  | Products list: `sort`, `direction`, `is_active` filter                                                                                                                                                                                                                    | products table                | query params                                                                                                                                                                                                            |
-| BF-12 | P1  | Confirm `prices.cost` is in `GET /products` list items for the super admin                                                                                                                                                                                                | products table cost column    | —                                                                                                                                                                                                                       |
-| BF-13 | P3  | `oldest_invoice_at` as ISO 8601 with offset                                                                                                                                                                                                                               | debtors widget                | —                                                                                                                                                                                                                       |
-| BF-14 | P2  | Update and remove the product image                                                                                                                                                                                                                                       | product form                  | `POST /products/{id}` multipart with `_method=PUT`                                                                                                                                                                      |
-| BF-15 | P3  | Line cost / profit on invoice details (super admin)                                                                                                                                                                                                                       | invoice page                  | `unit_cost`, `line_profit` on items                                                                                                                                                                                     |
-| BF-16 | P2  | Main category key on top-products (the customer-type part was dropped on 22 Dec 2026)                                                                                                                                                                                     | overview widgets              | `category_key`                                                                                                                                                                                                          |
-| BF-17 | P3  | Item shape of `reports/dashboard.low_stock`                                                                                                                                                                                                                               | low-stock widget              | `Product` subset                                                                                                                                                                                                        |
-| BF-18 | P3  | Product unit (علبة، قطعة…)                                                                                                                                                                                                                                                | product widgets, product form | `unit` on `Product`                                                                                                                                                                                                     |
-| BF-19 | P3  | Users list `search`, `role`, `is_active` filters                                                                                                                                                                                                                          | users page                    | query params                                                                                                                                                                                                            |
-| BF-20 | P1  | Reset a user's password by the super admin                                                                                                                                                                                                                                | users page                    | `POST /users/{id}/password` `{ password }`, or `password` on `PUT /users/{id}`                                                                                                                                          |
-| BF-21 | P2  | Stagnant products (no sale for N days) with last sale date                                                                                                                                                                                                                | overview "منتجات راكدة"       | `GET /reports/stagnant-products?days=60&limit=` → `{ product, stock_quantity, last_sold_at }`                                                                                                                           |
-| BF-22 | P2  | Debt aging buckets with the server's share of the total                                                                                                                                                                                                                   | overview debts card           | `/debts.summary.aging: [{ bucket: lt30\|30to60\|gt60, amount, customers_count, share_percent }]`                                                                                                                        |
-| BF-24 | P1  | Dashboard domain: CORS for the dashboard origin, and Sanctum SPA cookie auth if chosen                                                                                                                                                                                    | auth                          | ADR-0003                                                                                                                                                                                                                |
-| BF-33 | P2  | Store the `reason` of a cancel and of each final-invoice line edit (audit trail)                                                                                                                                                                                          | invoice actions (5c)          | `reason` on `POST /invoices/{id}/cancel` and the item / prices / `PATCH /invoices/{id}` bodies, kept in an invoice history                                                                                              |
-| BF-34 | P3  | Change only `is_active` on a product (activate / deactivate)                                                                                                                                                                                                              | product page                  | `PATCH /products/{id}` `{ is_active }` → `Product`. Until then the dashboard re-sends every field with the prices in USD exactly as returned                                                                            |
-| BF-35 | P2  | Example response for a refused purchase cancel (stock already sold)                                                                                                                                                                                                       | purchase cancel (4b)          | v12 only says `insufficient_stock` in the description. Confirm 422 `error_code=insufficient_stock`, the Arabic `message` naming the product and what is left, and the `errors` key                                      |
-| BF-36 | P2  | Example response and a distinct `error_code` for a refused invoice cancel (payments / returns / replaced)                                                                                                                                                                 | invoice cancel (5)            | v12 shows only a successful draft cancel. Proposed: 422 `invoice_has_payments` / `invoice_has_returns` with the Arabic `message`; today the dashboard decides from the invoice's own `payments`, never from the message |
-| BF-37 | P2  | Customers list: `has_debt=1\|0` filter and what each customer owes                                                                                                                                                                                                        | customers page (6)            | `?has_debt=`; `debt: MoneyPair` on list rows                                                                                                                                                                            |
-| BF-38 | P3  | Example response (and `error_code`) for a refused customer delete (customer has invoices)                                                                                                                                                                                 | customer delete (6)           | v12 shows only a successful delete                                                                                                                                                                                      |
-| BF-39 | P1  | Deactivating a user revokes all their tokens at once (a worker signed in on a phone is signed out at the next request: 401); the server refuses a super admin deactivating their own account or changing their own role; the exact error a deactivated user gets at login | users page (7)                | `PUT /users/{id}` `is_active: false` → delete the user's Sanctum tokens; self → 422 `errors.is_active` / `errors.role`; `POST /auth/login` for an inactive user → its `error_code` and message                          |
-| BF-40 | P3  | Arabic labels: `payment_status_label` for `partial` "دفعة جزئية" → "مدفوعة جزئياً"; `role_label` "أدمن (ريسبشن)" → "أدمن", "وركر (بائع)" → "عامل" (no English transliteration)                                                                                             | invoices, debts, users        | Same wording as the mobile app. Until then the dashboard shows its own labels for these known values                                                                                                                    |
-| BF-41 | P2  | Sales per main category for a period: `GET /reports/categories?from=&to=` → `Array<ReportRow & { category_key, category_name }>` (subcategory sales counted under their main key)                                                                                         | reports "الفئات"              | Same `ReportRow` as sellers / customers, so the reports table and its server totals work unchanged                                                                                                                      |
+| #     | P   | Need                                                                                                                                                                                                                                                                                                                                                                          | Used by                                | Proposed shape                                                                                                                                                                                                          |
+| ----- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BF-01 | P1  | Money as display-ready decimal strings or a documented precision per field (see [9], [4])                                                                                                                                                                                                                                                                                     | everything                             | `{"usd": "57.86", "syp": "7694"}`                                                                                                                                                                                       |
+| BF-04 | P1  | Invoice list filters `from`, `to`, `payment_status`, sorting                                                                                                                                                                                                                                                                                                                  | invoices page                          | query params                                                                                                                                                                                                            |
+| BF-05 | P2  | **Done in v14:** `sales_share_percent` (PR I). Seller share of sales in the period                                                                                                                                                                                                                                                                                            | overview workers table                 | `share_percent` on `/reports/sellers` rows                                                                                                                                                                              |
+| BF-06 | P2  | **Done in v14:** `GET /reports/price-edits` (PR I). Count of price edits per seller ("تعديلات السعر"), counted by the server                                                                                                                                                                                                                                                  | overview workers table                 | `price_edits_count` on `/reports/sellers` rows                                                                                                                                                                          |
+| BF-07 | P1  | **Done in v14:** `group=week                                                                                                                                                                                                                                                                                                                                                  | month`(PR I).`group=week\              | month` on sales-series (week starts Saturday, Asia/Damascus)                                                                                                                                                            | overview chart toggle | same shape, `period` = first day |
+| BF-08 | P3  | `from`/`to` on `GET /exchange-rates`                                                                                                                                                                                                                                                                                                                                          | rate history (30 days)                 | query params                                                                                                                                                                                                            |
+| BF-09 | P3  | Rate change over the period                                                                                                                                                                                                                                                                                                                                                   | rate history pill                      | `change` on `/reports/dashboard.exchange_rate`                                                                                                                                                                          |
+| BF-10 | P1  | Stock adjustment types and sign (damaged, expired, count correction), reason                                                                                                                                                                                                                                                                                                  | stock page                             | `type: purchase\|adjustment\|damage…`, signed `quantity`                                                                                                                                                                |
+| BF-11 | P2  | **Done in v14:** `is_active` filter; sort still missing. Products list: `sort`, `direction`, `is_active` filter                                                                                                                                                                                                                                                               | products table                         | query params                                                                                                                                                                                                            |
+| BF-12 | P1  | **Done in v14:** list items carry `prices.cost`. Confirm `prices.cost` is in `GET /products` list items for the super admin                                                                                                                                                                                                                                                   | products table cost column             | —                                                                                                                                                                                                                       |
+| BF-13 | P3  | `oldest_invoice_at` as ISO 8601 with offset                                                                                                                                                                                                                                                                                                                                   | debtors widget                         | —                                                                                                                                                                                                                       |
+| BF-14 | P2  | **Done in v14:** `images[]` endpoints (PR D). Update and remove the product image                                                                                                                                                                                                                                                                                             | product form                           | `POST /products/{id}` multipart with `_method=PUT`                                                                                                                                                                      |
+| BF-15 | P3  | Line cost / profit on invoice details (super admin)                                                                                                                                                                                                                                                                                                                           | invoice page                           | `unit_cost`, `line_profit` on items                                                                                                                                                                                     |
+| BF-16 | P2  | Main category key on top-products (the customer-type part was dropped on 22 Dec 2026)                                                                                                                                                                                                                                                                                         | overview widgets                       | `category_key`                                                                                                                                                                                                          |
+| BF-17 | P3  | Item shape of `reports/dashboard.low_stock`                                                                                                                                                                                                                                                                                                                                   | low-stock widget                       | `Product` subset                                                                                                                                                                                                        |
+| BF-18 | P3  | Product unit (علبة، قطعة…)                                                                                                                                                                                                                                                                                                                                                    | product widgets, product form          | `unit` on `Product`                                                                                                                                                                                                     |
+| BF-19 | P3  | Users list `search`, `role`, `is_active` filters                                                                                                                                                                                                                                                                                                                              | users page                             | query params                                                                                                                                                                                                            |
+| BF-20 | P1  | **Done in v14:** `PUT /users/{id}/password` (PR J). Reset a user's password by the super admin                                                                                                                                                                                                                                                                                | users page                             | `POST /users/{id}/password` `{ password }`, or `password` on `PUT /users/{id}`                                                                                                                                          |
+| BF-21 | P2  | **Done in v14:** paged `GET /reports/stagnant-products` (PR I). Stagnant products (no sale for N days) with last sale date                                                                                                                                                                                                                                                    | overview "منتجات راكدة"                | `GET /reports/stagnant-products?days=60&limit=` → `{ product, stock_quantity, last_sold_at }`                                                                                                                           |
+| BF-22 | P2  | **Done in v14:** `GET /reports/debt-aging` (PR I). Debt aging buckets with the server's share of the total                                                                                                                                                                                                                                                                    | overview debts card                    | `/debts.summary.aging: [{ bucket: lt30\|30to60\|gt60, amount, customers_count, share_percent }]`                                                                                                                        |
+| BF-24 | P1  | Dashboard domain: CORS for the dashboard origin, and Sanctum SPA cookie auth if chosen                                                                                                                                                                                                                                                                                        | auth                                   | ADR-0003                                                                                                                                                                                                                |
+| BF-33 | P2  | **Done in v14:** `history[]` with each reason (PR K). Store the `reason` of a cancel and of each final-invoice line edit (audit trail)                                                                                                                                                                                                                                        | invoice actions (5c)                   | `reason` on `POST /invoices/{id}/cancel` and the item / prices / `PATCH /invoices/{id}` bodies, kept in an invoice history                                                                                              |
+| BF-34 | P3  | **Done in v14:** `PATCH /products/{id}` (PR C). Change only `is_active` on a product (activate / deactivate)                                                                                                                                                                                                                                                                  | product page                           | `PATCH /products/{id}` `{ is_active }` → `Product`. Until then the dashboard re-sends every field with the prices in USD exactly as returned                                                                            |
+| BF-35 | P2  | Example response for a refused purchase cancel (stock already sold)                                                                                                                                                                                                                                                                                                           | purchase cancel (4b)                   | v12 only says `insufficient_stock` in the description. Confirm 422 `error_code=insufficient_stock`, the Arabic `message` naming the product and what is left, and the `errors` key                                      |
+| BF-36 | P2  | **Done in v14:** 422 `invoice_has_payments`. Example response and a distinct `error_code` for a refused invoice cancel (payments / returns / replaced)                                                                                                                                                                                                                        | invoice cancel (5)                     | v12 shows only a successful draft cancel. Proposed: 422 `invoice_has_payments` / `invoice_has_returns` with the Arabic `message`; today the dashboard decides from the invoice's own `payments`, never from the message |
+| BF-37 | P2  | Customers list: `has_debt=1\|0` filter and what each customer owes                                                                                                                                                                                                                                                                                                            | customers page (6)                     | `?has_debt=`; `debt: MoneyPair` on list rows                                                                                                                                                                            |
+| BF-38 | P3  | **Done in v14:** 422 `customer_has_debt`. Example response (and `error_code`) for a refused customer delete (customer has invoices)                                                                                                                                                                                                                                           | customer delete (6)                    | v12 shows only a successful delete                                                                                                                                                                                      |
+| BF-39 | P1  | **Done in v14:** `PATCH /users/{id}`, `cannot_change_own_account`, `account_disabled` (PR A, PR J). Deactivating a user revokes all their tokens at once (a worker signed in on a phone is signed out at the next request: 401); the server refuses a super admin deactivating their own account or changing their own role; the exact error a deactivated user gets at login | users page (7)                         | `PUT /users/{id}` `is_active: false` → delete the user's Sanctum tokens; self → 422 `errors.is_active` / `errors.role`; `POST /auth/login` for an inactive user → its `error_code` and message                          |
+| BF-40 | P3  | **Done in v14:** "مدفوعة جزئياً"; `role_label` still "أدمن (ريسبشن)" / "وركر (بائع)". Arabic labels: `payment_status_label` for `partial` "دفعة جزئية" → "مدفوعة جزئياً"; `role_label` "أدمن (ريسبشن)" → "أدمن", "وركر (بائع)" → "عامل" (no English transliteration)                                                                                                            | invoices, debts, users                 | Same wording as the mobile app. Until then the dashboard shows its own labels for these known values                                                                                                                    |
+| BF-41 | P2  | **Done in v14:** `GET /reports/categories` (PR I). Sales per main category for a period: `GET /reports/categories?from=&to=` → `Array<ReportRow & { category_key, category_name }>` (subcategory sales counted under their main key)                                                                                                                                          | reports "الفئات"                       | Same `ReportRow` as sellers / customers, so the reports table and its server totals work unchanged                                                                                                                      |
+| BF-42 | P2  | Price names (or the main category id) on invoice lines and search results: new main categories have `key: null`, so `category_key` can't name their prices                                                                                                                                                                                                                    | invoice lines, search, purchase picker | `first_price_label` / `second_price_label` (or `main_category_id`) on `items[]` and search results                                                                                                                      |
+| BF-43 | P2  | Report days counted in `Asia/Damascus`, not UTC (a sale at 01:00 Damascus falls on the day before)                                                                                                                                                                                                                                                                            | reports, overview                      | `from`/`to` and `period` in Damascus time                                                                                                                                                                               |
+| BF-44 | P2  | Products "بحاجة لإكمال": a filter and a count per reason (`missing_prices`, `cost_missing`, `no_images`, `no_description`, `out_of_stock`, `general_subcategory` = a subcategory whose name ends with "عام")                                                                                                                                                                  | products page (PR F)                   | `GET /products?needs_completion=1&reason=` and the counts (Saleh sends it to the backend, 2026-12-24); fake-only until then                                                                                             |
 
 Retired with v12: BF-02 (purchases), BF-03 (category key), BF-23 (global search), BF-25 (→ handoff "Also open"), BF-26 (→ [7]), BF-27 (→ [5]), BF-28 and BF-29 (→ v12 prices and [10]), BF-30 (→ cancel, [6]), BF-31 (→ line edits), BF-32 (→ payment status, [3], [11]).

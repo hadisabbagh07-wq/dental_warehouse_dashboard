@@ -32,7 +32,7 @@ In fake mode, run this in the browser console, then reload:
 sessionStorage.setItem('dw:simulate-real-api', '1');
 ```
 
-Every fake-only feature then behaves as it does on the real API (section 4). To undo it: `sessionStorage.removeItem('dw:simulate-real-api')`, then reload.
+Every fake-only feature then behaves as it does on the real API (section 5). To undo it: `sessionStorage.removeItem('dw:simulate-real-api')`, then reload.
 
 ## 2. CORS: what the backend must add
 
@@ -69,7 +69,24 @@ The response must include `Access-Control-Allow-Origin: http://localhost:5173`, 
 
 The dashboard sends these headers: `Authorization`, `Accept`, `Accept-Language`, and `Content-Type` (JSON or multipart). It sends no cookies.
 
-## 3. Checklist per page
+## 3. What to check after each v14 PR
+
+The backend runs API v14 (Postman collection v14, 2026-12-24). Saleh runs these checks on his machine after each PR of the v14 plan is merged; each PR adds its lines here. If a page shows "وصل ردّ غير متوقع من الخادم", open the browser console: a line `API: unexpected response for GET /…: <field path> (<problem>)` names the field that broke (never its value). Send that line with the report.
+
+### PR 27 (merged): products without a maker
+
+- `/products` lists the products imported from Al-Ameen (no manufacturer): the maker is simply left out, no error.
+- Their product page shows "—" for the maker, barcode and description.
+
+### PR A: contract, schemas and error codes
+
+- `/products`, a product page, `/categories`, `/invoices` and an invoice page load with no "وصل ردّ غير متوقع" and no `API: unexpected response` line in the console.
+- **🔴** Deactivate a **test** admin or worker account (users page), then sign in with it here → "الحساب موقوف" with the server's "هذا الحساب موقوف، راجع المدير." (the server answers this before the dashboard's super-admin check).
+- If a signed-in account is deactivated while the dashboard is open, the next page load signs it out with "تم إيقاف هذا الحساب، لذلك خرجت من اللوحة. راجع المدير العام.".
+- **🔴** Cancel a test invoice that has a payment → the server's message "على الفاتورة دفعات مسجّلة. أبطِل الدفعات أولاً (سوبر أدمن) ثم ألغِ الفاتورة." and the "إلغاء الدفعات" button.
+- Nothing else looks different: the new v14 fields are read but shown only from PR B on.
+
+## 4. Checklist per page
 
 For each line: what to try → what you should see. **🔴** = changes real data (test records only). If something differs, note the page, what you did, and the Arabic message shown.
 
@@ -166,7 +183,7 @@ A server error must show the server's Arabic message, never a blank page.
 - No weekly / monthly grouping (BF-07) and no categories tab (BF-41).
 - "طباعة التقرير" → the browser print preview without the sidebar, tabs or filters.
 
-## 4. Fake-only features and how they look on the real API
+## 5. Fake-only features and how they look on the real API
 
 | Feature                                     | Follow-up           | On the real API                       |
 | ------------------------------------------- | ------------------- | ------------------------------------- |

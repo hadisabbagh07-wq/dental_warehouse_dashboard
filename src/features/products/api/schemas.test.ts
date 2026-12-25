@@ -21,4 +21,55 @@ describe('productSchema (v14)', () => {
     expect(result.data.description).toBeNull();
     expect(result.data.image_url).toBeNull();
   });
+
+  it('reads the v14 fields: unknown prices, cost_missing, max discounts and min prices', () => {
+    const result = productSchema.safeParse(parseJsonExact(V14_PRODUCT_WITHOUT_DETAILS));
+    if (!result.success) throw result.error;
+    expect(result.data.missing_prices).toEqual(['second']);
+    expect(result.data.cost_missing).toBe(true);
+    expect(result.data.category_key).toBeNull();
+    expect(result.data.price_currency).toBe('usd');
+    expect(result.data.images).toEqual([]);
+    expect(result.data.min_prices).toEqual({ first: null, second: null });
+  });
+
+  it('reads photos, a max discount and min prices as exact decimals (PATCH answer, v14)', () => {
+    const json = V14_PRODUCT_WITHOUT_DETAILS.replace(
+      '"images": []',
+      '"images": [{"id": 9, "url": "https://x.test/a.jpg", "sort_order": 0, "is_primary": true}]',
+    )
+      .replace('"first_max_discount_percent": null', '"first_max_discount_percent": 7.5')
+      .replace(
+        '"min_prices": {"first": null, "second": null}',
+        '"min_prices": {"first": {"usd": 9.85, "syp": 1309.5}, "second": null}',
+      );
+    const result = productSchema.safeParse(parseJsonExact(json));
+    if (!result.success) throw result.error;
+    expect(result.data.images).toEqual([
+      { id: 9, url: 'https://x.test/a.jpg', sort_order: 0, is_primary: true },
+    ]);
+    expect(result.data.first_max_discount_percent).toBe('7.5');
+    expect(result.data.min_prices.first).toEqual({ usd: '9.85', syp: '1309.5' });
+  });
+
+  it('ignores a missing_prices entry it does not know instead of failing', () => {
+    const json = V14_PRODUCT_WITHOUT_DETAILS.replace(
+      '"missing_prices": ["second"]',
+      '"missing_prices": ["second", "third"]',
+    );
+    const result = productSchema.safeParse(parseJsonExact(json));
+    if (!result.success) throw result.error;
+    expect(result.data.missing_prices).toEqual(['second']);
+  });
+
+  it('accepts a worker-shaped product without cost and cost_missing', () => {
+    const json = V14_PRODUCT_WITHOUT_DETAILS.replace('"cost": {"usd": 0.0, "syp": 0}, ', '').replace(
+      '"cost_missing": true, ',
+      '',
+    );
+    const result = productSchema.safeParse(parseJsonExact(json));
+    if (!result.success) throw result.error;
+    expect(result.data.prices.cost).toBeUndefined();
+    expect(result.data.cost_missing).toBeUndefined();
+  });
 });

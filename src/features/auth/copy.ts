@@ -20,5 +20,8 @@ export const authCopy = {
   tooManyTitle: 'محاولات كثيرة',
   wrongCredentialsTitle: 'لم نتمكن من تسجيل دخولك',
   sessionExpired: 'انتهت الجلسة، سجّل الدخول مجدداً.',
+  /** After a 403 `account_disabled` mid-session; the login form shows the server's own message. */
+  accountDisabled: 'تم إيقاف هذا الحساب، لذلك خرجت من اللوحة. راجع المدير العام.',
+  accountDisabledTitle: 'الحساب موقوف',
   restoring: 'جاري التحقق من الجلسة',
 } as const;

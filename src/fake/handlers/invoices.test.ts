@@ -62,7 +62,11 @@ describe('fake invoices API (v12 rules + targets)', () => {
     expect((await call('POST', '/invoices/2/cancel', {})).status).toBe(422);
     const refused = await call('POST', '/invoices/2/cancel', { reason: 'خطأ' });
     expect(refused.status).toBe(422);
-    expect(refused.json.message).toBe('لا يمكن إلغاء فاتورة عليها دفعات. ألغِ الدفعات أولاً.');
+    // v14 wording and code.
+    expect(refused.json.message).toBe(
+      'على الفاتورة دفعات مسجّلة. أبطِل الدفعات أولاً (سوبر أدمن) ثم ألغِ الفاتورة.',
+    );
+    expect(refused.json.data).toMatchObject({ error_code: 'invoice_has_payments' });
     const paymentId = invoicesDb.find(2)?.payments[0]?.id ?? 0;
     expect((await call('POST', `/payments/${String(paymentId)}/void`, { reason: 'خطأ' })).status).toBe(200);
     const cancelled = await call('POST', '/invoices/2/cancel', { reason: 'خطأ' });
@@ -70,6 +74,33 @@ describe('fake invoices API (v12 rules + targets)', () => {
     expect(cancelled.json.data['status']).toBe('cancelled');
     expect(productsDb.find(1)?.stock_quantity).toBe(stock + 2);
     expect((await call('POST', '/invoices/6/cancel', { reason: 'خطأ' })).status).toBe(422);
+    // v14 history: the void, then the cancel, each with its reason and who did it.
+    expect(cancelled.json.data['history']).toEqual([
+      expect.objectContaining({ action: 'payment_void', reason: 'خطأ', payment_id: paymentId }),
+      expect.objectContaining({
+        action: 'cancel',
+        action_label: 'إلغاء الفاتورة',
+        reason: 'خطأ',
+        user: { id: fakeUsers[0]?.id, name: fakeUsers[0]?.name },
+        payment_id: null,
+      }),
+    ]);
+    expect(cancelled.json.data).toMatchObject({ payment_status: 'unpaid', payment_status_label: 'دين' });
+    const again = await call('POST', '/invoices/2/cancel', { reason: 'خطأ' });
+    expect(again.json.data).toMatchObject({ error_code: 'invoice_cancelled' });
+  });
+
+  it('logs every final-invoice edit in history with its reason (v14)', async () => {
+    const line = invoicesDb.find(12)?.lines[0];
+    if (!line) throw new Error('fixture');
+    const edited = await call('PATCH', `/invoices/12/items/${String(line.id)}`, {
+      quantity: line.quantity + 1,
+      reason: 'طلب الزبون',
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.json.data['history']).toEqual([
+      expect.objectContaining({ action: 'edit', action_label: 'تعديل الفاتورة', reason: 'طلب الزبون' }),
+    ]);
   });
 
   it('payment status: paid records the due; unpaid refused on walk-in and on a shared payment', async () => {

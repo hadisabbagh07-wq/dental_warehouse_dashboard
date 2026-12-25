@@ -74,17 +74,18 @@ describe('fake users API (super admin only; password reset is BF-20)', () => {
     if (!lin) throw new Error('no fake user 4');
     const phone = authDb.issueToken(lin);
     expect((await call('PUT', '/users/4', { ...worker, is_active: false })).status).toBe(200);
-    // BF-39: a worker still signed in on a phone is signed out at the next request.
+    // v14: a worker still signed in on a phone gets 403 account_disabled at the next request.
     const after = await getResponse(
       handlers,
       new Request('http://api.test/auth/me', {
         headers: { Accept: 'application/json', Authorization: `Bearer ${phone}` },
       }),
     );
-    expect(after?.status).toBe(401);
-    expect((await call('POST', '/auth/login', { email: worker.email, password: 'password' })).status).toBe(
-      401,
-    );
+    expect(after?.status).toBe(403);
+    // v14: the right password on a deactivated account → 403 account_disabled.
+    const disabled = await call('POST', '/auth/login', { email: worker.email, password: 'password' });
+    expect(disabled.status).toBe(403);
+    expect(disabled.json.data).toEqual({ error_code: 'account_disabled' });
     await call('PUT', '/users/4', { ...worker, is_active: true });
     expect((await call('POST', '/users/4/password', { password: 'short' })).status).toBe(422);
     expect((await call('POST', '/users/4/password', { password: 'new-secret-1' })).status).toBe(200);

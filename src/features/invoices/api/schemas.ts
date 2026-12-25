@@ -49,7 +49,12 @@ export const invoiceSummarySchema = z.object({
   }),
   returns: z.object({ is_window_open: z.boolean(), returned: moneyPairSchema }),
   reissue: z.object({ reason: z.string().nullable(), reason_label: z.string().nullable() }),
+  /** v14: same value as `payment.status`, with the server's label. */
+  payment_status: oneOf(PAYMENT_STATUSES),
+  payment_status_label: z.string(),
   notes: z.string().nullable(),
+  /** When an open draft expires; null on final invoices (v14). */
+  expires_at: z.string().nullable(),
   finalized_at: z.string().nullable(),
   created_at: z.string(),
 });
@@ -65,9 +70,10 @@ export const invoiceItemSchema = z.object({
   real_line_total: moneyPairSchema.optional(),
   adjusted_unit_price: moneyPairSchema,
   adjusted_line_total: moneyPairSchema,
-  /** Targets: handoff [10] (per-line price tier) and [8] (main category key on lines). */
-  price_tier: z.string().nullable().optional(),
-  category_key: z.string().nullable().optional(),
+  /** The tier the seller picked on this line (v14). */
+  price_tier: z.string().nullable(),
+  /** The product's main category key at sale time; null for a main category without a key. */
+  category_key: z.string().nullable(),
 });
 
 export const invoicePaymentSchema = z.object({
@@ -80,6 +86,17 @@ export const invoicePaymentSchema = z.object({
   is_voided: z.boolean(),
 });
 
+/** `Invoice.history[]` (v14): cancel, edits and payment voids, each with its reason. */
+export const invoiceHistorySchema = z.object({
+  action: z.string(),
+  action_label: z.string(),
+  reason: z.string().nullable(),
+  /** Null when the system did it. */
+  user: personSchema.nullable(),
+  payment_id: intSchema.nullable(),
+  at: z.string(),
+});
+
 /** `GET /invoices/{id}` and every invoice action. */
 export const invoiceSchema = invoiceSummarySchema.extend({
   reissue: z.object({
@@ -90,6 +107,7 @@ export const invoiceSchema = invoiceSummarySchema.extend({
   }),
   items: z.array(invoiceItemSchema),
   payments: z.array(invoicePaymentSchema),
+  history: z.array(invoiceHistorySchema),
 });
 
 export const invoicePageSchema = z.object({
@@ -192,6 +210,7 @@ export type InvoiceSummary = z.infer<typeof invoiceSummarySchema>;
 export type Invoice = z.infer<typeof invoiceSchema>;
 export type InvoiceItem = z.infer<typeof invoiceItemSchema>;
 export type InvoicePayment = z.infer<typeof invoicePaymentSchema>;
+export type InvoiceHistoryEntry = z.infer<typeof invoiceHistorySchema>;
 export type InvoicePage = z.infer<typeof invoicePageSchema>;
 export type InvoiceReturn = z.infer<typeof invoiceReturnSchema>;
 export type Seller = z.infer<typeof sellerPageSchema>['items'][number];

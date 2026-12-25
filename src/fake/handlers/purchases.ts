@@ -238,7 +238,7 @@ export const purchasesHandlers: HttpHandler[] = [
     const row = purchasesDb.find(Number(params['id']));
     if (!row) return fail(404, 'not_found', NOT_FOUND);
     if (row.status === 'cancelled') {
-      return fail(422, 'validation_failed', 'فاتورة الشراء ملغاة من قبل.', {
+      return fail(422, 'purchase_already_cancelled', 'فاتورة الشراء ملغاة من قبل.', {
         purchase: ['فاتورة الشراء ملغاة من قبل.'],
       });
     }

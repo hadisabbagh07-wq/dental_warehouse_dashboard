@@ -52,6 +52,15 @@ export interface FakeReturn {
   items: { line_id: number; quantity: number }[];
 }
 
+/** `Invoice.history[]` (v14). */
+export interface FakeInvoiceHistory {
+  action: 'cancel' | 'edit' | 'payment_void';
+  reason: string | null;
+  user_id: number | null;
+  payment_id: number | null;
+  at: string;
+}
+
 export interface FakeInvoice {
   id: number;
   invoice_number: string;
@@ -65,6 +74,7 @@ export interface FakeInvoice {
   lines: FakeInvoiceLine[];
   payments: FakeInvoicePayment[];
   reissue: { reason: 'return' | 'settlement' | null; replaces: number | null; replaced_by: number | null };
+  history: FakeInvoiceHistory[];
 }
 
 type LineSeed = [productId: number, quantity: number, tier: Tier, adjusted?: string];
@@ -327,6 +337,7 @@ function seed() {
       lines,
       payments,
       reissue: row.reissue ?? { reason: null, replaces: null, replaced_by: null },
+      history: [],
     };
   });
   const replaced = invoices[5];

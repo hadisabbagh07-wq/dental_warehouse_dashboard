@@ -7,12 +7,18 @@ import { ApiError } from './errors';
 import { parseJsonExact } from './exact-json';
 import { invalidResponseLog } from './invalid-response';
 
+/** Why the server ended the session. */
+export type SessionEndReason = 'unauthenticated' | 'account_disabled';
+
 export interface ApiClientOptions {
   /** `VITE_API_BASE_URL`; never hardcoded. */
   baseURL: string;
   transport: AuthTransport;
-  /** Called on any 401 (except requests that opt out): the session is already cleared. */
-  onUnauthorized: () => void;
+  /**
+   * Called on any 401, and on a 403 `account_disabled` (v14), except for requests that opt out.
+   * The session is already cleared.
+   */
+  onUnauthorized: (reason: SessionEndReason) => void;
   /** Waits before each GET retry; its length is the retry count (max 2, CLAUDE.md). */
   retryDelaysMs?: readonly number[];
   timeoutMs?: number;
@@ -26,7 +32,7 @@ export interface RequestOptions<T extends z.ZodType> {
   signal?: AbortSignal;
   /** Bearer token for this request only (e.g. logging out a rejected login). */
   token?: string;
-  /** The login form handles its own 401 (`invalid_credentials`). */
+  /** The login form handles its own 401 (`invalid_credentials`) and 403 (`account_disabled`). */
   skipUnauthorizedHandler?: boolean;
 }
 
@@ -144,11 +150,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       return { data: data.data, message: envelope.data.message };
     }
 
-    if (response.status === 401 && request.skipUnauthorizedHandler !== true) {
-      transport.clear();
-      onUnauthorized();
-    }
     const parsed = errorEnvelopeSchema.safeParse(body);
+    const disabled = response.status === 403 && parsed.data?.data?.error_code === 'account_disabled';
+    if ((response.status === 401 || disabled) && request.skipUnauthorizedHandler !== true) {
+      transport.clear();
+      onUnauthorized(disabled ? 'account_disabled' : 'unauthenticated');
+    }
     if (!parsed.success) logInvalid(response, parsed.error);
     if (!parsed.success || parsed.data.data === null) throw invalidResponse(response.status, parsed.error);
     throw new ApiError({

@@ -13,11 +13,15 @@ const pair = (usd: string) => {
   return pairJson({ usd: usdCents, syp: usdToSyp(usdCents, RATE) });
 };
 
-/** `Product` (docs/api_contract.md §4, Postman v12); the super admin sees `prices.cost`. */
 /** The product's category with its current names (categories can be renamed or moved). */
 export const liveCategory = (p: Pick<FakeProduct, 'category'>) => categoryById(p.category.id) ?? p.category;
 
+const mainKeyOf = (category: ReturnType<typeof liveCategory>) => category.parent?.key ?? category.key;
+const unknown = (usd: string) => minorHalfUp(usd) === 0n;
+
+/** `Product` (docs/api_contract.md §4, Postman v14); the super admin sees `prices.cost`. */
 export function productJson(p: FakeProduct) {
+  const category = liveCategory(p);
   return {
     id: p.id,
     name: p.name,
@@ -26,8 +30,17 @@ export function productJson(p: FakeProduct) {
     barcode: p.barcode,
     description: p.description,
     image_url: p.image_url,
-    category: liveCategory(p),
+    images: p.image_url === null ? [] : [{ id: p.id, url: p.image_url, sort_order: 0, is_primary: true }],
+    category_key: mainKeyOf(category),
+    category,
+    price_currency: 'usd',
     prices: { first: pair(p.prices.first), second: pair(p.prices.second), cost: pair(p.prices.cost) },
+    // v14: an unknown price is 0 and listed here.
+    missing_prices: (['first', 'second'] as const).filter((tier) => unknown(p.prices[tier])),
+    cost_missing: unknown(p.prices.cost),
+    first_max_discount_percent: null,
+    second_max_discount_percent: null,
+    min_prices: { first: null, second: null },
     stock_quantity: p.stock_quantity,
     min_stock_alert: p.min_stock_alert,
     is_low_stock: isLowStock(p),
