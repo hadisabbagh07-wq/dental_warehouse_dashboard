@@ -39,10 +39,13 @@ test.describe('real API today: fake-only features are hidden or say "غير مت
     expect(consoleErrors).toEqual([]);
   });
 
-  test('product edit: changing the image', async ({ page, consoleErrors }) => {
+  test('product edit: photos are real since v14 and live on the product page', async ({
+    page,
+    consoleErrors,
+  }) => {
     await signIn(page);
     await page.goto('/products/1/edit');
-    await expect(page.getByText('تغيير صورة المنتج: غير متاح بعد من الخادم.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'إدارة الصور' })).toHaveAttribute('href', '/products/1');
     await shot(page, 'real-product-edit.png');
     expect(consoleErrors).toEqual([]);
   });

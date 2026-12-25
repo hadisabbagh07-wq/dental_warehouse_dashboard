@@ -24,7 +24,7 @@ function Loading() {
   );
 }
 
-/** "منتج جديد" (`POST /products`, multipart with the image). */
+/** "منتج جديد" (`POST /products`, multipart with up to 6 photos in `images[]`). */
 export function NewProductPage() {
   const categories = useCategoryTree();
   const create = useCreateProduct();
@@ -49,8 +49,8 @@ export function NewProductPage() {
           categories={categories.data}
           pending={create.isPending}
           cancelTo="/products"
-          onSubmit={async (request, image) => {
-            const { data, message } = await create.mutateAsync({ request, image });
+          onSubmit={async (request, images) => {
+            const { data, message } = await create.mutateAsync({ request, images });
             toast.success(message);
             void navigate(`/products/${String(data.id)}`);
           }}
@@ -60,7 +60,7 @@ export function NewProductPage() {
   );
 }
 
-/** "تعديل المنتج" (`PATCH /products/{id}` with the changed fields; a new image goes multipart). */
+/** "تعديل المنتج" (`PATCH /products/{id}` with the changed fields; photos live on the product page). */
 export function EditProductPage() {
   const id = Number.parseInt(useParams()['id'] ?? '', 10);
   const product = useProduct(id);
@@ -97,8 +97,8 @@ export function EditProductPage() {
         categories={categories.data}
         pending={update.isPending}
         cancelTo={`/products/${String(id)}`}
-        onSubmit={async (patch, image) => {
-          const { message } = await update.mutateAsync({ patch, image });
+        onSubmit={async (patch) => {
+          const { message } = await update.mutateAsync(patch);
           toast.success(message);
           void navigate(`/products/${String(id)}`);
         }}

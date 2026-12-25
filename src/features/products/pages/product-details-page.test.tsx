@@ -114,3 +114,90 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     expect(screen.getAllByRole('link', { name: copy.details.back }).length).toBeGreaterThan(0);
   });
 });
+
+describe('Product photos (v14)', () => {
+  const photos = copy.photos;
+  const png = (name: string) => new File(['png'], name, { type: 'image/png' });
+  const photoAlts = () => screen.getAllByRole('img').map((img) => img.getAttribute('alt'));
+
+  it('adds photos after the current ones; the first becomes the main photo', async () => {
+    let form = null as FormData | null;
+    server.use(
+      http.post('*/products/:id', async ({ request }) => {
+        form = await request.clone().formData();
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    expect(await screen.findByText(photos.empty)).toBeVisible();
+    await user.upload(screen.getByLabelText(photos.add), [png('a.png'), png('b.png')]);
+    expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();
+    expect(form?.get('_method')).toBe('PATCH');
+    expect(form?.getAll('images[]')).toHaveLength(2);
+    expect(screen.getByText(photos.count(2, 6))).toBeVisible();
+    expect(photoAlts()).toEqual(['كومبوزيت ضوئي فيلتك Z350: الصورة 1', 'كومبوزيت ضوئي فيلتك Z350: الصورة 2']);
+    expect(screen.getByText(photos.primary)).toBeVisible();
+    expect(screen.getByRole('button', { name: photos.moveEarlier(1) })).toBeDisabled();
+  });
+
+  it('sets the main photo, moves a photo with the full order, and removes after a confirmation', async () => {
+    productsDb.update(COMPOSITE, {
+      images: [
+        { id: 51, url: 'data:image/png;base64,AA==', is_primary: true },
+        { id: 52, url: 'data:image/png;base64,AQ==', is_primary: false },
+        { id: 53, url: 'data:image/png;base64,Ag==', is_primary: false },
+      ],
+      image_url: 'data:image/png;base64,AA==',
+    });
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch('*/products/:id/images', async ({ request }) => {
+        bodies.push(await request.clone().json());
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    await user.click(await screen.findByRole('button', { name: photos.setPrimary(3) }));
+    expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();
+    expect(bodies[0]).toEqual({ primary_id: 53 });
+    expect(productsDb.find(COMPOSITE)?.image_url).toBe('data:image/png;base64,Ag==');
+
+    await user.click(screen.getByRole('button', { name: photos.moveLater(1) }));
+    await screen.findByRole('button', { name: photos.setPrimary(1) });
+    expect(bodies[1]).toEqual({ order: [52, 51, 53] });
+
+    await user.click(screen.getByRole('button', { name: photos.remove(3) }));
+    const dialog = screen.getByRole('dialog', { name: photos.removeTitle(3) });
+    expect(dialog).toHaveTextContent(photos.removePrimaryBody);
+    await user.click(within(dialog).getByRole('button', { name: photos.remove(3) }));
+    expect(await screen.findByText('تم حذف الصورة.')).toBeInTheDocument();
+    expect(productsDb.find(COMPOSITE)?.images?.map((i) => [i.id, i.is_primary])).toEqual([
+      [52, true],
+      [51, false],
+    ]);
+  });
+
+  it('checks type and count first, and shows the server refusal (too_many_images)', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    const add = await screen.findByLabelText(photos.add);
+    await user.upload(add, new File(['x'], 'a.pdf', { type: 'application/pdf' }));
+    expect(screen.getByText(photos.notImage)).toBeVisible();
+    await user.upload(
+      add,
+      Array.from({ length: 7 }, (_, i) => png(`${String(i)}.png`)),
+    );
+    expect(screen.getByText(photos.tooMany(6))).toBeVisible();
+    server.use(
+      http.post('*/products/:id', () =>
+        fail(422, 'too_many_images', 'المنتج ياخد 6 صور بالأكتر.', {
+          images: ['المنتج ياخد 6 صور بالأكتر.'],
+        }),
+      ),
+    );
+    await user.upload(add, png('a.png'));
+    expect(await screen.findByText('المنتج ياخد 6 صور بالأكتر.')).toBeVisible();
+  });
+});

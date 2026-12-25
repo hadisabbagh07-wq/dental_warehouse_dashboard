@@ -27,8 +27,6 @@ const onFake = fakeOnly();
 export const capabilities = {
   /** `GET /products?is_active=` — BF-11. */
   productStatusFilter: onFake,
-  /** Change a product's image (`POST /products/{id}` multipart + `_method=PUT`) — BF-14. */
-  productImageChange: onFake,
   /** `GET /invoices?from=&to=&payment_status=` — BF-04. */
   invoiceDateAndPaymentFilters: onFake,
   /** `DELETE /invoices/{id}/items/{item}` — handoff "Also open". */

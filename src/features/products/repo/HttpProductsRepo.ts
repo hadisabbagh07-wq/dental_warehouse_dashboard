@@ -5,6 +5,8 @@ import {
   lowStockPageSchema,
   type ProductFilters,
   productPageSchema,
+  type ProductImagesArrange,
+  productImagesArrangeSchema,
   type ProductPatch,
   productPatchSchema,
   type ProductRequest,
@@ -31,7 +33,7 @@ export function productListParams(filters: ProductFilters): Record<string, strin
 
 function toFormData(
   fields: Record<string, string | number | boolean | null | undefined>,
-  image: File | null,
+  images: readonly File[],
   method?: 'PATCH',
 ): FormData {
   const form = new FormData();
@@ -40,7 +42,7 @@ function toFormData(
     // Multipart has no null: an empty value clears the field (Laravel's ConvertEmptyStringsToNull).
     form.append(key, typeof value === 'boolean' ? (value ? '1' : '0') : value === null ? '' : String(value));
   }
-  if (image) form.append('image', image);
+  for (const file of images) form.append('images[]', file);
   if (method) form.append('_method', method);
   return form;
 }
@@ -82,21 +84,36 @@ export class HttpProductsRepo implements ProductsRepo {
     });
   }
 
-  create(request: ProductRequest, image: File | null) {
+  create(request: ProductRequest, images: readonly File[]) {
     return this.#client.postWithMessage(productEndpoints.create, {
       schema: productSchema,
-      body: toFormData(productRequestSchema.parse(request), image),
+      body: toFormData(productRequestSchema.parse(request), images),
     });
   }
 
-  update(id: number, patch: ProductPatch, image: File | null) {
-    const body = productPatchSchema.parse(patch);
-    return image
-      ? this.#client.postWithMessage(productEndpoints.one(id), {
-          schema: productSchema,
-          body: toFormData(body, image, 'PATCH'),
-        })
-      : this.#client.patchWithMessage(productEndpoints.one(id), { schema: productSchema, body });
+  update(id: number, patch: ProductPatch) {
+    return this.#client.patchWithMessage(productEndpoints.one(id), {
+      schema: productSchema,
+      body: productPatchSchema.parse(patch),
+    });
+  }
+
+  addImages(id: number, files: readonly File[]) {
+    return this.#client.postWithMessage(productEndpoints.one(id), {
+      schema: productSchema,
+      body: toFormData({}, files, 'PATCH'),
+    });
+  }
+
+  arrangeImages(id: number, body: ProductImagesArrange) {
+    return this.#client.patchWithMessage(productEndpoints.images(id), {
+      schema: productSchema,
+      body: productImagesArrangeSchema.parse(body),
+    });
+  }
+
+  removeImage(id: number, imageId: number) {
+    return this.#client.deleteWithMessage(productEndpoints.image(id, imageId), { schema: productSchema });
   }
 
   remove(id: number) {
