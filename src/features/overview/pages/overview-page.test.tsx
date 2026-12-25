@@ -65,6 +65,59 @@ describe('OverviewPage – KPI row', () => {
     expect(kpi(copy.kpi.month)).not.toHaveTextContent('بدون سعر تكلفة');
   });
 
+  it('shows the v14 profit split on the profit card, as the server sends it', async () => {
+    signIn();
+    const month = await repos.reports.dashboard(thisMonth(new Date()));
+    const profit = {
+      from_list_prices: { usd: '135.40', syp: '19790' },
+      from_price_adjustments: { usd: '-2.10', syp: '-300' },
+      total: { usd: '133.30', syp: '19490' },
+    };
+    server.use(http.get('*/reports/dashboard', () => ok({ ...month, period: { ...month.period, profit } })));
+    renderOverview();
+    await waitFor(() => {
+      expect(kpi(copy.kpi.profit)).toHaveTextContent(`${copy.kpi.fromListPrices}$135.40`);
+    });
+    const card = kpi(copy.kpi.profit);
+    expect(card).toHaveTextContent(`${copy.kpi.fromAdjustments}-$2.10`);
+    expect(card).toHaveTextContent(`${copy.kpi.profitTotal}$133.30`);
+    expect(within(card).getByText('-$2.10').closest('[data-sign]')).toHaveClass('text-danger-text');
+  });
+
+  it('shows list-price and invoice-price sales with the server difference for today and the month', async () => {
+    signIn();
+    const month = await repos.reports.dashboard(thisMonth(new Date()));
+    const row = (list: string, revenue: string, diff: string) => ({
+      list_revenue: { usd: list, syp: '6610' },
+      revenue: { usd: revenue, syp: '6910' },
+      profit: { ...month.today.profit, from_price_adjustments: { usd: diff, syp: '300' } },
+    });
+    server.use(
+      http.get('*/reports/dashboard', () =>
+        ok({
+          ...month,
+          today: { ...month.today, ...row('49.90', '52.00', '2.10') },
+          period: { ...month.period, ...row('340.00', '330.15', '-9.85') },
+        }),
+      ),
+    );
+    renderOverview();
+    const card = await waitFor(() => kpi(copy.priceSplit.title));
+    const today = await within(card).findByRole('heading', { level: 3, name: copy.priceSplit.today });
+    const todayTile = today.parentElement;
+    const monthTile = within(card).getByRole('heading', {
+      level: 3,
+      name: copy.priceSplit.month,
+    }).parentElement;
+    if (!todayTile || !monthTile) throw new Error('no tiles');
+    expect(todayTile).toHaveTextContent(`${copy.priceSplit.listRevenue}$49.90`);
+    expect(todayTile).toHaveTextContent(`${copy.priceSplit.revenue}$52.00`);
+    expect(todayTile).toHaveTextContent(`${copy.priceSplit.difference}+$2.10`);
+    expect(within(todayTile).getByText('+$2.10').closest('[data-sign]')).toHaveClass('text-success-text');
+    expect(monthTile).toHaveTextContent(`${copy.priceSplit.difference}-$9.85`);
+    expect(within(monthTile).getByText('-$9.85').closest('[data-sign]')).toHaveClass('text-danger-text');
+  });
+
   it('shows one error with retry when the dashboard report fails, then recovers', async () => {
     signIn();
     let fails = true;

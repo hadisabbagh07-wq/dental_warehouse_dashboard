@@ -15,6 +15,18 @@ export const overviewCopy = {
     margin: (percent: string) => `هامش ${percent}`,
     noMargin: 'لا مبيعات بعد',
     withoutCost: (n: number) => `${piecesText(n)} بدون سعر تكلفة`,
+    fromListPrices: 'ربح السعر الأساسي',
+    fromAdjustments: 'ربح/خسارة تعديل الأسعار',
+    profitTotal: 'إجمالي الربح',
+  },
+  priceSplit: {
+    title: 'السعر الأساسي وسعر الفاتورة',
+    description: 'الفرق يأتي من تعديل البائعين للأسعار على الفواتير. كل الأرقام من الخادم.',
+    today: 'اليوم',
+    month: 'هذا الشهر',
+    listRevenue: 'المبيعات بالسعر الأساسي',
+    revenue: 'المبيعات بسعر الفاتورة',
+    difference: 'فرق تعديل الأسعار',
   },
   chart: {
     title: 'المبيعات وصافي الربح',

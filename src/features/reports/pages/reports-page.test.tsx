@@ -159,6 +159,54 @@ describe('Reports (Phase 9)', () => {
     expect(secondRow).not.toHaveTextContent('بدون سعر تكلفة');
   });
 
+  it('splits list-price and invoice-price sales on the sales and workers reports only', async () => {
+    const superAdmin = fakeUsers[0];
+    if (!superAdmin) throw new Error('no fake super admin');
+    transport.startSession(authDb.issueToken(superAdmin));
+    const [first] = await repos.reports.sellers(thisMonth(new Date()));
+    if (!first) throw new Error('need a seller');
+    server.use(
+      http.get('*/reports/sellers', () =>
+        ok([
+          {
+            ...first,
+            list_revenue: { usd: '124.80', syp: '18240' },
+            revenue: { usd: '122.70', syp: '17940' },
+            profit: { ...first.profit, from_price_adjustments: { usd: '-2.10', syp: '-300' } },
+          },
+        ]),
+      ),
+    );
+    open('/reports/sellers');
+    const table = await screen.findByRole('table', { name: copy.sellers.caption });
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent);
+    expect(headers).toEqual([
+      copy.sellers.name,
+      copy.table.invoices,
+      copy.table.units,
+      copy.table.listRevenue,
+      copy.table.invoiceRevenue,
+      copy.table.difference,
+      copy.table.cost,
+      copy.table.profit,
+      copy.table.margin,
+    ]);
+    const row = within(table).getByRole('rowheader', { name: first.seller_name }).closest('tr');
+    expect(row).toHaveTextContent('$124.80');
+    expect(row).toHaveTextContent('$122.70');
+    expect(row).toHaveTextContent('-$2.10');
+    expect(footer(table).querySelector('[data-sign]')).not.toBeNull();
+  });
+
+  it('keeps the plain sales column on the other reports', async () => {
+    open('/reports/categories');
+    const table = await screen.findByRole('table', { name: copy.categories.caption });
+    expect(within(table).getByRole('columnheader', { name: copy.table.revenue })).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: copy.table.listRevenue })).toBeNull();
+  });
+
   it('words piece counts in plain Arabic', () => {
     expect(piecesText(1)).toBe('قطعة واحدة');
     expect(piecesText(2)).toBe('قطعتان');

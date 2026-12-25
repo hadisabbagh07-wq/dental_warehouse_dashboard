@@ -46,7 +46,9 @@ function dayFigures(isoDate: string): DayFigures | null {
   const invoices = 8 + Math.floor(next() * 17);
   const revenueCents = BigInt(25_000 + Math.floor(next() * 65_000)); // $250 – $900
   const costPct = BigInt(74 + Math.floor(next() * 9)); // 74 – 82 %
-  const discountPermille = BigInt(Math.floor(next() * 25)); // 0 – 2.5 %
+  // List price vs invoice price: −1.5 % (sold above list) to +2.4 % (discounts), so the
+  // price-adjustment difference shows both signs across days.
+  const discountPermille = BigInt(Math.floor(next() * 40) - 15);
   const cost = (revenueCents * costPct) / 100n;
   const list = revenueCents + (revenueCents * discountPermille) / 1000n;
   return {

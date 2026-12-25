@@ -2,7 +2,10 @@ import { CalendarDays, ChartColumn, ReceiptText, TrendingUp } from 'lucide-react
 import { useMemo } from 'react';
 import { thisMonth, thisWeek } from '@/core/dates';
 import { formatPercent, formatSyp } from '@/core/money';
+import { Money } from '@/core/ui/money';
+import { SignedMoneyStack } from '@/core/ui/signed-money';
 import { ErrorState } from '@/core/ui/states';
+import type { ReportRow } from '@/features/reports/api/schemas';
 import { useDashboard } from '@/features/reports/hooks/use-reports';
 import { overviewCopy } from '../copy';
 import { KpiCard } from './kpi-card';
@@ -80,6 +83,7 @@ export function KpiRow() {
                       {copy.withoutCost(monthRow.units_without_cost ?? 0)}
                     </span>
                   )}
+                  <ProfitSplit profit={monthRow.profit} />
                 </>
               )
             }
@@ -87,5 +91,25 @@ export function KpiRow() {
         </>
       )}
     </div>
+  );
+}
+
+/** v14 profit split, USD as the server sends it: list-price profit, price adjustments, total. */
+function ProfitSplit({ profit }: { profit: ReportRow['profit'] }) {
+  return (
+    <span className="mt-2 flex flex-col gap-2 border-t border-border pt-2">
+      <span className="flex flex-col">
+        <span>{copy.fromListPrices}</span>
+        <Money className="text-ink" value={profit.from_list_prices.usd} currency="usd" />
+      </span>
+      <span className="flex flex-col">
+        <span>{copy.fromAdjustments}</span>
+        <SignedMoneyStack value={profit.from_price_adjustments} usdOnly />
+      </span>
+      <span className="flex flex-col font-semibold text-ink">
+        <span>{copy.profitTotal}</span>
+        <Money value={profit.total.usd} currency="usd" />
+      </span>
+    </span>
   );
 }

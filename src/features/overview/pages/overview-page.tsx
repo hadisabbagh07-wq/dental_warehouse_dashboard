@@ -5,6 +5,7 @@ import { DebtsCard } from '../components/debts-card';
 import { KpiRow } from '../components/kpi-row';
 import { LowStockCard } from '../components/low-stock-card';
 import { BestSellersCard, MostProfitableCard, StagnantProductsCard } from '../components/product-widgets';
+import { PriceSplitCard } from '../components/price-split-card';
 import { RateHistoryCard } from '../components/rate-history-card';
 import { SalesChart } from '../components/sales-chart';
 import { WorkersCard } from '../components/workers-card';
@@ -18,6 +19,7 @@ export function OverviewPage() {
     <>
       <PageHeader title={ar.nav.overview} description={formatDate(new Date(), { weekday: true })} />
       <KpiRow />
+      <PriceSplitCard />
       <div className="grid grid-cols-1 gap-4 desktop:grid-cols-3">
         <SalesChart className="desktop:col-span-2" />
         <RateHistoryCard />
