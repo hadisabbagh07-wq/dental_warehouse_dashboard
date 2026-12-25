@@ -50,8 +50,8 @@ describe('fake invoices API (v12 rules + targets)', () => {
 
   it('sends real prices to the super admin only, as exact numbers', async () => {
     const superAdmin = await call('GET', '/invoices/9');
-    expect(superAdmin.text).toContain('"real":{"usd":218.00,"syp":28994.00}');
-    expect(superAdmin.text).toContain('"adjusted":{"usd":223.00,"syp":29659.00}');
+    expect(superAdmin.text).toContain('"real":{"usd":218.00,"syp":28990.00}');
+    expect(superAdmin.text).toContain('"adjusted":{"usd":223.00,"syp":29660.00}');
     const admin = await call('GET', '/invoices/9', undefined, 1);
     expect(admin.text).not.toContain('real');
   });
@@ -132,7 +132,7 @@ describe('fake invoices API (v12 rules + targets)', () => {
       items: [{ id: 24, adjusted_unit_price: '296' }],
       reason: 'خصم',
     });
-    expect(priced.text).toContain('"adjusted_unit_price":{"usd":2.23,"syp":296.59}');
+    expect(priced.text).toContain('"adjusted_unit_price":{"usd":2.23,"syp":300.00}');
     expect((await call('DELETE', '/invoices/14/items/29', { reason: 'x' })).json.message).toContain(
       'آخر سطر',
     );

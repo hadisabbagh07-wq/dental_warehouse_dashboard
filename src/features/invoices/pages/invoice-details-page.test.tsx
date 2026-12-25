@@ -49,7 +49,7 @@ describe('InvoiceDetailsPage (Phase 5)', () => {
     const table = await lines();
     const rows = table.getAllByRole('row');
     expect(rows[1]?.textContent).toBe(
-      'جهاز تبييض محمولطبيب1$180.0023,940 ل.س$185.0024,605 ل.س$185.0024,605 ل.س',
+      'جهاز تبييض محمولطبيب1$180.0023,940 ل.س$185.0024,610 ل.س$185.0024,610 ل.س',
     );
     expect(table.getByRole('row', { name: new RegExp(copy.realTotal) }).textContent).toContain('$218.00');
     expect(table.getByRole('row', { name: new RegExp(copy.total) }).textContent).toContain('$223.00');
@@ -186,7 +186,7 @@ describe('InvoiceDetailsPage (Phase 5)', () => {
     expect(within(dialog).getByText(actions.pricesUnchanged)).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: invoicesCopy.currency.syp }));
     const price = within(dialog).getByLabelText(actions.priceFor('حشوة مؤقتة لون A1'));
-    expect(price).toHaveValue('798');
+    expect(price).toHaveValue('800');
     await user.clear(price);
     await user.type(price, '٧٥٠');
     await user.click(within(dialog).getByRole('button', { name: actions.savePrices }));

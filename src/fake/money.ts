@@ -27,9 +27,16 @@ export function toAmount(minor: bigint): string {
  */
 export const FAKE_RATE = 133n;
 
-/** USD cents × whole-pound rate → SYP minor units. */
+/**
+ * USD cents × whole-pound rate → SYP minor units, rounded to the nearest 10 pounds, half-up
+ * (v14: "syp is rounded to the nearest 10 (5 and above goes up)"). A product priced in SYP and a
+ * payment in SYP keep their exact amounts: they never pass through here.
+ */
 export function usdToSyp(usdCents: bigint, rate: bigint): bigint {
-  return usdCents * rate;
+  const exact = usdCents * rate;
+  const ten = 1000n; // 10 pounds in minor units
+  const rounded = (((exact < 0n ? -exact : exact) + ten / 2n) / ten) * ten;
+  return exact < 0n ? -rounded : rounded;
 }
 
 /** profit / revenue × 100, 2 dp, half-up (fake server's margin_percent). */

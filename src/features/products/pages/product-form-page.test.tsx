@@ -157,8 +157,8 @@ describe('Product form (Phase 2b)', () => {
     renderAsSuperAdmin('/products/1/edit');
     await screen.findByLabelText('طبيب ($)');
     await user.click(screen.getByRole('button', { name: copy.syp }));
-    expect(screen.getByLabelText('طبيب (ل.س)')).toHaveValue('5054.00');
-    expect(screen.getByLabelText('سعر التكلفة (ل.س)')).toHaveValue('3923.50');
+    expect(screen.getByLabelText('طبيب (ل.س)')).toHaveValue('5050.00');
+    expect(screen.getByLabelText('سعر التكلفة (ل.س)')).toHaveValue('3920.00');
     expect(screen.getByText(copy.currencySwitchHint, { exact: false })).toBeVisible();
     await user.click(save());
     expect(await screen.findByText('تم التعديل بنجاح.')).toBeInTheDocument();

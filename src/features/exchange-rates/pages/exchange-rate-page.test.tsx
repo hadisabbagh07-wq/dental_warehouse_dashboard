@@ -101,6 +101,24 @@ describe('ExchangeRatePage (Phase 8)', () => {
     expect(calls).toBe(1);
   });
 
+  it('with the new pound, 133 → 150 warns and 133 → 140 does not', async () => {
+    const user = userEvent.setup();
+    renderAsSuperAdmin();
+    await rows();
+    await user.click(screen.getByRole('button', { name: copy.page.edit }));
+    const dialog = await screen.findByRole('dialog', { name: ar.rate.dialogTitle });
+    const field = within(dialog).getByLabelText(ar.rate.field);
+    await user.type(field, '140');
+    await user.click(within(dialog).getByRole('button', { name: ar.rate.review }));
+    expect(within(dialog).getByRole('group', { name: ar.rate.change('133', '140') })).toBeVisible();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: ar.rate.back }));
+    await user.clear(within(dialog).getByLabelText(ar.rate.field));
+    await user.type(within(dialog).getByLabelText(ar.rate.field), '150');
+    await user.click(within(dialog).getByRole('button', { name: ar.rate.review }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(ar.rate.typo(true, '12.78'));
+  });
+
   it('shows an error with retry when the history fails', async () => {
     server.use(http.get('*/exchange-rates', () => fail(500, 'server_error', 'تعذر جلب السجل.')));
     renderAsSuperAdmin();

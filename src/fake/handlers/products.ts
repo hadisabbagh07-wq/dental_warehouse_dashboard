@@ -24,14 +24,17 @@ function priceMinor(p: FakeProduct, slot: Slot) {
   return pairMinor(p.prices[slot]);
 }
 
-/** v14 `min_prices`: price × (100 − percent) / 100, half-up, per currency (fake server maths). */
+/** v14 `min_prices`: price × (100 − percent) / 100, half-up (fake server maths). */
 function minPrice(p: FakeProduct, slot: 'first' | 'second') {
   const percent = p.max_discount?.[slot] ?? null;
   if (percent === null) return null;
   const keep = 10_000n - minorHalfUp(percent); // percent × 100
   const price = priceMinor(p, slot);
   const cut = (minor: bigint) => (minor * keep + 5_000n) / 10_000n;
-  return pairJson({ usd: cut(price.usd), syp: cut(price.syp) });
+  // v14: SYP follows USD rounded to 10, except a product priced in SYP (its SYP stays exact).
+  const usd = cut(price.usd);
+  const syp = p.price_currency === 'syp' && p.syp_prices ? cut(price.syp) : usdToSyp(usd, RATE);
+  return pairJson({ usd, syp });
 }
 
 /** The product's category with its current names (categories can be renamed or moved). */

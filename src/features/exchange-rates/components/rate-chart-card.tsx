@@ -1,7 +1,7 @@
 import { History } from 'lucide-react';
 import { useMemo } from 'react';
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
-import { plotValue } from '@/core/charts/plot';
+import { plotValue, rateAxisDomain } from '@/core/charts/plot';
 import { formatMonthDay, parseServerTimestamp } from '@/core/dates';
 import { formatRate } from '@/core/money';
 import { Card, CardHeader } from '@/core/ui/card';
@@ -82,7 +82,7 @@ export function RateChartCard() {
                 margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
               >
                 <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} reversed hide />
-                <YAxis hide domain={['dataMin - 100', 'dataMax + 100']} />
+                <YAxis hide domain={rateAxisDomain} />
                 <Area
                   type="stepAfter"
                   dataKey="rate"

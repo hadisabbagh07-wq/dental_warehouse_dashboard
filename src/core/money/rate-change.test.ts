@@ -17,6 +17,11 @@ describe('rateChange (typo guard, > 10% warns)', () => {
     ['13000', '13000.00', 'same', '0', false],
     ['13000', '13250', 'up', '1.92', false],
     ['13000.5', '13000', 'down', '0', false],
+    // The new pound (~133): small numbers, same 10 % rule.
+    ['133', '140', 'up', '5.26', false],
+    ['133', '146.3', 'up', '10', false],
+    ['133', '150', 'up', '12.78', true],
+    ['133', '119', 'down', '10.53', true],
   ] as const)('%s → %s: %s %s%% (warn: %s)', (current, next, direction, percent, large) => {
     expect(change(current, next)).toEqual({ direction, percent, large });
   });
