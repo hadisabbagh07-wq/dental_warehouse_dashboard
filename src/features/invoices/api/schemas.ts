@@ -203,7 +203,7 @@ export interface InvoiceFilters {
   to: string;
   status: 'all' | 'final' | 'replaced' | 'cancelled';
   /** BF-04. `partial` is never offered (handoff [3]). */
-  payment: 'all' | 'paid' | 'unpaid';
+  payment: 'all' | 'paid' | 'unpaid' | 'partial';
 }
 
 export type InvoiceSummary = z.infer<typeof invoiceSummarySchema>;

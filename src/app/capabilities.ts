@@ -29,8 +29,6 @@ export const capabilities = {
   needsCompletion: onFake,
   /** `GET /products?is_active=` — BF-11. */
   productStatusFilter: onFake,
-  /** `GET /invoices?from=&to=&payment_status=` — BF-04. */
-  invoiceDateAndPaymentFilters: onFake,
   /** `DELETE /invoices/{id}/items/{item}` — handoff "Also open". */
   removeInvoiceLine: onFake,
   /** `GET /customers?has_debt=1|0` and `debt` on each list row — BF-37. */
