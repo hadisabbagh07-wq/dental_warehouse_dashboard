@@ -5,6 +5,7 @@ import { requireUser } from './session';
 
 /** Users (docs/api_contract.md §10), super admin only. Password reset is fake-only (BF-20). */
 const FORBIDDEN = 'ليس لديك صلاحية لتنفيذ هذا الإجراء.';
+const OWN_ACCOUNT = 'لا يمكنك تغيير دورك أو إيقاف حسابك بنفسك.';
 const NOT_FOUND = 'المستخدم غير موجود.';
 const ROLES = ['admin', 'worker'] as const;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -130,8 +131,24 @@ export const usersHandlers: HttpHandler[] = [
     return ok(json(user), 'تم التعديل بنجاح.');
   }),
 
-  // [fake-only] BF-20: the super admin sets a new password for a user.
-  http.post(`${API}/users/:id/password`, async ({ request, params }) => {
+  // v14: deactivate / activate only. Signs the user out everywhere (their tokens answer 403
+  // account_disabled); own account → 422 cannot_change_own_account.
+  http.patch(`${API}/users/:id`, async ({ request, params }) => {
+    const me = guard(request);
+    if (me instanceof Response) return me;
+    const user = target(params);
+    if (!user) return fail(404, 'not_found', NOT_FOUND);
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    if (typeof body['is_active'] !== 'boolean')
+      return fail(422, 'validation_failed', 'حالة الحساب مطلوبة.', { is_active: ['حالة الحساب مطلوبة.'] });
+    if (user.id === me.id)
+      return fail(422, 'cannot_change_own_account', OWN_ACCOUNT, { user: [OWN_ACCOUNT] });
+    user.is_active = body['is_active'];
+    return ok(json(user), 'تم التعديل بنجاح.');
+  }),
+
+  // v14 (BF-20 done): the super admin sets a new password; the user is signed out everywhere.
+  http.put(`${API}/users/:id/password`, async ({ request, params }) => {
     const me = guard(request);
     if (me instanceof Response) return me;
     const user = target(params);
@@ -143,6 +160,6 @@ export const usersHandlers: HttpHandler[] = [
         password: ['كلمة المرور 8 أحرف على الأقل.'],
       });
     usersDb.setPassword(user.id, password);
-    return ok(json(user), 'تم تغيير كلمة المرور.');
+    return ok(json(user), 'تم تغيير كلمة المرور، ولازم يسجّل دخول من جديد.');
   }),
 ];

@@ -3,6 +3,7 @@ import { userEndpoints as paths } from '../api/endpoints';
 import {
   type CreateUserRequest,
   createUserRequestSchema,
+  activeRequestSchema,
   passwordRequestSchema,
   type UpdateUserRequest,
   updateUserRequestSchema,
@@ -44,8 +45,15 @@ export class HttpUsersRepo implements UsersRepo {
     });
   }
 
+  setActive(id: number, isActive: boolean) {
+    return this.#client.patchWithMessage(paths.one(id), {
+      schema: userSchema,
+      body: activeRequestSchema.parse({ is_active: isActive }),
+    });
+  }
+
   setPassword(id: number, password: string) {
-    return this.#client.postWithMessage(paths.password(id), {
+    return this.#client.putWithMessage(paths.password(id), {
       schema: userSchema,
       body: passwordRequestSchema.parse({ password }),
     });

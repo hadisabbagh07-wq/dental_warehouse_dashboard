@@ -65,7 +65,8 @@ test.describe('real API today: fake-only features are hidden or say "غير مت
     await shot(page, 'real-customers.png');
     await page.goto('/users');
     await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^تغيير كلمة مرور/ })).toHaveCount(0);
+    // v14 (PR J): password reset is real, one button per user.
+    await expect(page.getByRole('button', { name: /^تغيير كلمة مرور/ })).toHaveCount(4);
     await shot(page, 'real-users.png');
     await page.goto('/debts');
     await expect(page.getByRole('table')).toBeVisible();

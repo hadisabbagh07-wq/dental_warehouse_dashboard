@@ -228,9 +228,9 @@ A server error must show the server's Arabic message, never a blank page.
 ### Users (`/users`)
 
 - List with roles "سوبر أدمن" / "أدمن" / "عامل". Your own row can't be deactivated, and your own role can't be edited.
-- No "تغيير كلمة المرور" button (BF-20).
+- A key button "تغيير كلمة مرور …" on every row (v14, PR J).
 - **🔴** New admin / worker (test account) → saved.
-- **🔴** Deactivate a test user → they can't sign in. Check that their mobile app session ends too (BF-39).
+- **🔴** Deactivate a test user → the request is `PATCH /users/{id}` with `{"is_active":false}` only. They can't sign in ("هذا الحساب موقوف، راجع المدير."), and their mobile app session ends at its next request.
 
 ### Reports (`/reports`, after PR #22 is merged)
 
@@ -247,7 +247,6 @@ A server error must show the server's Arabic message, never a blank page.
 | Invoice date range + payment-status filters | BF-04               | hidden                                |
 | Delete an invoice line                      | handoff "Also open" | hidden                                |
 | Customer debt filter + column               | BF-37               | hidden                                |
-| Change a user's password                    | BF-20               | hidden                                |
 | Worker share and price edits                | BF-05, BF-06        | columns hidden                        |
 | Debt aging buckets                          | BF-22               | hidden                                |
 | Rate change over 30 days                    | BF-09               | hidden                                |
@@ -265,3 +264,13 @@ Check on the real API:
 5. If any report still says "وصل ردّ غير متوقع", the browser console shows `API: unexpected response for GET /reports/…: <field> (<code>)`. Send that line.
 
 Still fake-only after PR I: worker share and price-edit columns (v14 names it `sales_share_percent`; price edits are a separate `/reports/price-edits`), debt aging (`/reports/debt-aging`), rate change over 30 days (no `change` in v14).
+
+## PR J: users on v14
+
+Use a **test** worker account only.
+
+1. 🔴 "تغيير كلمة مرور …" on the test worker → type 8+ characters → "تغيير كلمة المرور". The toast shows the server's "تم تغيير كلمة المرور، ولازم يسجّل دخول من جديد.". The request is `PUT /users/{id}/password` with `{"password": "…"}`.
+2. In the mobile app, that worker is signed out at the next request. The old password fails, the new one works.
+3. 🔴 "إيقاف حساب …" → the dialog says they are signed out of every device. The request is `PATCH /users/{id}` with `{"is_active": false}`. Signing in with that account then shows "هذا الحساب موقوف، راجع المدير.".
+4. 🔴 "تفعيل حساب …" → `PATCH` with `{"is_active": true}`. The worker can sign in again.
+5. Your own row: "إيقاف الحساب" stays disabled, with "لا يمكنك إيقاف حسابك".

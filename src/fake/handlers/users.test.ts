@@ -30,7 +30,7 @@ async function call(method: string, path: string, body?: unknown, userIndex = 0)
   };
 }
 
-describe('fake users API (super admin only; password reset is BF-20)', () => {
+describe('fake users API (super admin only, v14)', () => {
   it('lists users only for the super admin', async () => {
     const list = await call('GET', '/users');
     expect((list.json.data['items'] as unknown[]).length).toBe(4);
@@ -66,6 +66,13 @@ describe('fake users API (super admin only; password reset is BF-20)', () => {
     expect(off.json.message).toBe('لا يمكنك إيقاف حسابك.');
     const demote = await call('PUT', '/users/1', { ...self, role: 'admin', is_active: true });
     expect(demote.json.data['errors']).toMatchObject({ role: ['لا يمكنك تغيير دورك.'] });
+    // v14 PATCH: own account → 422 cannot_change_own_account.
+    const patched = await call('PATCH', '/users/1', { is_active: false });
+    expect(patched.status).toBe(422);
+    expect(patched.json.data).toMatchObject({
+      error_code: 'cannot_change_own_account',
+      errors: { user: ['لا يمكنك تغيير دورك أو إيقاف حسابك بنفسك.'] },
+    });
   });
 
   it('a deactivated user can’t sign in; a new password works once set', async () => {
@@ -73,7 +80,9 @@ describe('fake users API (super admin only; password reset is BF-20)', () => {
     const lin = fakeUsers.find((row) => row.id === 4);
     if (!lin) throw new Error('no fake user 4');
     const phone = authDb.issueToken(lin);
-    expect((await call('PUT', '/users/4', { ...worker, is_active: false })).status).toBe(200);
+    const off = await call('PATCH', '/users/4', { is_active: false });
+    expect(off.status).toBe(200);
+    expect(off.json.data).toMatchObject({ id: 4, is_active: false });
     // v14: a worker still signed in on a phone gets 403 account_disabled at the next request.
     const after = await getResponse(
       handlers,
@@ -86,9 +95,20 @@ describe('fake users API (super admin only; password reset is BF-20)', () => {
     const disabled = await call('POST', '/auth/login', { email: worker.email, password: 'password' });
     expect(disabled.status).toBe(403);
     expect(disabled.json.data).toEqual({ error_code: 'account_disabled' });
-    await call('PUT', '/users/4', { ...worker, is_active: true });
-    expect((await call('POST', '/users/4/password', { password: 'short' })).status).toBe(422);
-    expect((await call('POST', '/users/4/password', { password: 'new-secret-1' })).status).toBe(200);
+    await call('PATCH', '/users/4', { is_active: true });
+    const signedIn = authDb.issueToken(lin);
+    expect((await call('PUT', '/users/4/password', { password: 'short' })).status).toBe(422);
+    const reset = await call('PUT', '/users/4/password', { password: 'new-secret-1' });
+    expect(reset.status).toBe(200);
+    expect(reset.json.message).toBe('تم تغيير كلمة المرور، ولازم يسجّل دخول من جديد.');
+    // v14: a new password signs the user out on every device.
+    const stale = await getResponse(
+      handlers,
+      new Request('http://api.test/auth/me', {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${signedIn}` },
+      }),
+    );
+    expect(stale?.status).toBe(401);
     expect((await call('POST', '/auth/login', { email: worker.email, password: 'password' })).status).toBe(
       401,
     );

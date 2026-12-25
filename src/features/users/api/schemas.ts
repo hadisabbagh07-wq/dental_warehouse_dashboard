@@ -45,6 +45,8 @@ export const updateUserRequestSchema = z.object({
 });
 
 /** `POST /users/{id}/password` [fake-only] BF-20. */
+export const activeRequestSchema = z.object({ is_active: z.boolean() });
+
 export const passwordRequestSchema = z.object({ password: z.string().min(8) });
 
 export type User = z.infer<typeof userSchema>;

@@ -1,9 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
-import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { server } from '@/fake/node';
@@ -25,7 +24,7 @@ const rowOf = (name: string) => {
 };
 
 /** Records the JSON body of the next matching request, then lets the fake API answer. */
-function capture(method: 'post' | 'put', path: string) {
+function capture(method: 'post' | 'put' | 'patch', path: string) {
   const seen: { body?: unknown } = {};
   server.use(
     http[method](path, async ({ request }) => {
@@ -37,10 +36,6 @@ function capture(method: 'post' | 'put', path: string) {
 }
 
 describe('UsersPage (Phase 7)', () => {
-  afterEach(() => {
-    capabilities.resetUserPassword = false;
-  });
-
   it('lists users with role and status, and never offers to deactivate yourself', async () => {
     const user = userEvent.setup();
     renderAsSuperAdmin();
@@ -62,8 +57,8 @@ describe('UsersPage (Phase 7)', () => {
     expect(self).toHaveAccessibleDescription(copy.list.selfBlocked);
     await user.click(self);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    // Password reset is fake-only (BF-20): hidden on a real server.
-    expect(screen.queryByRole('button', { name: copy.list.password('سامر (وركر)') })).toBeNull();
+    // Password reset is real since v14 (BF-20 done): offered on every row.
+    expect(screen.getByRole('button', { name: copy.list.password('سامر (وركر)') })).toBeVisible();
   });
 
   it('adds a worker: checks the form, shows the server’s field errors, then saves', async () => {
@@ -150,8 +145,8 @@ describe('UsersPage (Phase 7)', () => {
     expect(seen.body).toMatchObject({ role: 'super_admin', is_active: true });
   });
 
-  it('deactivates and reactivates an account after a confirmation that names it', async () => {
-    const seen = capture('put', '*/users/:id');
+  it('deactivates and reactivates an account with PATCH { is_active } (v14) after a confirmation that names it', async () => {
+    const seen = capture('patch', '*/users/:id');
     const user = userEvent.setup();
     renderAsSuperAdmin();
     await table();
@@ -162,7 +157,7 @@ describe('UsersPage (Phase 7)', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(seen.body).toMatchObject({ email: 'worker2@example.com', is_active: false });
+    expect(seen.body).toEqual({ is_active: false });
     await waitFor(() => {
       expect(rowOf('لين')).toHaveTextContent(copy.list.inactive);
     });
@@ -172,12 +167,37 @@ describe('UsersPage (Phase 7)', () => {
     await waitFor(() => {
       expect(rowOf('لين')).toHaveTextContent(copy.list.active);
     });
-    expect(seen.body).toMatchObject({ is_active: true });
+    expect(seen.body).toEqual({ is_active: true });
   });
 
-  it('sets a new password (fake-only, BF-20) and refuses a short one before sending', async () => {
-    capabilities.resetUserPassword = true;
-    const seen = capture('post', '*/users/:id/password');
+  it('shows the server’s refusal of a deactivation and keeps the button off', async () => {
+    const refusal = 'لا يمكنك تغيير دورك أو إيقاف حسابك بنفسك.';
+    server.use(
+      http.patch('*/users/:id', () =>
+        HttpResponse.json(
+          {
+            success: false,
+            code: 422,
+            message: refusal,
+            data: { error_code: 'cannot_change_own_account', errors: { user: [refusal] } },
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin();
+    await table();
+    await user.click(screen.getByRole('button', { name: copy.list.deactivate('لين (وركر)') }));
+    const dialog = await screen.findByRole('dialog', { name: copy.active.deactivateTitle('لين (وركر)') });
+    const confirm = within(dialog).getByRole('button', { name: copy.active.deactivate('لين (وركر)') });
+    await user.click(confirm);
+    expect(await within(dialog).findByText(refusal)).toBeVisible();
+    expect(confirm).toBeDisabled();
+  });
+
+  it('sets a new password with PUT (v14) and refuses a short one before sending', async () => {
+    const seen = capture('put', '*/users/:id/password');
     const user = userEvent.setup();
     renderAsSuperAdmin();
     await table();
@@ -197,6 +217,6 @@ describe('UsersPage (Phase 7)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(seen.body).toEqual({ password: 'new-secret-1' });
-    expect(await screen.findByText('تم تغيير كلمة المرور.')).toBeVisible();
+    expect(await screen.findByText('تم تغيير كلمة المرور، ولازم يسجّل دخول من جديد.')).toBeVisible();
   });
 });

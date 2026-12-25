@@ -7,7 +7,7 @@ import { useActionError } from '@/core/ui/use-action-error';
 import { useToast } from '@/core/ui/use-toast';
 import type { User } from '../api/schemas';
 import { usersCopy } from '../copy';
-import { useUpdateUser } from '../hooks/use-users';
+import { useSetUserActive } from '../hooks/use-users';
 
 const copy = usersCopy.active;
 
@@ -17,11 +17,11 @@ interface UserActiveDialogProps {
 }
 
 /**
- * "إيقاف الحساب" / "تفعيل الحساب": `PUT /users/{id}` with the user's own fields as the server sent
- * them and `is_active` flipped. Never retried; a refusal is shown and the button stays off.
+ * "إيقاف الحساب" / "تفعيل الحساب": `PATCH /users/{id} { is_active }` (v14). Deactivating signs the
+ * user out everywhere. Never retried; a refusal is shown and the button stays off.
  */
 export function UserActiveDialog({ user, onClose }: UserActiveDialogProps) {
-  const update = useUpdateUser();
+  const update = useSetUserActive();
   const toast = useToast();
   const error = useActionError();
   const [shown, setShown] = useState(user);
@@ -40,16 +40,7 @@ export function UserActiveDialog({ user, onClose }: UserActiveDialogProps) {
     if (!shown) return;
     error.reset();
     try {
-      const { message } = await update.mutateAsync({
-        id: shown.id,
-        request: {
-          name: shown.name,
-          email: shown.email,
-          phone: shown.phone ?? '',
-          role: shown.role,
-          is_active: !shown.is_active,
-        },
-      });
+      const { message } = await update.mutateAsync({ id: shown.id, isActive: !shown.is_active });
       toast.success(message);
       onClose();
     } catch (failure) {

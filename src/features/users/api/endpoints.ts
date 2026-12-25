@@ -2,6 +2,6 @@
 export const userEndpoints = {
   list: '/users',
   one: (id: number) => `/users/${String(id)}`,
-  /** [fake-only] BF-20. */
+  /** v14 `PUT` (BF-20 done). */
   password: (id: number) => `/users/${String(id)}/password`,
 } as const;

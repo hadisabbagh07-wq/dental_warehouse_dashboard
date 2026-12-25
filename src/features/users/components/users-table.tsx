@@ -1,5 +1,4 @@
 import { KeyRound, Pencil, Power, PowerOff } from 'lucide-react';
-import { capabilities } from '@/app/capabilities';
 import { Button } from '@/core/ui/button';
 import { Pill } from '@/core/ui/pill';
 import { Tooltip } from '@/core/ui/tooltip';
@@ -86,18 +85,16 @@ export function UsersTable({ users, meId, onEdit, onToggleActive, onPassword }: 
                     >
                       <Pencil className="size-4" aria-hidden="true" />
                     </Button>
-                    {capabilities.resetUserPassword && (
-                      <Button
-                        variant="ghost"
-                        size="iconSm"
-                        aria-label={copy.password(user.name)}
-                        onClick={() => {
-                          onPassword(user);
-                        }}
-                      >
-                        <KeyRound className="size-4" aria-hidden="true" />
-                      </Button>
-                    )}
+                    <Button
+                      variant="ghost"
+                      size="iconSm"
+                      aria-label={copy.password(user.name)}
+                      onClick={() => {
+                        onPassword(user);
+                      }}
+                    >
+                      <KeyRound className="size-4" aria-hidden="true" />
+                    </Button>
                     {isMe ? (
                       <Tooltip text={copy.selfBlocked}>
                         {(describedBy) => (

@@ -515,13 +515,11 @@ Query `from, to`. Only sales with a known cost; what was left out is in `exclude
 
 ### `POST /users` [real] — "إضافة مستخدم". Body `{ name, email, password, phone, role }`. The dashboard offers `admin` and `worker` only (v12: other roles → 422 "الدور غير صالح."). The first password is typed by the super admin (8+ characters on the form; the server decides).
 
-### `PATCH /users/{id}` [real] (PR J) — "إيقاف / تفعيل الحساب": body `{ is_active }`. Signs the user out on every device; their login and old tokens then answer 403 `account_disabled`. Own account → 422 `cannot_change_own_account` (`errors.user`). BF-39 done.
+### `PATCH /users/{id}` [real] — "إيقاف / تفعيل الحساب" (since PR J): body `{ is_active }` only. Signs the user out on every device; their login and old tokens then answer 403 `account_disabled`. Own account → 422 `cannot_change_own_account` (`errors.user`). BF-39 done.
 
-### `PUT /users/{id}` [real] — "حفظ التعديلات" and, until PR J, "إيقاف / تفعيل الحساب". Body `{ name, email, phone, role, is_active }` (no password): activate/deactivate resends the row as the server sent it with `is_active` flipped. The signed-in super admin is never offered "إيقاف الحساب" on their own row (disabled, tooltip "لا يمكنك إيقاف حسابك"), and their own role is not editable. Whether the server also refuses this is not in v12 — BF-39 (the fake API refuses with 422 `errors.is_active` / `errors.role`). Deactivating must also sign the user out everywhere (BF-39; the fake API rejects a deactivated user's token with 401). Roles are shown as "سوبر أدمن" / "أدمن" / "عامل" by the dashboard, not v12's `role_label` (BF-40).
+### `PUT /users/{id}` [real] — "حفظ التعديلات". Body `{ name, email, phone, role, is_active }` (no password; `is_active` is sent as the row has it). Activate / deactivate uses `PATCH` since PR J. The signed-in super admin is never offered "إيقاف الحساب" on their own row (disabled, tooltip "لا يمكنك إيقاف حسابك"), and their own role is not editable; the server also refuses (`cannot_change_own_account`). Roles are shown as "سوبر أدمن" / "أدمن" / "عامل" by the dashboard, not the server's `role_label` (BF-40).
 
-### `PUT /users/{id}/password` [real] (PR J) — "تغيير كلمة المرور". Body `{ password }`. Signs the user out on every device (BF-20 done).
-
-### `POST /users/{id}/password` [fake-only] — The dashboard's current call, shown only on the fake API (`capabilities.resetUserPassword`); replaced by `PUT` in PR J.
+### `PUT /users/{id}/password` [real] — "تغيير كلمة المرور" (since PR J). Body `{ password }`. Signs the user out on every device; the dashboard shows the server's message (BF-20 done).
 
 ---
 
@@ -544,7 +542,6 @@ Query `from, to`. Only sales with a known cost; what was left out is in `exclude
 | `POST /invoices/{id}/revise/preview`         | dropped: no preview; each line edit returns the recomputed `Invoice`                                                                                                                                                           |
 | `POST /invoices/{id}/revise`                 | line edits [real]: `POST /invoices/{id}/items`, `PATCH /invoices/{id}/items/{item}`, `PUT /invoices/{id}/prices`, `PATCH /invoices/{id}`; remove a line `DELETE /invoices/{id}/items/{item}` [fake-only] (handoff "Also open") |
 | `POST /invoices/{id}/payment-correction`     | `PATCH /invoices/{id}/payment-status` [real] `paid` / `unpaid` (+ [3], [11])                                                                                                                                                   |
-| `POST /users/{id}/password`                  | [fake-only], BF-20                                                                                                                                                                                                             |
 | `GET /search`                                | dropped: header search uses `GET /products/search`, `GET /customers?search=`, `GET /invoices?search=`                                                                                                                          |
 | `POST /products/{id}` (`_method=PUT`, image) | [fake-only], BF-14                                                                                                                                                                                                             |
 

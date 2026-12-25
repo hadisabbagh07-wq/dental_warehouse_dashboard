@@ -73,7 +73,18 @@ const state = {
   revoked: new Set<string>(),
   /** Passwords set by the super admin (BF-20); everyone else uses FAKE_PASSWORD. */
   passwords: new Map<number, string>(),
+  /** Bumped when a user's password is reset (v14): their older tokens stop working. */
+  generation: new Map<number, number>(),
 };
+
+const generationOf = (id: number) => state.generation.get(id) ?? 0;
+/** The user id and token generation inside a fake token, or undefined. */
+function tokenUser(token: string): FakeUser | undefined {
+  // `fake|<id>|<generation>|<random>`; a token without a generation (tests) counts as 0.
+  const match = /^fake\|(\d+)\|(?:(\d+)\|)?/.exec(token);
+  const user = match ? fakeUsers.find((u) => String(u.id) === match[1]) : undefined;
+  return user && (match?.[2] ?? '0') === String(generationOf(user.id)) ? user : undefined;
+}
 
 export const usersDb = {
   all: () => fakeUsers,
@@ -84,26 +95,29 @@ export const usersDb = {
     state.passwords.set(created.id, password);
     return created;
   },
-  setPassword: (id: number, password: string) => state.passwords.set(id, password),
+  /** v14: a new password signs the user out on every device. */
+  setPassword(id: number, password: string) {
+    state.passwords.set(id, password);
+    state.generation.set(id, generationOf(id) + 1);
+  },
   passwordOf: (user: FakeUser) => state.passwords.get(user.id) ?? FAKE_PASSWORD,
 };
 
 export const authDb = {
   findByEmail: (email: string) => fakeUsers.find((u) => u.email === email.trim().toLowerCase()),
   /** Tokens embed the user id so a page reload (fresh memory) still restores the session. */
-  issueToken: (user: FakeUser) => `fake|${String(user.id)}|${Math.random().toString(36).slice(2)}`,
+  issueToken: (user: FakeUser) =>
+    `fake|${String(user.id)}|${String(generationOf(user.id))}|${Math.random().toString(36).slice(2)}`,
   userForToken(token: string | null): FakeUser | undefined {
     if (token === null || state.revoked.has(token)) return undefined;
-    const match = /^fake\|(\d+)\|/.exec(token);
-    const user = match ? fakeUsers.find((u) => String(u.id) === match[1]) : undefined;
+    const user = tokenUser(token);
     // A deactivated user's tokens no longer work (v14: 403 account_disabled, see disabledForToken).
     return user?.is_active ? user : undefined;
   },
   /** v14: a token of a deactivated account (not revoked) answers 403 `account_disabled`. */
   disabledForToken(token: string | null): boolean {
     if (token === null || state.revoked.has(token)) return false;
-    const match = /^fake\|(\d+)\|/.exec(token);
-    const user = match ? fakeUsers.find((u) => String(u.id) === match[1]) : undefined;
+    const user = tokenUser(token);
     return user !== undefined && !user.is_active;
   },
   revoke: (token: string) => state.revoked.add(token),
@@ -117,6 +131,7 @@ export const authDb = {
     state.loginAttempts = 0;
     state.revoked.clear();
     state.passwords.clear();
+    state.generation.clear();
     fakeUsers.splice(0, fakeUsers.length, ...SEED.map((user) => ({ ...user })));
   },
 };

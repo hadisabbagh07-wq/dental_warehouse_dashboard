@@ -37,6 +37,14 @@ export function useUpdateUser() {
   });
 }
 
+export function useSetUserActive() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ id, isActive }: { id: number; isActive: boolean }) => repos.users.setActive(id, isActive),
+    onSuccess: () => void refresh(),
+  });
+}
+
 export function useSetUserPassword() {
   return useMutation({
     mutationFn: ({ id, password }: { id: number; password: string }) => repos.users.setPassword(id, password),

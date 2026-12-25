@@ -17,7 +17,10 @@ interface UserPasswordDialogProps {
   onClose: () => void;
 }
 
-/** "تغيير كلمة المرور" by the super admin: `POST /users/{id}/password`, fake-only until BF-20. */
+/**
+ * "تغيير كلمة المرور" by the super admin: `PUT /users/{id}/password` (v14). The user is signed out on
+ * every device; the server's message says so.
+ */
 export function UserPasswordDialog({ user, onClose }: UserPasswordDialogProps) {
   const setPassword = useSetUserPassword();
   const toast = useToast();
