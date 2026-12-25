@@ -60,3 +60,41 @@ test.describe('stock (Phase 4a)', () => {
     expect(consoleErrors).toEqual([]);
   });
 });
+
+test.describe('stock import (v14)', () => {
+  test('preview of a file: counted quantities and the new cost, nothing saved yet', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await signIn(page);
+    await page.goto('/stock/import');
+    await page.getByLabel('ملف الجرد').setInputFiles({
+      name: 'stock.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from('fake'),
+    });
+    await page.getByRole('button', { name: 'معاينة الملف' }).click();
+    await expect(page.getByRole('heading', { name: 'معاينة: لم يُحفظ شيء بعد' })).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('stock-import-preview.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('a file with wrong rows: the rows and their problems, no save', async ({ page, consoleErrors }) => {
+    await signIn(page);
+    await page.goto('/stock/import');
+    await page.getByLabel('ملف الجرد').setInputFiles({
+      name: 'stock-errors.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from('fake'),
+    });
+    await page.getByRole('button', { name: 'معاينة الملف' }).click();
+    await expect(page.getByRole('table', { name: 'أسطر الملف التي فيها أخطاء' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'حفظ التعديلات' })).toBeDisabled();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('stock-import-errors.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+});

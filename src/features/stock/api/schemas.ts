@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { intSchema } from '@/core/api';
-import { moneyPairSchema } from '@/core/money';
+import { decimalSchema, moneyPairSchema } from '@/core/money';
 
 const paginationSchema = z.object({
   current_page: intSchema,
@@ -23,7 +23,8 @@ export const stockMovementSchema = z.object({
   product: z.object({ id: intSchema, name: z.string(), stock_quantity: intSchema }),
   user: z.object({ id: intSchema, name: z.string() }).nullable(),
   quantity: intSchema,
-  type: known(['purchase', 'sale']),
+  /** v14 adds `import` (a counted quantity from the stock import page). */
+  type: known(['purchase', 'sale', 'import']),
   source: known(['manual', 'purchase', 'invoice']),
   invoice_id: intSchema.nullable(),
   purchase_invoice_id: intSchema.nullable(),
@@ -63,3 +64,37 @@ export type StockMovement = z.infer<typeof stockMovementSchema>;
 export type StockMovementPage = z.infer<typeof stockMovementPageSchema>;
 export type StockAdjustRequest = z.input<typeof stockAdjustRequestSchema>;
 export type Inventory = z.infer<typeof inventorySchema>;
+
+/** The file of `POST /products/import?type=stock`: .xlsx, at most 5 MB (v14). */
+export const STOCK_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * `POST /products/import?type=stock` answer, preview (`dry_run: true`) or saved. `quantity_after`
+ * is the counted quantity (it replaces the stock). Costs are single decimals; their currency is
+ * not stated in v14 (USD in every example): BF-45.
+ */
+export const stockImportResultSchema = z.object({
+  dry_run: z.boolean(),
+  summary: z.object({
+    rows: intSchema,
+    quantity_changed: intSchema,
+    cost_changed: intSchema,
+    unchanged: intSchema,
+    errors_count: intSchema,
+  }),
+  changes: z.array(
+    z.object({
+      row: intSchema,
+      product_id: intSchema,
+      product_code: z.string(),
+      name: z.string(),
+      quantity_before: intSchema,
+      quantity_after: intSchema,
+      cost_before: decimalSchema.nullable(),
+      cost_after: decimalSchema.nullable(),
+    }),
+  ),
+  errors: z.array(z.object({ row: intSchema, product_code: z.string().nullable(), message: z.string() })),
+});
+
+export type StockImportResult = z.infer<typeof stockImportResultSchema>;

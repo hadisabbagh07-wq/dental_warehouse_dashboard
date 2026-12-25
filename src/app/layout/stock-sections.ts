@@ -5,4 +5,5 @@ import type { LinkTab } from '@/core/ui/link-tabs';
 export const stockSections: readonly LinkTab[] = [
   { to: '/stock', label: ar.stockSections.stock, end: true },
   { to: '/stock/purchases', label: ar.stockSections.purchases },
+  { to: '/stock/import', label: ar.stockSections.import },
 ];

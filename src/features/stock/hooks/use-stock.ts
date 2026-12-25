@@ -31,3 +31,17 @@ export function useAdjustStock(productId: number) {
       }),
   });
 }
+
+/** Stock import: preview, then save (never retried). A save refetches stock, products and reports. */
+export function useStockImport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, save }: { file: File; save: boolean }) => repos.stock.importStock(file, save),
+    onSuccess: (_result, { save }) =>
+      save
+        ? queryClient.invalidateQueries({
+            predicate: (query) => ['stock', 'products', 'reports'].includes(String(query.queryKey[0])),
+          })
+        : undefined,
+  });
+}

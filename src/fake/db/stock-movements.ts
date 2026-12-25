@@ -7,7 +7,7 @@ export interface FakeStockMovement {
   product_id: number;
   user: { id: number; name: string };
   quantity: number;
-  type: 'purchase' | 'sale';
+  type: 'purchase' | 'sale' | 'import';
   source: 'manual' | 'purchase' | 'invoice';
   invoice_id: number | null;
   purchase_invoice_id: number | null;

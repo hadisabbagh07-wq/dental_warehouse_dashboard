@@ -5,6 +5,7 @@ import {
   type StockAdjustRequest,
   stockAdjustRequestSchema,
   stockMovementPageSchema,
+  stockImportResultSchema,
   stockMovementSchema,
 } from '../api/schemas';
 import type { StockRepo } from './StockRepo';
@@ -37,6 +38,17 @@ export class HttpStockRepo implements StockRepo {
     return this.#client.postWithMessage(stockEndpoints.adjust(productId), {
       schema: stockMovementSchema,
       body: stockAdjustRequestSchema.parse(request),
+    });
+  }
+
+  importStock(file: File, save: boolean) {
+    const form = new FormData();
+    form.append('file', file);
+    if (save) form.append('dry_run', '0');
+    return this.#client.postWithMessage(stockEndpoints.import, {
+      schema: stockImportResultSchema,
+      params: { type: 'stock' },
+      body: form,
     });
   }
 }
