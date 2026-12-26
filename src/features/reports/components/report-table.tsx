@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatPercent } from '@/core/money';
 import { MoneyStack } from '@/core/ui/money-stack';
+import { SignedMoneyStack } from '@/core/ui/signed-money';
 import type { ReportRow } from '../api/schemas';
 import { reportsCopy } from '../copy';
 
@@ -16,14 +17,24 @@ export interface ReportTableRow {
 const th = 'py-2 pe-4 text-start font-medium';
 const td = 'py-3 pe-4 align-top';
 
-function Cells({ row }: { row: ReportRow }) {
+function Cells({ row, priceSplit }: { row: ReportRow; priceSplit: boolean }) {
   return (
     <>
       <td className={`${td} tabular-nums`}>{row.invoices_count}</td>
       <td className={`${td} tabular-nums`}>{row.units_sold}</td>
+      {priceSplit && (
+        <td className={td}>
+          <MoneyStack value={row.list_revenue} />
+        </td>
+      )}
       <td className={td}>
         <MoneyStack value={row.revenue} />
       </td>
+      {priceSplit && (
+        <td className={td}>
+          <SignedMoneyStack value={row.profit.from_price_adjustments} />
+        </td>
+      )}
       <td className={td}>
         <MoneyStack value={row.cost} />
       </td>
@@ -53,15 +64,28 @@ export function ReportTable({
   nameHeader,
   rows,
   total,
+  priceSplit = false,
 }: {
   caption: string;
   nameHeader: string;
   rows: readonly ReportTableRow[];
   /** The server's total for the whole period (`/reports/dashboard` → `period`). */
   total?: ReportRow | undefined;
+  /**
+   * v14 split: list-price sales, invoice-price sales and the difference as the server sends it
+   * (`profit.from_price_adjustments`). Shown on the sales and workers reports.
+   */
+  priceSplit?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
+    // Focusable so the table can be scrolled sideways with the keyboard at 1024 px (axe
+    // scrollable-region-focusable); named after the table.
+    <div
+      className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      role="region"
+      aria-label={caption}
+      tabIndex={0}
+    >
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -75,9 +99,19 @@ export function ReportTable({
             <th scope="col" className={th}>
               {copy.units}
             </th>
+            {priceSplit && (
+              <th scope="col" className={th}>
+                {copy.listRevenue}
+              </th>
+            )}
             <th scope="col" className={th}>
-              {copy.revenue}
+              {priceSplit ? copy.invoiceRevenue : copy.revenue}
             </th>
+            {priceSplit && (
+              <th scope="col" className={th}>
+                {copy.difference}
+              </th>
+            )}
             <th scope="col" className={th}>
               {copy.cost}
             </th>
@@ -95,7 +129,7 @@ export function ReportTable({
               <th scope="row" className={`${td} text-start font-semibold text-ink`}>
                 {item.name}
               </th>
-              <Cells row={item.row} />
+              <Cells row={item.row} priceSplit={priceSplit} />
             </tr>
           ))}
         </tbody>
@@ -108,7 +142,7 @@ export function ReportTable({
                   <span className="text-sm font-normal text-muted">{copy.totalHint}</span>
                 </span>
               </th>
-              <Cells row={total} />
+              <Cells row={total} priceSplit={priceSplit} />
             </tr>
           </tfoot>
         )}

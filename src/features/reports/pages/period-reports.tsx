@@ -89,6 +89,7 @@ function SalesReport({ range }: { range: DateRange }) {
               row,
             }))}
             total={totals.data?.period}
+            priceSplit
           />
         )}
       </ReportState>
@@ -120,6 +121,7 @@ function SellersReport({ range }: { range: DateRange }) {
               row,
             }))}
             total={totals.data?.period}
+            priceSplit
           />
         )}
       </ReportState>

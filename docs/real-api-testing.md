@@ -307,3 +307,12 @@ Still missing in v14 (backend requests sent): `share_percent` on each `/reports/
 2. Login: the blue SAHLI mark above the form; the dark panel shows the white mark with "ساحلي".
 3. Sidebar: the white SAHLI mark with "ساحلي" and "لوحة التحكم".
 4. On the deployed site, the console shows no CSP error for the icons, the manifest or the logos.
+
+## List price vs invoice price
+
+Every figure is read from `GET /reports/dashboard`, `/reports/sales-series` or `/reports/sellers`. The UI does no arithmetic: the difference is `profit.from_price_adjustments` as sent.
+
+1. Overview → "السعر الأساسي وسعر الفاتورة": two tiles, "اليوم" (`today`) and "هذا الشهر" (`period`). Each shows "المبيعات بالسعر الأساسي" (`list_revenue`), "المبيعات بسعر الفاتورة" (`revenue`) and "فرق تعديل الأسعار" (`profit.from_price_adjustments`). The difference is green with "+" when positive, red when negative, and grey at zero. It should equal `revenue − list_revenue` in the response.
+2. Overview → "صافي ربح الشهر": below the margin it shows "ربح السعر الأساسي" (`from_list_prices`), "ربح/خسارة تعديل الأسعار" (`from_price_adjustments`, coloured the same way) and "إجمالي الربح" (`total`), in USD.
+3. `/reports` (sales) and `/reports/sellers`: the columns read "المبيعات بالسعر الأساسي", "المبيعات بسعر الفاتورة" and "فرق تعديل الأسعار", followed by التكلفة, الربح and الهامش. The footer uses the `/reports/dashboard` period. The other report tabs keep the single "المبيعات" column.
+4. If `/reports/dashboard` fails, only the KPI row shows the error and "إعادة المحاولة". The split card hides until the retry succeeds.

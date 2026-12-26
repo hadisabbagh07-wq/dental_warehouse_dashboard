@@ -84,6 +84,11 @@ export default tseslint.config(
   {
     files: ['src/**/*.tsx'],
     extends: [reactRefresh.configs.vite, jsxA11y.flatConfigs.strict],
+    rules: {
+      // A wide table scrolls sideways at 1024 px; its named region must take keyboard focus
+      // (axe scrollable-region-focusable), so `tabIndex` is allowed on role="region" too.
+      'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: [], roles: ['tabpanel', 'region'] }],
+    },
   },
   {
     // The fake backend may compute (bigint minor units), which needs Number/unary +/parseInt for
