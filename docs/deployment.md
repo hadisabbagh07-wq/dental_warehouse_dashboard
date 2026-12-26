@@ -58,6 +58,8 @@ Generated from `scripts/lib/headers-rules.mjs` (tested in `tests/scripts/headers
 
 If product images turn out to be served from another host (storage bucket), add that origin to `img-src`.
 
+Branding (SAHLI): `favicon.svg`, the PNG icons and `manifest.webmanifest` live in `public/` and are served from the page origin (`img-src 'self'`; the manifest falls under `default-src 'self'`). The two logo marks are small SVGs that Vite inlines as `data:` URIs, which `img-src` already allows. No CSP change is needed.
+
 ## Go-live (first run, read-only first)
 
 1. Saleh OKs → create the `dental-admin` project in Cloudflare, add the secrets and variables, set

@@ -1,7 +1,9 @@
 /** Shared Arabic copy. Feature-specific copy lives in each feature's copy.ts. */
 export const ar = {
   app: {
-    title: 'مستودع الأسنان',
+    title: 'ساحلي',
+    /** The logo's alt text. */
+    logoAlt: 'ساحلي',
     subtitle: 'لوحة التحكم',
     comingSoon: 'هذه الصفحة قيد الإنشاء',
     comingSoonHint: 'الصفحات تُضاف تباعاً حسب خطة العمل.',

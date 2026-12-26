@@ -300,3 +300,10 @@ Check on the real API:
 5. If debt aging or price edits fail, the rest of the card still shows (price edits show "—").
 
 Still missing in v14 (backend requests sent): `share_percent` on each `/reports/debt-aging` bucket (for the bar), and `exchange_rate.change_30d` on `/reports/dashboard` (rate change stays fake-only).
+
+## Branding: ساحلي (SAHLI)
+
+1. The browser tab says "ساحلي — لوحة التحكم" on the login page and "<page> · ساحلي" on inner pages, with the SAHLI favicon.
+2. Login: the blue SAHLI mark above the form; the dark panel shows the white mark with "ساحلي".
+3. Sidebar: the white SAHLI mark with "ساحلي" and "لوحة التحكم".
+4. On the deployed site, the console shows no CSP error for the icons, the manifest or the logos.
