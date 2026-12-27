@@ -2,7 +2,6 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useFieldArray, type UseFormReturn, useWatch } from 'react-hook-form';
 import { isApiError } from '@/core/api';
-import { formatSyp, formatUsd } from '@/core/money';
 import { ar } from '@/core/i18n/ar';
 import { Button } from '@/core/ui/button';
 import { Card, CardHeader } from '@/core/ui/card';
@@ -11,7 +10,6 @@ import { SelectField } from '@/core/ui/select-field';
 import { Skeleton } from '@/core/ui/skeleton';
 import { ErrorState } from '@/core/ui/states';
 import { useUnits } from '@/features/units/hooks/use-units';
-import type { Product } from '../api/schemas';
 import { productsCopy } from '../copy';
 import {
   emptyUnitRow,
@@ -29,20 +27,18 @@ const numberInput = {
 } as const;
 
 /**
- * Proposed v15 (fake-only): the product form's "الوحدات" section. The base unit, then up to 2 more
- * units with their factor, prices, barcode and max discounts. Suggested prices come from the
- * server (Saleh, 27 Dec) and are shown as a hint only: nothing is computed here.
+ * v15 §7: the product form's "الوحدات" section. The base unit, then up to 2 more
+ * units with their factor, prices, barcode and max discounts (v15 §7). v15 has no suggested
+ * prices, so a new unit's price boxes start empty (Saleh, 27 Dec: no maths in the UI).
  */
 export function ProductUnitsSection({
   form,
   names,
   currency,
-  product,
 }: {
   form: UseFormReturn<ProductFormInput, unknown, ProductFormOutput>;
   names: { first: string; second: string };
   currency: 'usd' | 'syp';
-  product: Product | undefined;
 }) {
   const units = useUnits();
   const rows = useFieldArray({ control: form.control, name: 'units' });
@@ -63,17 +59,6 @@ export function ProductUnitsSection({
       })),
   ];
   const baseName = nameOf(baseId);
-  const suggestion = (unitId: string, tier: 'first' | 'second') => {
-    const unit = product?.units.find((u) => !u.is_base && String(u.unit_id) === unitId);
-    const pair = unit?.suggested_prices?.[tier];
-    if (!pair) return undefined;
-    return (
-      <>
-        {copy.suggested}{' '}
-        {currency === 'usd' ? <bdi dir="ltr">{formatUsd(pair.usd)}</bdi> : <bdi>{formatSyp(pair.syp)}</bdi>}
-      </>
-    );
-  };
 
   if (!open) {
     return (
@@ -174,14 +159,14 @@ export function ProductUnitsSection({
                 </div>
                 <TextField
                   label={tierLabel(names.first)}
-                  hint={suggestion(row?.unit_id ?? '', 'first') ?? copy.emptyPrice}
+                  hint={copy.emptyPrice}
                   {...numberInput}
                   error={rowErrors?.first_price?.message}
                   {...form.register(`units.${index}.first_price`)}
                 />
                 <TextField
                   label={tierLabel(names.second)}
-                  hint={suggestion(row?.unit_id ?? '', 'second') ?? copy.emptyPrice}
+                  hint={copy.emptyPrice}
                   {...numberInput}
                   error={rowErrors?.second_price?.message}
                   {...form.register(`units.${index}.second_price`)}
@@ -195,12 +180,14 @@ export function ProductUnitsSection({
                 />
                 <TextField
                   label={copy.maxDiscount(names.first, unitName)}
+                  hint={copy.discountHint}
                   {...numberInput}
                   error={rowErrors?.first_max_discount_percent?.message}
                   {...form.register(`units.${index}.first_max_discount_percent`)}
                 />
                 <TextField
                   label={copy.maxDiscount(names.second, unitName)}
+                  hint={copy.discountHint}
                   {...numberInput}
                   error={rowErrors?.second_max_discount_percent?.message}
                   {...form.register(`units.${index}.second_max_discount_percent`)}

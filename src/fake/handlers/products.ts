@@ -518,7 +518,7 @@ export const productsHandlers: HttpHandler[] = [
     const form = await request.formData();
     const valid = validate(formFields(form), null);
     if (valid instanceof Response) return valid;
-    // Proposed v15 units (BF-50).
+    // v15 §7 units.
     const rows = unitRowsFromForm(form);
     const read =
       rows === undefined
@@ -604,7 +604,7 @@ export const productsHandlers: HttpHandler[] = [
     const product = productsDb.find(idOf(params));
     if (!product) return fail(404, 'product_not_found', NOT_FOUND);
     const body: unknown = await request.json();
-    // Proposed v15 units (BF-50): the whole list, prices in price_currency (or the product's own).
+    // v15 §7 units: the whole list, prices in price_currency (or the product's own).
     if (typeof body === 'object' && body !== null && 'units' in body) {
       const sent = (body as { price_currency?: unknown }).price_currency;
       const currency =

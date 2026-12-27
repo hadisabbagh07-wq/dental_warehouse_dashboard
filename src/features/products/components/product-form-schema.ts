@@ -39,7 +39,7 @@ export function unknownFields(product: Product | undefined): OptionalField[] {
   if (knownPrice(product, 'second') === null) fields.push('second_price');
   return fields;
 }
-/** Proposed v15 units: an extra unit holds 2 or more base units (checked as text, no maths). */
+/** v15 units: an extra unit holds 2 or more base units (checked as text, no maths). */
 const FACTOR = /^([2-9]|[1-9]\d{1,5})$/;
 const unitRow = z.object({
   unit_id: z.string().min(1, copy.units.chooseUnit),
@@ -104,7 +104,7 @@ export function productFormSchema(
       initial_stock: whole,
       min_stock_alert: whole,
       is_active: z.boolean(),
-      /** Proposed v15 (fake-only): '' = the product has no units. */
+      /** v15: an empty base unit = the product has no units. */
       base_unit_id: z.string(),
       units: z.array(unitRow).max(MAX_EXTRA_UNITS),
     })
@@ -112,7 +112,16 @@ export function productFormSchema(
       if (values.units.length > 0 && values.base_unit_id === '')
         ctx.addIssue({ code: 'custom', path: ['base_unit_id'], message: copy.units.chooseBase });
       const seen = new Set([values.base_unit_id]);
+      const factors = new Set<string>();
       values.units.forEach((row, index) => {
+        // v15: two units can't share a factor (compared as typed text, no maths).
+        if (row.factor !== '' && factors.has(row.factor))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['units', index, 'factor'],
+            message: copy.units.duplicateFactor,
+          });
+        factors.add(row.factor);
         if (row.unit_id === '') return;
         if (seen.has(row.unit_id))
           ctx.addIssue({ code: 'custom', path: ['units', index, 'unit_id'], message: copy.units.duplicate });
@@ -174,7 +183,7 @@ export function productToForm(product: Product, currency = product.price_currenc
   };
 }
 
-/** Proposed v15: the product's units as the server sent them, prices in `currency`, unchanged. */
+/** v15 §7: the product's units as the server sent them, prices in `currency`, unchanged. */
 function unitsToForm(
   product: Product,
   currency: 'usd' | 'syp',
@@ -197,7 +206,7 @@ function unitsToForm(
   };
 }
 
-/** Proposed v15: form units → request `units` (the whole list; [] = no units). */
+/** v15 §7: form units → request `units` (the whole list; [] = no units). */
 function unitsRequest(values: Pick<ProductFormOutput, 'base_unit_id' | 'units'>): ProductUnitRequest[] {
   if (values.base_unit_id === '') return [];
   return [
@@ -206,9 +215,10 @@ function unitsRequest(values: Pick<ProductFormOutput, 'base_unit_id' | 'units'>)
       unit_id: Number.parseInt(row.unit_id, 10),
       factor: Number.parseInt(row.factor, 10),
       is_base: false,
-      first_price: row.first_price,
-      second_price: row.second_price,
-      barcode: row.barcode,
+      // v15: a price left out keeps the server's; an empty box is never sent as "".
+      ...(row.first_price === '' ? {} : { first_price: row.first_price }),
+      ...(row.second_price === '' ? {} : { second_price: row.second_price }),
+      barcode: row.barcode === '' ? null : row.barcode,
       first_max_discount_percent:
         row.first_max_discount_percent === '' ? null : row.first_max_discount_percent,
       second_max_discount_percent:
@@ -268,7 +278,7 @@ export function formToPatch(values: ProductFormOutput, product: Product): Produc
   if (changed('min_stock_alert'))
     patch.min_stock_alert = values.min_stock_alert === '' ? '0' : values.min_stock_alert;
   if (values.is_active !== product.is_active) patch.is_active = values.is_active;
-  // Proposed v15: the whole unit list when anything in it changed (its prices in price_currency).
+  // v15: the whole unit list when anything in it changed (its prices in price_currency).
   const units = unitsRequest(values);
   if (JSON.stringify(units) !== JSON.stringify(unitsRequest(unitsToForm(product, values.price_currency)))) {
     patch.units = units;

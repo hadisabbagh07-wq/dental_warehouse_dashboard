@@ -32,7 +32,7 @@ async function fillNewProduct(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('سعر التكلفة ($)'), '9.1234');
 }
 
-describe('Product form units (proposed v15, fake-only)', () => {
+describe('Product form units (v15 §7; hidden on the real API until Railway serves v15)', () => {
   it('has no units section on the real API and sends no units', async () => {
     let form: FormData | undefined;
     server.use(
@@ -84,7 +84,6 @@ describe('Product form units (proposed v15, fake-only)', () => {
       'units[1][factor]': '10',
       'units[1][is_base]': '0',
       'units[1][first_price]': '120',
-      'units[1][second_price]': '',
       'units[1][barcode]': '629100',
       'units[1][first_max_discount_percent]': '',
       'units[1][second_max_discount_percent]': '5',
@@ -95,7 +94,7 @@ describe('Product form units (proposed v15, fake-only)', () => {
     ]);
   });
 
-  it('checks the units before sending: base unit, a repeated unit, a factor of 2 or more', async () => {
+  it('checks the units before sending: base unit, a repeated unit or factor, a factor of 2 or more', async () => {
     capabilities.units = true;
     const user = userEvent.setup();
     renderAsSuperAdmin('/products/new');
@@ -114,11 +113,17 @@ describe('Product form units (proposed v15, fake-only)', () => {
     expect(await within(first).findByText(units.duplicate)).toBeVisible();
     expect(within(first).getByText(units.invalidFactor)).toBeVisible();
     expect(within(second).getByText(units.chooseUnit)).toBeVisible();
+    const firstFactor = within(first).getByLabelText(units.factor('قطعة'));
+    await user.clear(firstFactor);
+    await user.type(firstFactor, '10');
+    await user.type(within(second).getByLabelText(units.factor('قطعة')), '10');
+    await user.click(save());
+    expect(await within(second).findByText(units.duplicateFactor)).toBeVisible();
     await user.click(within(second).getByRole('button', { name: units.removeUnnamed }));
     expect(screen.queryByRole('group', { name: units.extra(2) })).not.toBeInTheDocument();
   });
 
-  it('edits: prefilled from the server with its suggested price as a hint, PATCHes the whole list', async () => {
+  it('edits: prefilled from the server, PATCHes the whole list (empty prices left out)', async () => {
     capabilities.units = true;
     let body: unknown;
     server.use(
@@ -133,7 +138,8 @@ describe('Product form units (proposed v15, fake-only)', () => {
     const box = screen.getByRole('group', { name: units.extra(1) });
     const price = within(box).getByLabelText('صيدلي، علبة ($)');
     expect(price).toHaveValue('11.50');
-    expect(price).toHaveAccessibleDescription(/^المقترح من الخادم: \$/);
+    // v15 has no suggested prices: the hint only says what an empty box means.
+    expect(price).toHaveAccessibleDescription(units.emptyPrice);
     const carton = screen.getByRole('group', { name: units.extra(2) });
     // A price the server doesn't know starts empty.
     expect(within(carton).getByLabelText('عموم، كرتونة ($)')).toHaveValue('');
@@ -162,8 +168,7 @@ describe('Product form units (proposed v15, fake-only)', () => {
           factor: 500,
           is_base: false,
           first_price: '550.00',
-          second_price: '',
-          barcode: '',
+          barcode: null,
           first_max_discount_percent: null,
           second_max_discount_percent: null,
         },

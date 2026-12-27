@@ -1,3 +1,4 @@
+import { COST_PRICE_NAME } from '@/core/pricing';
 import { Card, CardHeader } from '@/core/ui/card';
 import { Money } from '@/core/ui/money';
 import type { Product, ProductUnit } from '../api/schemas';
@@ -6,11 +7,12 @@ import { productsCopy } from '../copy';
 const copy = productsCopy.unitsCard;
 const th = 'py-2 pe-4 text-start font-medium';
 
-function Price({ unit, tier }: { unit: ProductUnit; tier: 'first' | 'second' }) {
-  if (unit.missing_prices.includes(tier)) {
+function Price({ unit, tier }: { unit: ProductUnit; tier: 'first' | 'second' | 'cost' }) {
+  if (tier !== 'cost' && unit.missing_prices.includes(tier)) {
     return <span className="font-semibold text-warning-text">{productsCopy.unknownPrice}</span>;
   }
   const pair = unit.prices[tier];
+  if (!pair) return <span className="text-muted">{copy.none}</span>;
   return (
     <span className="flex flex-col">
       <Money value={pair.usd} currency="usd" className="font-semibold text-ink" />
@@ -19,7 +21,7 @@ function Price({ unit, tier }: { unit: ProductUnit; tier: 'first' | 'second' }) 
   );
 }
 
-/** Proposed v15 (fake-only): the product's units as the server sent them. Display only. */
+/** v15 §7: the product's units as the server sent them. Display only. */
 export function ProductUnitsCard({
   product,
   names,
@@ -49,6 +51,9 @@ export function ProductUnitsCard({
               {names.second}
             </th>
             <th scope="col" className={th}>
+              {COST_PRICE_NAME}
+            </th>
+            <th scope="col" className={th}>
               {copy.barcode}
             </th>
             <th scope="col" className="py-2 text-start font-medium">
@@ -71,6 +76,9 @@ export function ProductUnitsCard({
               <td className="py-3 pe-4">
                 <Price unit={unit} tier="second" />
               </td>
+              <td className="py-3 pe-4">
+                <Price unit={unit} tier="cost" />
+              </td>
               <td className="py-3 pe-4 text-ink">
                 {unit.barcode === null ? (
                   <span className="text-muted">{copy.none}</span>
@@ -79,7 +87,13 @@ export function ProductUnitsCard({
                 )}
               </td>
               <td className="py-3 text-ink tabular-nums">
-                {copy.discounts(names, unit.first_max_discount_percent, unit.second_max_discount_percent)}
+                {unit.is_base
+                  ? copy.discounts(names, unit.first_max_discount_percent, unit.second_max_discount_percent)
+                  : copy.unitDiscounts(
+                      names,
+                      unit.first_max_discount_percent,
+                      unit.second_max_discount_percent,
+                    )}
               </td>
             </tr>
           ))}

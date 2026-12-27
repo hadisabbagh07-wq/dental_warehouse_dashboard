@@ -53,7 +53,7 @@ const SERVER_FIELDS: Record<string, FieldPath<ProductFormInput>> = {
 };
 
 /**
- * Proposed v15: `units.N.field` errors (N counts the base unit first) → the form's extra-unit rows.
+ * v15: `units.N.field` errors (N counts the base unit first) → the form's extra-unit rows.
  * The base unit row's errors go to the base unit select.
  */
 const UNIT_FIELDS = [
@@ -359,9 +359,7 @@ export function ProductForm(props: ProductFormProps) {
           </div>
         </Card>
 
-        {capabilities.units && (
-          <ProductUnitsSection form={form} names={names} currency={currency} product={product} />
-        )}
+        {capabilities.units && <ProductUnitsSection form={form} names={names} currency={currency} />}
 
         <Card className="desktop:col-span-2">
           <CardHeader title={copy.imageSection} />

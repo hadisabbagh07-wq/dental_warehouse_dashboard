@@ -157,9 +157,10 @@ const typedDecimal = z.string().regex(/^\d{1,9}(\.\d{1,4})?$/);
 const typedWhole = z.string().regex(/^\d{1,9}$/);
 
 /**
- * Proposed v15 (BF-50, fake-only): a product's units in the request. The whole list is sent
+ * v15 §7: a product's units in the request. The whole list is sent
  * (replace); `[]` removes every unit. The base unit (factor 1) carries no prices of its own: it
- * uses the product's. Extra units' prices are typed in `price_currency`; empty = not known yet.
+ * uses the product's. Extra units' prices are typed in `price_currency`; a price left out keeps the
+ * server's. A `null` percent = the product's own; `null` barcode = none.
  */
 export const productUnitRequestSchema = z.object({
   unit_id: z.number().int().positive(),
@@ -167,7 +168,7 @@ export const productUnitRequestSchema = z.object({
   is_base: z.boolean(),
   first_price: z.string().optional(),
   second_price: z.string().optional(),
-  barcode: z.string().optional(),
+  barcode: z.string().nullable().optional(),
   first_max_discount_percent: z.string().nullable().optional(),
   second_max_discount_percent: z.string().nullable().optional(),
 });
@@ -190,7 +191,7 @@ export const productRequestSchema = z.object({
   initial_stock: typedWhole.optional(),
   /** Edit only. */
   is_active: z.boolean().optional(),
-  /** Proposed v15 (fake-only): sent only when the product has units. */
+  /** v15 §7: sent only when the product has units (create) or they changed (edit). */
   units: productUnitsRequestSchema.optional(),
 });
 

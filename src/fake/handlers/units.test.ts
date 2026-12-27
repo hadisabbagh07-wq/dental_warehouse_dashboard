@@ -113,4 +113,29 @@ describe('fake units API (proposed v15)', () => {
     await call('PATCH', '/products/2', { units: [], name: '' });
     expect(productsDb.find(2)?.units).toHaveLength(3);
   });
+
+  it('v15: refuses a repeated factor, and keeps a unit price that was left out', async () => {
+    const repeated = await call('PATCH', '/products/2', {
+      units: [
+        { unit_id: 4, factor: 1, is_base: true },
+        { unit_id: 2, factor: 10, is_base: false },
+        { unit_id: 3, factor: 10, is_base: false },
+      ],
+    });
+    expect(repeated?.status).toBe(422);
+    const kept = productSchema.parse(
+      (
+        await json(
+          await call('PATCH', '/products/2', {
+            units: [
+              { unit_id: 4, factor: 1, is_base: true },
+              { unit_id: 2, factor: 10, is_base: false, second_price: '15' },
+            ],
+          }),
+        )
+      ).data,
+    );
+    expect(kept.units[1]?.prices.first.usd).toBe('11.50');
+    expect(kept.units[1]?.prices.second.usd).toBe('15.00');
+  });
 });

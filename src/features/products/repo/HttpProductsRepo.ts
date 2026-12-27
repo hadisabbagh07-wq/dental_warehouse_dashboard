@@ -53,7 +53,7 @@ function toFormData(
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) continue;
     if (Array.isArray(value)) {
-      // Laravel's nested array fields: units[0][unit_id]=4 (proposed v15 units).
+      // Laravel's nested array fields: units[0][unit_id]=4 (v15 units).
       value.forEach((row: Record<string, FormValue>, index) => {
         for (const [field, cell] of Object.entries(row)) {
           if (cell !== undefined) form.append(`${key}[${String(index)}][${field}]`, text(cell));

@@ -40,11 +40,8 @@ test.describe('units of measure (v15)', () => {
   });
 });
 
-test.describe('product units (proposed v15, fake-only)', () => {
-  test('product form: units with server-suggested prices; product page units table', async ({
-    page,
-    consoleErrors,
-  }) => {
+test.describe('product units (v15)', () => {
+  test('product form units; product page units table', async ({ page, consoleErrors }) => {
     await signIn(page);
     await page.goto('/products/2/edit');
     await expect(page.getByRole('group', { name: 'وحدة إضافية 1' })).toBeVisible();

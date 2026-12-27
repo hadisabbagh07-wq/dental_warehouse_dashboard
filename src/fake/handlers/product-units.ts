@@ -3,7 +3,7 @@ import { unitsDb } from '../db/units';
 import { FAKE_RATE, minorHalfUp, sypToUsdCents, toAmount } from '../money';
 
 /**
- * Proposed v15 (BF-50): reads and checks a product's `units` from a request, the whole list
+ * v15 §7: reads and checks a product's `units` from a request, the whole list
  * (replace). Rows come as JSON (PATCH) or as Laravel multipart fields `units[0][unit_id]` (POST).
  * Errors use Laravel keys (`units.1.factor`); index 0 is the base unit.
  */
@@ -43,6 +43,7 @@ export function readUnits(
   if (bases.length !== 1 || !truthy(list[0]?.['is_base']))
     errors['units.0.unit_id'] = ['اختر وحدة أساسية واحدة.'];
   const seen = new Set<number>();
+  const factors = new Set<number>();
   let nextId = Math.max(0, ...(existing?.units ?? []).map((u) => u.id)) + 1;
   if (nextId === 1) nextId = (existing?.id ?? 900) * 100 + 1;
   const units = list.map((row, index): FakeProductUnit => {
@@ -58,8 +59,12 @@ export function readUnits(
     const factor = isBase ? 1 : Number.parseInt(text(row['factor']), 10);
     if (!isBase && (!/^\d{1,6}$/.test(text(row['factor'])) || factor < 2))
       errors[at('factor')] = ['المعامل عدد صحيح من 2 فأكثر.'];
+    else if (!isBase && factors.has(factor)) errors[at('factor')] = ['لا يتكرر المعامل بين الوحدات.'];
+    factors.add(factor);
     if (isBase) return { id: old?.id ?? nextId++, unit_id: unitId, factor: 1, is_base: true };
-    const price = (field: string) => {
+    // v15: a field left out keeps the unit's old value; a new unit's missing price is unknown ('0').
+    const price = (field: string, tier: 'first' | 'second') => {
+      if (!(field in row)) return old?.prices?.[tier] ?? '0';
       const value = text(row[field]);
       if (value === '') return '0'; // not known yet
       if (!PRICE.test(value)) {
@@ -81,7 +86,7 @@ export function readUnits(
       unit_id: unitId,
       factor,
       is_base: false,
-      prices: { first: price('first_price'), second: price('second_price') },
+      prices: { first: price('first_price', 'first'), second: price('second_price', 'second') },
       barcode: barcode === '' ? null : barcode,
       max_discount: {
         first: percent('first_max_discount_percent'),
