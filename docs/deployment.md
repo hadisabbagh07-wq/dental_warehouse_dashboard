@@ -29,7 +29,7 @@ The deploy job (`.github/workflows/ci.yml`, job `deploy`):
 | same (optional)                                                 | `PROD_IMAGE_ORIGINS`    | only if product photos move to another host, e.g. `https://cdn.example.com` |
 | GitHub → Settings → Environments → `production` → Secrets       | `CLOUDFLARE_API_TOKEN`  | API token with **Account → Cloudflare Pages → Edit** only                   |
 | same                                                            | `CLOUDFLARE_ACCOUNT_ID` | the Cloudflare account id                                                   |
-| Cloudflare → Workers & Pages                                    | project `dental-admin`  | "Direct Upload" project (no Git connection: CI uploads)                     |
+| Cloudflare → Workers & Pages                                    | project `dental-admin`  | "Direct Upload" project, created by the first CI deploy (no Git connection) |
 
 Per environment:
 
@@ -84,15 +84,17 @@ the server's "بيانات الدخول غير صحيحة." (`401 invalid_creden
 
 ## Go-live, click by click (Saleh)
 
-### A. Cloudflare: create the project (once)
+### A. Cloudflare: the project and the account ID
 
 1. Sign in at <https://dash.cloudflare.com>.
-2. Left menu → **Workers & Pages** → **Create application** → **Pages** tab → **Get started** under
-   **Drag and drop your files** (Direct Upload, not "Connect to Git").
-3. Project name: **`dental-admin`** (exactly, it gives `https://dental-admin.pages.dev`). If Cloudflare
-   gives a different address (name taken), stop: the CORS origin and these docs must change first.
-4. Drag in any folder with a placeholder `index.html` (the first CI deploy replaces it) → **Deploy site**.
-5. Account ID: on the **Workers & Pages** overview page it is shown on the right as **Account ID**
+2. Do not create the project by hand. The dashboard's "Upload your static files" makes a **Worker**
+   (`*.workers.dev`), not a Pages project (27 Dec). The first CI deploy creates the Direct Upload Pages
+   project itself (`wrangler pages project create dental-admin --production-branch=main`) when it is
+   missing, and skips that step when it exists.
+3. Before uploading, the deploy job reads the project and stops with an error if its address is not
+   exactly `dental-admin.pages.dev` (name taken) or its production branch is not `main`. Then the CORS
+   origin and these docs must change first.
+4. Account ID: on the **Workers & Pages** overview page it is shown on the right as **Account ID**
    (or: account name menu → **Copy account ID**). Copy it.
 
 ### B. Cloudflare: API token for CI
