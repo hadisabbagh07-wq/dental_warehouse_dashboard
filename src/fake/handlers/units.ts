@@ -1,24 +1,16 @@
 import { http, type HttpHandler } from 'msw';
-import { productsDb } from '../db/products';
 import { type FakeUnit, unitsDb } from '../db/units';
 import { authDb } from '../db/users';
 import { API, bearerToken, fail, ok } from './envelope';
 import { requireUser } from './session';
 
-/**
- * Proposed v15 units (Saleh 2026-12-27), fake-only: `GET /units` (all roles), `POST`/`PATCH`
- * (super admin) and our proposed `DELETE` (refused while a product uses the unit).
- */
+/** v15 units (§7): `GET /units` (all roles), `POST` / `PATCH` (super admin). No delete in v15. */
 const NOT_FOUND = 'الوحدة غير موجودة.';
 const NAME_TAKEN = 'اسم الوحدة مستخدم من قبل.';
 const NAME_REQUIRED = 'اسم الوحدة مطلوب.';
-const IN_USE = 'لا يمكن حذف وحدة مستخدمة في منتجات. أوقفها بدل حذفها.';
 const FORBIDDEN = 'هذا الإجراء للمدير العام فقط.';
 
-const productsUsing = (unitId: number) =>
-  productsDb.all().filter((p) => (p.units ?? []).some((u) => u.unit_id === unitId)).length;
-
-const unitJson = (unit: FakeUnit) => ({ ...unit, products_count: productsUsing(unit.id) });
+const unitJson = (unit: FakeUnit) => ({ ...unit });
 
 function superAdminOnly(request: Request) {
   const denied = requireUser(request);
@@ -71,15 +63,5 @@ export const unitsHandlers: HttpHandler[] = [
       ...(read.isActive !== undefined ? { is_active: read.isActive } : {}),
     });
     return unit ? ok(unitJson(unit), 'تم التعديل بنجاح.') : fail(404, 'not_found', NOT_FOUND);
-  }),
-
-  http.delete(`${API}/units/:id`, ({ request, params }) => {
-    const denied = superAdminOnly(request);
-    if (denied) return denied;
-    const id = Number(params['id']);
-    if (!unitsDb.find(id)) return fail(404, 'not_found', NOT_FOUND);
-    if (productsUsing(id) > 0) return fail(422, 'unit_in_use', IN_USE, { unit: [IN_USE] });
-    unitsDb.remove(id);
-    return ok(null, 'تم الحذف بنجاح.');
   }),
 ];

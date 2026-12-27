@@ -40,7 +40,7 @@ export interface FakeProduct {
   /** v14: max discount percents as typed (0–100), null = no limit. */
   max_discount?: { first: string | null; second: string | null };
   /**
-   * Proposed v15 units (packaging). The base unit (factor 1) uses the product's own prices,
+   * v15 units (packaging). The base unit (factor 1) uses the product's own prices,
    * barcode and max discount; the others carry their own. Undefined or empty = no units.
    */
   units?: FakeProductUnit[];

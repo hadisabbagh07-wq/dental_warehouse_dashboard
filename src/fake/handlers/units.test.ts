@@ -45,16 +45,13 @@ describe('fake units API (proposed v15)', () => {
     expect((await call('POST', '/units', { name: 'كيس' }))?.status).toBe(201);
   });
 
-  it('refuses an empty or taken name and deleting a used unit', async () => {
+  it('refuses an empty or taken name; there is no delete (v15)', async () => {
     expect((await call('POST', '/units', { name: '  ' }))?.status).toBe(422);
     expect((await call('POST', '/units', { name: 'علبة' }))?.status).toBe(422);
-    const refused = await call('DELETE', '/units/2');
-    expect(refused?.status).toBe(422);
-    expect((await json(refused)).data).toMatchObject({ error_code: 'unit_in_use' });
-    expect((await call('DELETE', '/units/6'))?.status).toBe(200);
+    expect(await call('DELETE', '/units/6')).toBeUndefined();
   });
 
-  it('sends product units, server-suggested prices and the stock breakdown', async () => {
+  it('sends product units (v15 shape, unit cost from the server) and the stock breakdown', async () => {
     const product = productSchema.parse((await json(await call('GET', '/products/2'))).data);
     expect(product.units.map((u) => [u.name, u.factor, u.is_base])).toEqual([
       ['شريط', 1, true],
@@ -65,7 +62,8 @@ describe('fake units API (proposed v15)', () => {
     expect(box?.prices.first.usd).toBe('11.50');
     expect(box?.barcode).toBe('6291000020010');
     expect(product.units[2]?.missing_prices).toEqual(['second']);
-    expect(box?.suggested_prices?.first.usd).not.toBeUndefined();
+    // v15: a unit's cost = the base cost × factor, from the server.
+    expect(box?.prices.cost).toBeDefined();
     expect(product.stock_breakdown).toEqual([
       { name: 'كرتونة', qty: 1 },
       { name: 'علبة', qty: 4 },

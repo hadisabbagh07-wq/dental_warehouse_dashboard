@@ -1,5 +1,5 @@
 /**
- * Fake units of measure (proposed v15, Saleh 2026-12-27). Products point to them by `unit_id`
+ * Fake units of measure (v15 §7). Products point to them by `unit_id`
  * in `FakeProduct.units`; the base unit has factor 1, and stock and cost are in the base unit.
  */
 export interface FakeUnit {

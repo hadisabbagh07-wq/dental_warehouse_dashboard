@@ -35,7 +35,7 @@ export const navItems: readonly NavItem[] = [
   { path: '/debts', label: ar.nav.debts, icon: DollarSign, badge: 'overdue-debts' },
   { path: '/reports', label: ar.nav.reports, icon: ChartColumn },
   { path: '/users', label: ar.nav.users, icon: UserRound },
-  // Saleh, 2026-12-27: Settings → الوحدات (units, proposed v15). Last, after المستخدمون.
+  // Saleh, 2026-12-27: Settings → الوحدات (units, v15). Last, after المستخدمون.
   { path: '/settings', label: ar.nav.settings, icon: Settings, capability: 'units' },
 ];
 

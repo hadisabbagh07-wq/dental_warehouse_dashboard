@@ -9,17 +9,15 @@ async function settle(page: Page) {
   });
 }
 
-test.describe('units of measure (proposed v15, fake-only)', () => {
-  test('settings → الوحدات: list, a used unit can’t be deleted', async ({ page, consoleErrors }) => {
+test.describe('units of measure (v15)', () => {
+  test('settings → الوحدات: list, no delete (v15)', async ({ page, consoleErrors }) => {
     await signIn(page);
     await page.getByRole('link', { name: 'الإعدادات' }).click();
     await expect(page.getByRole('table', { name: 'الوحدات' })).toBeVisible();
     await settle(page);
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('units-list.png', { fullPage: true });
-    await page.getByRole('button', { name: 'حذف علبة' }).focus();
-    await expect(page.getByRole('tooltip', { name: 'مستخدمة في منتجات: أوقفها بدل حذفها' })).toBeVisible();
-    await expect(page).toHaveScreenshot('units-delete-blocked.png');
+    await expect(page.getByRole('button', { name: /^حذف/ })).toHaveCount(0);
     expect(consoleErrors).toEqual([]);
   });
 

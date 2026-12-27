@@ -42,7 +42,7 @@ export const ar = {
     all: 'الكل',
     none: '—',
   },
-  /** Proposed v15 units (packaging), fake-only until v15 ships. */
+  /** v15 units (packaging); hidden on the real API until Railway serves v15. */
   units: {
     breakdownLabel: 'بالوحدات: ',
     part: (name: string, qty: number) => `${name}: ${String(qty)}`,

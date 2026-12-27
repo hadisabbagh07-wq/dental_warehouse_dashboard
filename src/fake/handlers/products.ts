@@ -50,9 +50,9 @@ const times = (pair: { usd: bigint; syp: bigint }, factor: number) => {
   return { usd, syp: usdToSyp(usd, RATE) };
 };
 
-/** Proposed v15 `Product.units`: the base unit carries the product's own prices and limits. */
+/** v15 `Product.units`: the base unit carries the product's own prices, barcode and limits. */
 function unitsJson(p: FakeProduct) {
-  return (p.units ?? []).map((u) => {
+  return (p.units ?? []).map((u, index) => {
     const name = unitsDb.find(u.unit_id)?.name ?? '';
     if (u.is_base) {
       return {
@@ -61,12 +61,17 @@ function unitsJson(p: FakeProduct) {
         name,
         factor: 1,
         is_base: true,
-        prices: { first: pairJson(priceMinor(p, 'first')), second: pairJson(priceMinor(p, 'second')) },
+        prices: {
+          cost: pairJson(priceMinor(p, 'cost')),
+          first: pairJson(priceMinor(p, 'first')),
+          second: pairJson(priceMinor(p, 'second')),
+        },
         barcode: p.barcode,
         first_max_discount_percent: raw_(p.max_discount?.first),
         second_max_discount_percent: raw_(p.max_discount?.second),
         min_prices: { first: minPrice(p, 'first'), second: minPrice(p, 'second') },
         missing_prices: (['first', 'second'] as const).filter((tier) => unknown(p.prices[tier])),
+        sort_order: 0,
       };
     }
     const prices = u.prices ?? { first: '0', second: '0' };
@@ -77,25 +82,27 @@ function unitsJson(p: FakeProduct) {
       name,
       factor: u.factor,
       is_base: false,
-      prices: { first: pairJson(pair('first')), second: pairJson(pair('second')) },
-      // Proposed (Saleh chose the server for it, 27 Dec): base price × factor, fake server maths.
-      suggested_prices: {
-        first: pairJson(times(priceMinor(p, 'first'), u.factor)),
-        second: pairJson(times(priceMinor(p, 'second'), u.factor)),
+      // v15: a unit's cost = the product's (base) cost × factor, on the server.
+      prices: {
+        cost: pairJson(times(priceMinor(p, 'cost'), u.factor)),
+        first: pairJson(pair('first')),
+        second: pairJson(pair('second')),
       },
       barcode: u.barcode ?? null,
       first_max_discount_percent: raw_(u.max_discount?.first),
       second_max_discount_percent: raw_(u.max_discount?.second),
+      // v15: a unit's null percent = the product's own percent.
       min_prices: {
-        first: minOf(pair('first'), u.max_discount?.first ?? null, false),
-        second: minOf(pair('second'), u.max_discount?.second ?? null, false),
+        first: minOf(pair('first'), u.max_discount?.first ?? p.max_discount?.first ?? null, false),
+        second: minOf(pair('second'), u.max_discount?.second ?? p.max_discount?.second ?? null, false),
       },
       missing_prices: (['first', 'second'] as const).filter((tier) => unknown(prices[tier])),
+      sort_order: index,
     };
   });
 }
 
-/** Proposed v15 `stock_breakdown`: the base quantity in the biggest units first (43 → 4 علب + 3 قطع). */
+/** v15 `stock_breakdown`: the base quantity in the biggest units first (43 → 4 علب + 3 قطع). */
 export function stockBreakdown(p: Pick<FakeProduct, 'units' | 'stock_quantity'>) {
   const units = [...(p.units ?? [])].sort((a, b) => b.factor - a.factor);
   if (units.length === 0) return [];

@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { ApiClient } from '@/core/api';
 import { unitEndpoints as paths } from '../api/endpoints';
 import { type UnitRequest, unitListSchema, unitRequestSchema, unitSchema } from '../api/schemas';
@@ -29,9 +28,5 @@ export class HttpUnitsRepo implements UnitsRepo {
       schema: unitSchema,
       body: unitRequestSchema.partial().parse(request),
     });
-  }
-
-  remove(id: number) {
-    return this.#client.deleteWithMessage(paths.one(id), { schema: z.null() });
   }
 }
