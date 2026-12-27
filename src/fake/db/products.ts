@@ -39,7 +39,60 @@ export interface FakeProduct {
   images?: FakeProductImage[];
   /** v14: max discount percents as typed (0–100), null = no limit. */
   max_discount?: { first: string | null; second: string | null };
+  /**
+   * Proposed v15 units (packaging). The base unit (factor 1) uses the product's own prices,
+   * barcode and max discount; the others carry their own. Undefined or empty = no units.
+   */
+  units?: FakeProductUnit[];
 }
+
+export interface FakeProductUnit {
+  id: number;
+  unit_id: number;
+  /** How many base units one of this unit holds (1 for the base unit). */
+  factor: number;
+  is_base: boolean;
+  /** USD text for the extra units; ignored on the base unit. */
+  prices?: { first: string; second: string };
+  barcode?: string | null;
+  max_discount?: { first: string | null; second: string | null };
+}
+
+/** Fake units on a few products (ids 2, 3 and 5): not on products whose pages are in snapshots. */
+const UNITS: Readonly<Record<number, FakeProductUnit[]>> = {
+  // باراسيتامول: شريط → علبة (10 أشرطة) → كرتونة (50 علبة = 500 شريط).
+  2: [
+    { id: 201, unit_id: 4, factor: 1, is_base: true },
+    {
+      id: 202,
+      unit_id: 2,
+      factor: 10,
+      is_base: false,
+      prices: { first: '11.50', second: '14.00' },
+      barcode: '6291000020010',
+      max_discount: { first: '5', second: null },
+    },
+    {
+      id: 203,
+      unit_id: 3,
+      factor: 500,
+      is_base: false,
+      prices: { first: '550.00', second: '0' },
+      barcode: null,
+      max_discount: { first: null, second: null },
+    },
+  ],
+  // قفازات: زوج → علبة (50 زوجاً).
+  3: [
+    { id: 301, unit_id: 5, factor: 1, is_base: true },
+    { id: 302, unit_id: 2, factor: 50, is_base: false, prices: { first: '4.60', second: '5.20' } },
+  ],
+  // إبر تخدير: قطعة → علبة (100 قطعة).
+  5: [
+    { id: 501, unit_id: 1, factor: 1, is_base: true },
+    { id: 502, unit_id: 2, factor: 100, is_base: false, prices: { first: '900.00', second: '800.00' } },
+  ],
+};
 
 const DENTAL = MAIN_CATEGORIES.dental;
 const PHARMACY = MAIN_CATEGORIES.pharmacists;
@@ -195,6 +248,7 @@ const toProduct = (
   is_active: true,
   created_at: '2026-06-01T08:00:00+00:00',
   last_sold_at: lastSold,
+  ...(UNITS[index + 1] ? { units: UNITS[index + 1] } : {}),
 });
 
 /** The products the overview reports are computed from (Phase 1 snapshots depend on them). */
@@ -273,7 +327,11 @@ const catalogue: FakeProduct[] = catalogueRows.map((row, i) => ({
 }));
 
 const seed = (): FakeProduct[] =>
-  [...fakeProducts, ...catalogue].map((p) => ({ ...p, prices: { ...p.prices } }));
+  [...fakeProducts, ...catalogue].map((p) => ({
+    ...p,
+    prices: { ...p.prices },
+    ...(p.units ? { units: p.units.map((u) => ({ ...u })) } : {}),
+  }));
 
 const state = { products: seed(), nextId: fakeProducts.length + catalogue.length + 1 };
 

@@ -74,6 +74,9 @@ export const invoiceItemSchema = z.object({
   price_tier: z.string().nullable(),
   /** The product's main category key at sale time; null for a main category without a key. */
   category_key: z.string().nullable(),
+  /** Proposed v15 (fake-only): the unit sold and its factor, as at sale time. */
+  unit_name: z.string().nullable().optional(),
+  factor: intSchema.optional(),
 });
 
 export const invoicePaymentSchema = z.object({

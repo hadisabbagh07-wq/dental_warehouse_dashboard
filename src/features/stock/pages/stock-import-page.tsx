@@ -16,6 +16,7 @@ import { importFileProblem, type RowError, rowErrorsFrom } from '../components/i
 import { ImportChanges, ImportErrors, ImportSummary } from '../components/import-result';
 import { stockCopy } from '../copy';
 import { useStockImport } from '../hooks/use-stock';
+import { capabilities } from '@/app/capabilities';
 
 const copy = stockCopy.import;
 
@@ -93,6 +94,7 @@ export function StockImportPage() {
       <Card className="flex flex-col gap-6">
         <CardHeader title={copy.title} description={copy.intro} />
         <Alert tone="info">{copy.countedNotAdded}</Alert>
+        {capabilities.units && <Alert tone="info">{copy.baseUnitNote}</Alert>}
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-ink">{copy.columnsTitle}</h3>
           <ul className="flex flex-col gap-1 text-sm text-muted">

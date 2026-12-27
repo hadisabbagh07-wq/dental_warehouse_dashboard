@@ -65,6 +65,9 @@ function lineJson(line: FakeInvoiceLine, superAdmin: boolean) {
     // Target fields: handoff [10] (per-line price tier) and [8] (main category key on lines).
     price_tier: line.price_tier,
     category_key: line.category_key,
+    // Proposed v15: the unit sold, as at sale time.
+    unit_name: line.unit_name ?? null,
+    factor: line.factor ?? 1,
   };
 }
 

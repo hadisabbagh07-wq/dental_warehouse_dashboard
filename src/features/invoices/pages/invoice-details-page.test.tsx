@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -297,5 +297,19 @@ describe('InvoiceDetailsPage (Phase 5)', () => {
     });
     expect(bodies).toEqual([{ customer_id: 101, reason: 'الزبون الصحيح' }]);
     expect(await screen.findByText('د. ليلى حداد')).toBeVisible();
+  });
+});
+
+describe('InvoiceDetailsPage units (proposed v15, fake-only)', () => {
+  it("shows each line's unit name, as at sale time, only when units are on", async () => {
+    renderAsSuperAdmin('/invoices/1');
+    let row = (await lines()).getByRole('row', { name: /باراسيتامول/ });
+    expect(row).not.toHaveTextContent('شريط');
+    cleanup();
+    capabilities.units = true;
+    renderAsSuperAdmin('/invoices/1');
+    row = (await lines()).getByRole('row', { name: /باراسيتامول/ });
+    expect(row).toHaveTextContent('100شريط');
+    expect((await lines()).getByRole('row', { name: /قفازات/ })).toHaveTextContent('20زوج');
   });
 });

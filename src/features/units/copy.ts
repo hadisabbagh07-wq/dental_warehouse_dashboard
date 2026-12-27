@@ -1,0 +1,48 @@
+/** Arabic copy of Settings → الوحدات (units of measure, proposed v15, fake-only). */
+export const unitsCopy = {
+  page: {
+    title: 'الإعدادات',
+    description: 'إعدادات عامة للمستودع.',
+    sections: 'أقسام الإعدادات',
+    units: 'الوحدات',
+  },
+  list: {
+    title: 'الوحدات',
+    description:
+      'وحدات القياس التي تُباع بها المنتجات، مثل قطعة وعلبة وكرتونة. تُحدَّد وحدات كل منتج ومعاملاتها في صفحة المنتج.',
+    add: 'إضافة وحدة',
+    caption: 'الوحدات',
+    name: 'الوحدة',
+    products: 'المنتجات',
+    status: 'الحالة',
+    actions: 'إجراءات',
+    active: 'نشطة',
+    inactive: 'غير نشطة',
+    rename: (name: string) => `تعديل اسم ${name}`,
+    activate: (name: string) => `تفعيل ${name}`,
+    deactivate: (name: string) => `إيقاف ${name}`,
+    activateShort: 'تفعيل',
+    deactivateShort: 'إيقاف',
+    remove: (name: string) => `حذف ${name}`,
+    removeBlocked: 'مستخدمة في منتجات: أوقفها بدل حذفها',
+    activated: (name: string) => `فُعّلت ${name}.`,
+    deactivated: (name: string) => `أُوقفت ${name}.`,
+    emptyTitle: 'لا توجد وحدات بعد',
+    emptyBody: 'أضف الوحدات التي تبيع بها، مثل قطعة وعلبة، ثم حدّدها في كل منتج.',
+  },
+  form: {
+    newTitle: 'وحدة جديدة',
+    editTitle: (name: string) => `تعديل «${name}»`,
+    name: 'اسم الوحدة',
+    nameHint: 'مثل: قطعة، علبة، كرتونة، شريط.',
+    nameRequired: 'اكتب اسم الوحدة.',
+    nameTooLong: 'اسم الوحدة 50 حرفاً على الأكثر.',
+    create: 'إضافة الوحدة',
+    save: 'حفظ الوحدة',
+  },
+  remove: {
+    title: (name: string) => `حذف «${name}»؟`,
+    body: 'تُحذف الوحدة ولا يمكن التراجع. لا يمكن حذف وحدة مستخدمة في منتجات.',
+    confirm: (name: string) => `حذف ${name}`,
+  },
+} as const;

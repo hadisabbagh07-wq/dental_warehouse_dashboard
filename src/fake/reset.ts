@@ -5,6 +5,7 @@ import { invoicesDb } from './db/invoices';
 import { productsDb } from './db/products';
 import { purchasesDb } from './db/purchases';
 import { stockMovementsDb } from './db/stock-movements';
+import { unitsDb } from './db/units';
 import { authDb } from './db/users';
 
 /** Resets every fake table (between tests). */
@@ -17,4 +18,5 @@ export function resetFakeDb(): void {
   stockMovementsDb.reset();
   customersDb.reset();
   invoicesDb.reset();
+  unitsDb.reset();
 }

@@ -6,6 +6,8 @@ import type { Product } from '@/features/products/api/schemas';
 import { stockCopy } from '../copy';
 import type { AdjustTarget } from './adjust-stock-dialog';
 import { StockStatusPill } from './stock-bits';
+import { capabilities } from '@/app/capabilities';
+import { StockBreakdown } from '@/core/ui/stock-breakdown';
 
 const copy = stockCopy.page;
 
@@ -57,7 +59,10 @@ export function StockTable({ products, onAdd }: StockTableProps) {
                 </span>
               </th>
               <td className="py-3 pe-4 text-md font-semibold text-ink tabular-nums">
-                {product.stock_quantity}
+                <span className="flex flex-col gap-1">
+                  {product.stock_quantity}
+                  {capabilities.units && <StockBreakdown parts={product.stock_breakdown} />}
+                </span>
               </td>
               <td className="py-3 pe-4 text-muted tabular-nums">{product.min_stock_alert}</td>
               <td className="py-3 pe-4">
