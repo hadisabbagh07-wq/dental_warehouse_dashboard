@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { normaliseTypedNumber } from '@/core/utils/typed-number';
 import { knownPrice } from './known-price';
-import type { Product, ProductPatch, ProductRequest } from '../api/schemas';
+import type { Product, ProductPatch, ProductRequest, ProductUnitRequest } from '../api/schemas';
 import { productsCopy } from '../copy';
 
 const copy = productsCopy.form;
@@ -39,6 +39,42 @@ export function unknownFields(product: Product | undefined): OptionalField[] {
   if (knownPrice(product, 'second') === null) fields.push('second_price');
   return fields;
 }
+/** Proposed v15 units: an extra unit holds 2 or more base units (checked as text, no maths). */
+const FACTOR = /^([2-9]|[1-9]\d{1,5})$/;
+const unitRow = z.object({
+  unit_id: z.string().min(1, copy.units.chooseUnit),
+  factor: z.string().transform(normaliseTypedNumber).pipe(z.string().regex(FACTOR, copy.units.invalidFactor)),
+  first_price: z
+    .string()
+    .transform(normaliseTypedNumber)
+    .pipe(z.string().regex(/^(\d{1,9}(\.\d{1,4})?)?$/, copy.invalidPrice)),
+  second_price: z
+    .string()
+    .transform(normaliseTypedNumber)
+    .pipe(z.string().regex(/^(\d{1,9}(\.\d{1,4})?)?$/, copy.invalidPrice)),
+  barcode: z.string().trim(),
+  first_max_discount_percent: z
+    .string()
+    .transform(normaliseTypedNumber)
+    .pipe(z.string().regex(/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)?$/, copy.invalidPercent)),
+  second_max_discount_percent: z
+    .string()
+    .transform(normaliseTypedNumber)
+    .pipe(z.string().regex(/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)?$/, copy.invalidPercent)),
+});
+export type UnitRowInput = z.input<typeof unitRow>;
+export const MAX_EXTRA_UNITS = 2;
+
+export const emptyUnitRow: UnitRowInput = {
+  unit_id: '',
+  factor: '',
+  first_price: '',
+  second_price: '',
+  barcode: '',
+  first_max_discount_percent: '',
+  second_max_discount_percent: '',
+};
+
 const whole = z
   .string()
   .transform(normaliseTypedNumber)
@@ -50,24 +86,39 @@ export function productFormSchema(
   optional: readonly OptionalField[] = [],
 ) {
   const may = (field: OptionalField) => optional.includes(field);
-  return z.object({
-    name: text(copy.name),
-    product_code: z.string().trim(),
-    manufacturer: may('manufacturer') ? z.string().trim() : text(copy.manufacturer),
-    barcode: z.string().trim(),
-    main_category_id: z.string().min(1, copy.chooseCategory),
-    subcategory_id: z.string(),
-    price_currency: z.enum(['usd', 'syp']),
-    cost_price: price(labels.cost, may('cost_price')),
-    first_price: price(labels.first, may('first_price')),
-    second_price: price(labels.second, may('second_price')),
-    description: z.string().trim(),
-    first_max_discount_percent: percent,
-    second_max_discount_percent: percent,
-    initial_stock: whole,
-    min_stock_alert: whole,
-    is_active: z.boolean(),
-  });
+  return z
+    .object({
+      name: text(copy.name),
+      product_code: z.string().trim(),
+      manufacturer: may('manufacturer') ? z.string().trim() : text(copy.manufacturer),
+      barcode: z.string().trim(),
+      main_category_id: z.string().min(1, copy.chooseCategory),
+      subcategory_id: z.string(),
+      price_currency: z.enum(['usd', 'syp']),
+      cost_price: price(labels.cost, may('cost_price')),
+      first_price: price(labels.first, may('first_price')),
+      second_price: price(labels.second, may('second_price')),
+      description: z.string().trim(),
+      first_max_discount_percent: percent,
+      second_max_discount_percent: percent,
+      initial_stock: whole,
+      min_stock_alert: whole,
+      is_active: z.boolean(),
+      /** Proposed v15 (fake-only): '' = the product has no units. */
+      base_unit_id: z.string(),
+      units: z.array(unitRow).max(MAX_EXTRA_UNITS),
+    })
+    .superRefine((values, ctx) => {
+      if (values.units.length > 0 && values.base_unit_id === '')
+        ctx.addIssue({ code: 'custom', path: ['base_unit_id'], message: copy.units.chooseBase });
+      const seen = new Set([values.base_unit_id]);
+      values.units.forEach((row, index) => {
+        if (row.unit_id === '') return;
+        if (seen.has(row.unit_id))
+          ctx.addIssue({ code: 'custom', path: ['units', index, 'unit_id'], message: copy.units.duplicate });
+        seen.add(row.unit_id);
+      });
+    });
 }
 
 export type ProductFormInput = z.input<ReturnType<typeof productFormSchema>>;
@@ -90,6 +141,8 @@ export const emptyProductForm: ProductFormInput = {
   initial_stock: '',
   min_stock_alert: '',
   is_active: true,
+  base_unit_id: '',
+  units: [],
 };
 
 /**
@@ -117,7 +170,51 @@ export function productToForm(product: Product, currency = product.price_currenc
     initial_stock: '',
     min_stock_alert: String(product.min_stock_alert),
     is_active: product.is_active,
+    ...unitsToForm(product, currency),
   };
+}
+
+/** Proposed v15: the product's units as the server sent them, prices in `currency`, unchanged. */
+function unitsToForm(
+  product: Product,
+  currency: 'usd' | 'syp',
+): Pick<ProductFormInput, 'base_unit_id' | 'units'> {
+  const base = product.units.find((unit) => unit.is_base);
+  return {
+    base_unit_id: base ? String(base.unit_id) : '',
+    units: product.units
+      .filter((unit) => !unit.is_base)
+      .map((unit) => ({
+        unit_id: String(unit.unit_id),
+        factor: String(unit.factor),
+        // A price the server doesn't know starts empty, never "0".
+        first_price: unit.missing_prices.includes('first') ? '' : unit.prices.first[currency],
+        second_price: unit.missing_prices.includes('second') ? '' : unit.prices.second[currency],
+        barcode: unit.barcode ?? '',
+        first_max_discount_percent: unit.first_max_discount_percent ?? '',
+        second_max_discount_percent: unit.second_max_discount_percent ?? '',
+      })),
+  };
+}
+
+/** Proposed v15: form units → request `units` (the whole list; [] = no units). */
+function unitsRequest(values: Pick<ProductFormOutput, 'base_unit_id' | 'units'>): ProductUnitRequest[] {
+  if (values.base_unit_id === '') return [];
+  return [
+    { unit_id: Number.parseInt(values.base_unit_id, 10), factor: 1, is_base: true },
+    ...values.units.map((row) => ({
+      unit_id: Number.parseInt(row.unit_id, 10),
+      factor: Number.parseInt(row.factor, 10),
+      is_base: false,
+      first_price: row.first_price,
+      second_price: row.second_price,
+      barcode: row.barcode,
+      first_max_discount_percent:
+        row.first_max_discount_percent === '' ? null : row.first_max_discount_percent,
+      second_max_discount_percent:
+        row.second_max_discount_percent === '' ? null : row.second_max_discount_percent,
+    })),
+  ];
 }
 
 /** New product: form values → `POST /products` body. A subcategory wins over its main category. */
@@ -135,6 +232,7 @@ export function formToRequest(values: ProductFormOutput): ProductRequest {
     second_price: values.second_price,
     min_stock_alert: values.min_stock_alert === '' ? '0' : values.min_stock_alert,
     initial_stock: values.initial_stock === '' ? '0' : values.initial_stock,
+    ...(values.base_unit_id === '' ? {} : { units: unitsRequest(values) }),
   };
 }
 
@@ -170,5 +268,11 @@ export function formToPatch(values: ProductFormOutput, product: Product): Produc
   if (changed('min_stock_alert'))
     patch.min_stock_alert = values.min_stock_alert === '' ? '0' : values.min_stock_alert;
   if (values.is_active !== product.is_active) patch.is_active = values.is_active;
+  // Proposed v15: the whole unit list when anything in it changed (its prices in price_currency).
+  const units = unitsRequest(values);
+  if (JSON.stringify(units) !== JSON.stringify(unitsRequest(unitsToForm(product, values.price_currency)))) {
+    patch.units = units;
+    patch.price_currency = values.price_currency;
+  }
   return patch;
 }

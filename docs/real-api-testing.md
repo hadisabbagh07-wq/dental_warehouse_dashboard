@@ -336,6 +336,7 @@ Units run on the fake API only until backend v15 ships (`capabilities.units`). O
 - [ ] Stock list, product stock page, products list and product page show the stock number only (no "بالوحدات" line).
 - [ ] The stock import page has no base-unit note.
 - [ ] Invoice lines show the quantity only (no unit name).
+- [ ] The product form has no "الوحدات" section; saving a product sends no `units` field. The product page has no units table.
 - [ ] No request to `/units` in the browser's network tab.
 
 When v15 ships, this section gets the real checks (list, add, rename, deactivate, delete refused when used, product units, breakdown, unit names on invoice lines).

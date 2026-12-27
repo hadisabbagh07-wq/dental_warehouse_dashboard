@@ -22,6 +22,7 @@ import { categoryPath } from '../components/category-path';
 import { knownPrice } from '../components/known-price';
 import { ActivePill } from '../components/product-bits';
 import { ProductPhotos } from '../components/product-photos';
+import { ProductUnitsCard } from '../components/product-units-card';
 import { ProductNotFound } from '../components/product-not-found';
 import { productsCopy } from '../copy';
 import { useDeleteProduct, useProduct, useUpdateProduct } from '../hooks/use-products';
@@ -147,6 +148,7 @@ function ProductDetails({ product }: { product: Product }) {
           </Info>
         </dl>
       </Card>
+      {capabilities.units && <ProductUnitsCard product={product} names={names} />}
       <Card className="desktop:col-span-3">
         <CardHeader title={copy.info} />
         <dl className="grid grid-cols-2 gap-4 desktop:grid-cols-3">

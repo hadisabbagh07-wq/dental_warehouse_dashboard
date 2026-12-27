@@ -98,6 +98,29 @@ export const productsCopy = {
       'يُحذف المنتج من القائمة ولا يمكن التراجع. الفواتير القديمة تبقى كما هي. إن أردت إخفاءه فقط فاستخدم «إيقاف المنتج».',
     deleteConfirm: (name: string) => `حذف ${name}`,
   },
+  /** Proposed v15 units on the product page (fake-only until v15). */
+  unitsCard: {
+    title: 'الوحدات',
+    hint: (base: string) =>
+      `المخزون والتكلفة بال${base === '' ? 'وحدة الأساسية' : base}. الأسعار كما حفظها الخادم.`,
+    unit: 'الوحدة',
+    contains: 'تحتوي',
+    baseName: (name: string) => `${name} (الأساسية)`,
+    baseFactor: '—',
+    factor: (factor: number, base: string) => `${String(factor)} ${base}`,
+    barcode: 'الباركود',
+    maxDiscount: 'أقصى خصم',
+    none: 'لا يوجد',
+    discounts: (names: { first: string; second: string }, first: string | null, second: string | null) =>
+      first === null && second === null
+        ? 'لا يوجد حد'
+        : [
+            first === null ? null : `${names.first} ${first}%`,
+            second === null ? null : `${names.second} ${second}%`,
+          ]
+            .filter((part) => part !== null)
+            .join('، '),
+  },
   photos: {
     title: 'صور المنتج',
     count: (count: number, max: number) => `${String(count)} من ${String(max)}`,
@@ -175,5 +198,33 @@ export const productsCopy = {
     chooseCategory: 'اختر الفئة الرئيسية.',
     invalidPrice: 'أدخل رقماً موجباً، مثل 12 أو 12.50.',
     invalidWhole: 'أدخل عدداً صحيحاً، مثل 10.',
+    /** Proposed v15 units (fake-only until v15). */
+    units: {
+      section: 'الوحدات',
+      hint: 'اختيارية. المخزون والتكلفة وحد التنبيه بالوحدة الأساسية، وأسعارها هي أسعار المنتج أعلاه.',
+      emptyHint: 'المنتج يُباع بوحدة واحدة. أضف وحدات إذا كان يُباع أيضاً بالعلبة أو الكرتونة.',
+      open: 'إضافة وحدات',
+      base: 'الوحدة الأساسية',
+      noBase: 'بدون وحدات',
+      chooseBase: 'اختر الوحدة الأساسية.',
+      unit: 'الوحدة',
+      chooseUnit: 'اختر الوحدة.',
+      pick: 'اختر وحدة',
+      duplicate: 'هذه الوحدة مختارة من قبل.',
+      factor: (base: string) => `كم ${base} فيها`,
+      invalidFactor: 'أدخل عدداً صحيحاً من 2 فأكثر.',
+      sentence: (unit: string, factor: string, base: string) => `${unit} = ${factor} ${base}`,
+      extra: (n: number) => `وحدة إضافية ${String(n)}`,
+      add: 'إضافة وحدة',
+      maxReached: 'وحدتان إضافيتان على الأكثر.',
+      remove: (name: string) => `إزالة ${name}`,
+      removeUnnamed: 'إزالة هذه الوحدة',
+      price: (label: string, unit: string, currency: string) => `${label}، ${unit || 'الوحدة'} (${currency})`,
+      suggested: 'المقترح من الخادم:',
+      emptyPrice: 'فارغ = غير محدد بعد.',
+      barcode: (unit: string) => `باركود ${unit || 'الوحدة'} (اختياري)`,
+      maxDiscount: (label: string, unit: string) => `أقصى خصم ${label}، ${unit || 'الوحدة'} %`,
+      inactive: (name: string) => `${name} (غير نشطة)`,
+    },
   },
 } as const;

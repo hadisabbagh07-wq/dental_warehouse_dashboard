@@ -39,16 +39,29 @@ export function productListParams(filters: ProductFilters): Record<string, strin
   return params;
 }
 
+type FormValue = string | number | boolean | null | undefined;
+
 function toFormData(
-  fields: Record<string, string | number | boolean | null | undefined>,
+  fields: Record<string, FormValue | readonly Record<string, FormValue>[]>,
   images: readonly File[],
   method?: 'PATCH',
 ): FormData {
   const form = new FormData();
+  // Multipart has no null: an empty value clears the field (Laravel's ConvertEmptyStringsToNull).
+  const text = (value: Exclude<FormValue, undefined>) =>
+    typeof value === 'boolean' ? (value ? '1' : '0') : value === null ? '' : String(value);
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) continue;
-    // Multipart has no null: an empty value clears the field (Laravel's ConvertEmptyStringsToNull).
-    form.append(key, typeof value === 'boolean' ? (value ? '1' : '0') : value === null ? '' : String(value));
+    if (Array.isArray(value)) {
+      // Laravel's nested array fields: units[0][unit_id]=4 (proposed v15 units).
+      value.forEach((row: Record<string, FormValue>, index) => {
+        for (const [field, cell] of Object.entries(row)) {
+          if (cell !== undefined) form.append(`${key}[${String(index)}][${field}]`, text(cell));
+        }
+      });
+      continue;
+    }
+    form.append(key, text(value as Exclude<FormValue, undefined>));
   }
   for (const file of images) form.append('images[]', file);
   if (method) form.append('_method', method);

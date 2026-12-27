@@ -41,3 +41,41 @@ test.describe('units of measure (proposed v15, fake-only)', () => {
     await expect(page.getByRole('row', { name: /^كيس/ })).toBeVisible();
   });
 });
+
+test.describe('product units (proposed v15, fake-only)', () => {
+  test('product form: units with server-suggested prices; product page units table', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await signIn(page);
+    await page.goto('/products/2/edit');
+    await expect(page.getByRole('group', { name: 'وحدة إضافية 1' })).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-units-form.png', { fullPage: true });
+    await page.goto('/products/2');
+    await expect(page.getByRole('table', { name: 'الوحدات' })).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-units-page.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('new product: the units section opens, and its errors show on the row', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/products/new');
+    await page.getByRole('button', { name: 'إضافة وحدات' }).click();
+    await page.getByLabel('الوحدة الأساسية').selectOption({ label: 'قطعة' });
+    await page.getByRole('button', { name: 'إضافة وحدة' }).click();
+    const box = page.getByRole('group', { name: 'وحدة إضافية 1' });
+    await box.getByLabel('الوحدة', { exact: true }).selectOption({ label: 'قطعة' });
+    await box.getByLabel('كم قطعة فيها').fill('1');
+    await page.getByRole('button', { name: 'حفظ المنتج' }).click();
+    await expect(box.getByText('هذه الوحدة مختارة من قبل.')).toBeVisible();
+    await box.scrollIntoViewIfNeeded();
+    await waitForFonts(page);
+    await page.mouse.move(0, 0);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-units-errors.png');
+  });
+});
