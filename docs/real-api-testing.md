@@ -328,9 +328,9 @@ Already passed against Railway. You do not need to repeat these:
 
 Everything after signing in still needs your super-admin account, so you run the sections above yourself.
 
-## Units of measure (proposed v15, hidden on the real API)
+## Units of measure (v15, hidden until Railway serves v15)
 
-Units run on the fake API only until backend v15 ships (`capabilities.units`). On the real API today, check that nothing of it shows:
+Built to v15 §7, behind `capabilities.units`. On 27 Dec Railway still answered 404 for `GET /units`. Until the flag is turned on, check that nothing of it shows:
 
 - [ ] No "الإعدادات" item in the sidebar; opening `/settings/units` shows the not-found page.
 - [ ] Stock list, product stock page, products list and product page show the stock number only (no "بالوحدات" line).
@@ -338,4 +338,9 @@ Units run on the fake API only until backend v15 ships (`capabilities.units`). O
 - [ ] Invoice lines show the quantity only (no unit name).
 - [ ] No request to `/units` in the browser's network tab.
 
-When v15 ships, this section gets the real checks (list, add, rename, deactivate, delete refused when used, product units, breakdown, unit names on invoice lines).
+Once Railway serves v15 and the flag is on (read-only first):
+
+- [ ] الإعدادات → الوحدات lists `GET /units` (name, status). No delete button.
+- [ ] Add a test unit, rename it, deactivate it (write checks: on a test unit only).
+- [ ] A product with units shows "بالوحدات: …" under its stock, as in `stock_breakdown`.
+- [ ] An invoice sold by the box shows the unit name under the quantity.

@@ -23,9 +23,10 @@ export interface FakeInvoiceLine {
   real_unit: string;
   /** The price on the invoice (with the seller's increase). */
   adjusted_unit: string;
-  /** Proposed v15: the unit sold and its factor, as at sale time (null / 1 without units). */
+  /** v15: the unit sold and its factor, as at sale time (null / 1 without units). */
+  product_unit_id?: number | null;
   unit_name?: string | null;
-  factor?: number;
+  unit_factor?: number;
 }
 
 export interface FakeInvoicePayment {
@@ -293,11 +294,15 @@ function lineSum(lines: FakeInvoiceLine[]): string {
   return `${(cents / 100n).toString()}.${(cents % 100n).toString().padStart(2, '0')}`;
 }
 
-/** Proposed v15: seed lines are sold in the product's base unit (factor 1), when it has units. */
-function baseUnitOf(productId: number): { unit_name?: string; factor?: number } {
+/** v15: seed lines are sold in the product's base unit (factor 1), when it has units. */
+function baseUnitOf(productId: number): {
+  product_unit_id?: number;
+  unit_name?: string;
+  unit_factor?: number;
+} {
   const base = productsDb.find(productId)?.units?.find((u) => u.is_base);
   const name = base ? unitsDb.find(base.unit_id)?.name : undefined;
-  return name === undefined ? {} : { unit_name: name, factor: 1 };
+  return name === undefined || !base ? {} : { product_unit_id: base.id, unit_name: name, unit_factor: 1 };
 }
 
 function mainKeyOf(productId: number): string | null {

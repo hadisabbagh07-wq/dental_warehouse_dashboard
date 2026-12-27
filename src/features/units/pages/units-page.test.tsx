@@ -23,7 +23,7 @@ async function unitsTable() {
   return screen.findByRole('table', { name: copy.list.caption });
 }
 
-describe('Settings → الوحدات (proposed v15, fake-only)', () => {
+describe('Settings → الوحدات (v15, hidden on the real API until Railway serves it)', () => {
   it('is hidden on the real API: no sidebar item and no route', async () => {
     renderAsSuperAdmin('/settings/units');
     await screen.findByRole('navigation');
@@ -31,13 +31,13 @@ describe('Settings → الوحدات (proposed v15, fake-only)', () => {
     expect(screen.queryByRole('table', { name: copy.list.caption })).not.toBeInTheDocument();
   });
 
-  it('lists the units with their product counts and status', async () => {
+  it('lists the units with their status', async () => {
     capabilities.units = true;
     renderAsSuperAdmin('/settings');
     expect(await screen.findByRole('link', { name: ar.nav.settings })).toBeInTheDocument();
     const table = await unitsTable();
-    expect(within(table).getByRole('row', { name: /^علبة/ })).toHaveTextContent('علبة3نشطة');
-    expect(within(table).getByRole('row', { name: /^ظرف/ })).toHaveTextContent('ظرف0غير نشطة');
+    expect(within(table).getByRole('row', { name: /^علبة/ })).toHaveTextContent('علبةنشطة');
+    expect(within(table).getByRole('row', { name: /^ظرف/ })).toHaveTextContent('ظرفغير نشطة');
   });
 
   it('adds a unit, trimming the name, and refuses a taken name under the field', async () => {
@@ -90,19 +90,11 @@ describe('Settings → الوحدات (proposed v15, fake-only)', () => {
     expect(await within(await unitsTable()).findByRole('row', { name: /^صندوق/ })).toBeInTheDocument();
   });
 
-  it('only deletes a unit that no product uses', async () => {
+  it('offers no delete: v15 has none, a unit is deactivated instead', async () => {
     capabilities.units = true;
-    const user = userEvent.setup();
     renderAsSuperAdmin('/settings/units');
-    await unitsTable();
-    const used = screen.getByRole('button', { name: copy.list.remove('علبة') });
-    expect(used).toHaveAttribute('aria-disabled', 'true');
-    expect(used).toHaveAccessibleDescription(copy.list.removeBlocked);
-    await user.click(screen.getByRole('button', { name: copy.list.remove('ظرف') }));
-    const dialog = await screen.findByRole('dialog', { name: copy.remove.title('ظرف') });
-    await user.click(within(dialog).getByRole('button', { name: copy.remove.confirm('ظرف') }));
-    await waitFor(() => {
-      expect(screen.queryByRole('row', { name: /^ظرف/ })).not.toBeInTheDocument();
-    });
+    const table = await unitsTable();
+    expect(within(table).queryByRole('button', { name: /حذف/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/لا تُحذف الوحدة: أوقفها/)).toBeVisible();
   });
 });

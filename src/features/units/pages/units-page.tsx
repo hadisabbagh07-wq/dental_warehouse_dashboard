@@ -1,4 +1,4 @@
-import { Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Ruler } from 'lucide-react';
 import { useState } from 'react';
 import { isApiError } from '@/core/api';
 import { ar } from '@/core/i18n/ar';
@@ -8,10 +8,8 @@ import { Card, CardHeader } from '@/core/ui/card';
 import { Pill } from '@/core/ui/pill';
 import { Skeleton } from '@/core/ui/skeleton';
 import { EmptyState, ErrorState } from '@/core/ui/states';
-import { Tooltip } from '@/core/ui/tooltip';
 import { useToast } from '@/core/ui/use-toast';
 import type { Unit } from '../api/schemas';
-import { DeleteUnitDialog } from '../components/delete-unit-dialog';
 import { UnitDialog, type UnitTarget } from '../components/unit-dialog';
 import { unitsCopy } from '../copy';
 import { useUnits, useUpdateUnit } from '../hooks/use-units';
@@ -19,13 +17,12 @@ import { useUnits, useUpdateUnit } from '../hooks/use-units';
 const copy = unitsCopy.list;
 const th = 'py-2 pe-4 text-start font-medium';
 
-/** Settings → الوحدات (proposed v15, fake-only): list, add, rename, activate / deactivate, delete if unused. */
+/** Settings → الوحدات (v15 §7): list, add, rename, activate / deactivate. No delete in v15. */
 export function UnitsPage() {
   const units = useUnits();
   const toggle = useUpdateUnit();
   const toast = useToast();
   const [editing, setEditing] = useState<UnitTarget | null>(null);
-  const [removing, setRemoving] = useState<Unit | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
 
   const setActive = async (unit: Unit) => {
@@ -67,9 +64,6 @@ export function UnitsPage() {
               {copy.name}
             </th>
             <th scope="col" className={th}>
-              {copy.products}
-            </th>
-            <th scope="col" className={th}>
               {copy.status}
             </th>
             <th scope="col" className="py-2 text-end font-medium">
@@ -79,13 +73,11 @@ export function UnitsPage() {
         </thead>
         <tbody>
           {units.data.map((unit) => {
-            const used = (unit.products_count ?? 0) > 0;
             return (
               <tr key={unit.id} className="border-b border-border last:border-b-0">
                 <th scope="row" className="py-3 pe-4 text-start font-semibold text-ink">
                   {unit.name}
                 </th>
-                <td className="py-3 pe-4 text-ink tabular-nums">{unit.products_count ?? ar.common.none}</td>
                 <td className="py-3 pe-4">
                   <Pill tone={unit.is_active ? 'success' : 'neutral'}>
                     {unit.is_active ? copy.active : copy.inactive}
@@ -112,34 +104,6 @@ export function UnitsPage() {
                     >
                       <Pencil className="size-4" aria-hidden="true" />
                     </Button>
-                    {used ? (
-                      <Tooltip text={copy.removeBlocked}>
-                        {(describedBy) => (
-                          <Button
-                            variant="ghost"
-                            size="iconSm"
-                            className="text-muted hover:bg-transparent aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-                            aria-label={copy.remove(unit.name)}
-                            aria-disabled="true"
-                            aria-describedby={describedBy}
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          </Button>
-                        )}
-                      </Tooltip>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="iconSm"
-                        className="text-danger-text hover:bg-danger-tint"
-                        aria-label={copy.remove(unit.name)}
-                        onClick={() => {
-                          setRemoving(unit);
-                        }}
-                      >
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </Button>
-                    )}
                   </span>
                 </td>
               </tr>
@@ -174,12 +138,6 @@ export function UnitsPage() {
         target={editing}
         onClose={() => {
           setEditing(null);
-        }}
-      />
-      <DeleteUnitDialog
-        unit={removing}
-        onClose={() => {
-          setRemoving(null);
         }}
       />
     </>

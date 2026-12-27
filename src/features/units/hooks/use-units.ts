@@ -36,11 +36,3 @@ export function useUpdateUnit() {
     onSuccess: () => void refresh(),
   });
 }
-
-export function useDeleteUnit() {
-  const refresh = useRefresh();
-  return useMutation({
-    mutationFn: (id: number) => repos.units.remove(id),
-    onSuccess: () => void refresh(),
-  });
-}

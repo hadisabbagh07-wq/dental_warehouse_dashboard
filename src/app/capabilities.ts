@@ -38,8 +38,9 @@ export const capabilities = {
   /** `exchange_rate.change` on `/reports/dashboard` ("+600 خلال 30 يوماً") — BF-09. */
   rateChange: onFake,
   /**
-   * Units of measure (packaging), proposed v15: `/units`, `Product.units` / `stock_breakdown`,
-   * invoice line `unit_name`. Hidden on the real API until v15 ships (Saleh, 2026-12-27).
+   * Units of measure (packaging), v15 §7: `/units`, `Product.units` / `stock_breakdown`, invoice
+   * line `unit_name`. Built to v15; hidden on the real API until Railway serves it (27 Dec: `/units`
+   * answers 404 there). Turn on when it does.
    */
   units: onFake,
 };

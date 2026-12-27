@@ -2,15 +2,13 @@ import { z } from 'zod';
 import { intSchema } from '@/core/api';
 
 /**
- * A unit of measure (proposed v15, fake-only until it ships): قطعة، علبة، كرتونة…
- * `products_count` (how many products use it) is our proposal so the UI can offer delete only on
- * an unused unit; the server refuses a delete either way.
+ * A unit of measure (v15 §7): قطعة، علبة، كرتونة… No delete in v15: a unit is deactivated, and
+ * products that use it keep it. Hidden on the real API until Railway serves v15 (`capabilities.units`).
  */
 export const unitSchema = z.object({
   id: intSchema,
   name: z.string(),
   is_active: z.boolean(),
-  products_count: intSchema.optional(),
 });
 
 export const unitListSchema = z.array(unitSchema);

@@ -1,4 +1,4 @@
-/** Arabic copy of Settings → الوحدات (units of measure, proposed v15, fake-only). */
+/** Arabic copy of Settings → الوحدات (units of measure, v15 §7). */
 export const unitsCopy = {
   page: {
     title: 'الإعدادات',
@@ -9,11 +9,10 @@ export const unitsCopy = {
   list: {
     title: 'الوحدات',
     description:
-      'وحدات القياس التي تُباع بها المنتجات، مثل قطعة وعلبة وكرتونة. تُحدَّد وحدات كل منتج ومعاملاتها في صفحة المنتج.',
+      'وحدات القياس التي تُباع بها المنتجات، مثل قطعة وعلبة وكرتونة. تُحدَّد وحدات كل منتج ومعاملاتها في صفحة المنتج. لا تُحذف الوحدة: أوقفها، فلا تظهر عند تعريف منتج جديد، وتبقى على المنتجات التي تستخدمها.',
     add: 'إضافة وحدة',
     caption: 'الوحدات',
     name: 'الوحدة',
-    products: 'المنتجات',
     status: 'الحالة',
     actions: 'إجراءات',
     active: 'نشطة',
@@ -23,8 +22,6 @@ export const unitsCopy = {
     deactivate: (name: string) => `إيقاف ${name}`,
     activateShort: 'تفعيل',
     deactivateShort: 'إيقاف',
-    remove: (name: string) => `حذف ${name}`,
-    removeBlocked: 'مستخدمة في منتجات: أوقفها بدل حذفها',
     activated: (name: string) => `فُعّلت ${name}.`,
     deactivated: (name: string) => `أُوقفت ${name}.`,
     emptyTitle: 'لا توجد وحدات بعد',
@@ -39,10 +36,5 @@ export const unitsCopy = {
     nameTooLong: 'اسم الوحدة 50 حرفاً على الأكثر.',
     create: 'إضافة الوحدة',
     save: 'حفظ الوحدة',
-  },
-  remove: {
-    title: (name: string) => `حذف «${name}»؟`,
-    body: 'تُحذف الوحدة ولا يمكن التراجع. لا يمكن حذف وحدة مستخدمة في منتجات.',
-    confirm: (name: string) => `حذف ${name}`,
   },
 } as const;
