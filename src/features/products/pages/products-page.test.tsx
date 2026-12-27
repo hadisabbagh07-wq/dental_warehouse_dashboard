@@ -137,7 +137,12 @@ describe('ProductsPage (Phase 2a)', () => {
 
   it('hides "بحاجة لإكمال" on the real API and never sends it (BF-44)', async () => {
     let query = '';
+    let counted = false;
     server.use(
+      http.get('*/products/needs-completion/counts', () => {
+        counted = true;
+        return undefined;
+      }),
       http.get('*/products', ({ request }) => {
         query = new URL(request.url).search;
         return undefined;
@@ -147,13 +152,19 @@ describe('ProductsPage (Phase 2a)', () => {
     await table();
     expect(screen.queryByRole('group', { name: copy.needs.label })).not.toBeInTheDocument();
     expect(query).not.toContain('needs_completion');
+    expect(counted).toBe(false);
     expect(screen.getByText('صفحة 1 من 2 · 18 نتيجة')).toBeInTheDocument();
   });
 
-  it('"بحاجة لإكمال" (fake-only until BF-44): server counts per reason, filter, and back to all', async () => {
+  it('"بحاجة لإكمال" (v15 BF-44): server counts per reason, filter, and back to all', async () => {
     capabilities.needsCompletion = true;
     const queries: URLSearchParams[] = [];
+    const counted: URLSearchParams[] = [];
     server.use(
+      http.get('*/products/needs-completion/counts', ({ request }) => {
+        counted.push(new URL(request.url).searchParams);
+        return undefined;
+      }),
       http.get('*/products', ({ request }) => {
         queries.push(new URL(request.url).searchParams);
         return undefined;
@@ -175,6 +186,10 @@ describe('ProductsPage (Phase 2a)', () => {
     expect(asked?.get('needs_completion')).toBe('1');
     expect(asked?.get('reason')).toBe('no_description');
     expect(screen.queryByRole('link', { name: 'إبر تخدير 27G' })).toBeNull();
+    // v15: counts come from their own path, over the list filters only (no page, no reason),
+    // so choosing a reason does not ask for them again.
+    expect(counted).toHaveLength(1);
+    expect([...(counted[0]?.keys() ?? [])]).toEqual([]);
 
     // Pressing the chosen reason again shows every product.
     await user.click(chip(copy.needs.reason(copy.needs.reasons.no_description, '8')));

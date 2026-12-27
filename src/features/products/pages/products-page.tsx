@@ -19,7 +19,7 @@ import { ProductFilters } from '../components/product-filters';
 import { hasActiveFilters, useProductFilters } from '../components/product-filters-state';
 import { ProductsTable } from '../components/products-table';
 import { productsCopy } from '../copy';
-import { useProducts } from '../hooks/use-products';
+import { useNeedsCompletionCounts, useProducts } from '../hooks/use-products';
 
 const copy = productsCopy.list;
 const bulk = productsCopy.bulk;
@@ -29,6 +29,7 @@ export function ProductsPage() {
   const { filters, update, clear } = useProductFilters();
   const categories = useCategoryTree();
   const products = useProducts(filters);
+  const needsCounts = useNeedsCompletionCounts(filters, capabilities.needsCompletion);
   const filtered = hasActiveFilters(filters);
   // v14 "نقل إلى فئة": the selection survives paging and filtering, until moved or cleared.
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
@@ -113,7 +114,7 @@ export function ProductsPage() {
         {capabilities.needsCompletion && (
           <NeedsCompletionChips
             value={filters.needs}
-            counts={products.data?.needs_completion_counts}
+            counts={needsCounts.data}
             onChange={(needs) => {
               update({ needs });
             }}

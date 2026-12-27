@@ -166,10 +166,10 @@ A server error must show the server's Arabic message, never a blank page.
 - KPI row (today / week / month / profit) → server totals in USD and SYP.
 - Sales chart → grouped **by week** by default, with a day / week / month switch (v14, PR I). The SYP/USD switch works.
 - "سعر الدولار" card → the current rate. "السجل الكامل" opens `/exchange-rates`.
-- Rate history card → step line and latest changes; no "+N خلال 30 يوماً" (BF-09).
+- Rate history card → step line and latest changes; "+N خلال 30 يوماً" only once Railway sends v15 `change_30d` (BF-09).
 - Best sellers / most profitable → this month's top products.
 - "منتجات راكدة" → up to 4 products not sold for 60 days, each with "آخر بيع منذ N يوماً" from the server (v14, PR I).
-- Debts card → total, four age tiles from `/reports/debt-aging` (server labels, USD, invoice count; no bar until the backend adds `share_percent`), biggest debtors.
+- Debts card → total, four age tiles from `/reports/debt-aging` (server labels, USD, invoice count; the bar only once Railway sends v15 `share_percent`), biggest debtors.
 - Workers → invoices, sales, share of the month's sales (`sales_share_percent`) and price edits (`edited_lines` from `/reports/price-edits`; a worker not listed shows "لا شيء").
 - Low stock → server list; "فاتورة شراء" opens the purchase form.
 
@@ -240,16 +240,17 @@ A server error must show the server's Arabic message, never a blank page.
 
 ## 5. Fake-only features and how they look on the real API
 
-| Feature                          | Follow-up             | On the real API                       |
-| -------------------------------- | --------------------- | ------------------------------------- |
-| Product status filter            | BF-11                 | hidden                                |
-| "بحاجة لإكمال" filter and counts | BF-44                 | hidden                                |
-| Change a product's image         | BF-14                 | "غير متاح بعد من الخادم." in the form |
-| Delete an invoice line           | handoff "Also open"   | hidden                                |
-| Customer debt filter + column    | BF-37                 | hidden                                |
-| Change a user's password         | BF-20                 | hidden                                |
-| Debt age bar (tiles are real)    | BF-22 `share_percent` | bar not drawn                         |
-| Rate change over 30 days         | BF-09                 | hidden                                |
+| Feature                          | Follow-up           | On the real API                       |
+| -------------------------------- | ------------------- | ------------------------------------- |
+| Product status filter            | BF-11               | hidden                                |
+| "بحاجة لإكمال" filter and counts | BF-44 (v15)         | hidden until Railway serves v15       |
+| "كل الديون" payment filter       | BF-46 (v15)         | hidden until Railway serves v15       |
+| Change a product's image         | BF-14               | "غير متاح بعد من الخادم." in the form |
+| Delete an invoice line           | handoff "Also open" | hidden                                |
+| Customer debt filter + column    | BF-37               | hidden                                |
+| Change a user's password         | BF-20               | hidden                                |
+| Debt age bar (tiles are real)    | BF-22 (v15)         | drawn once the server sends shares    |
+| Rate change over 30 days         | BF-09 (v15)         | shown once the server sends it        |
 
 The switches live in `src/app/capabilities.ts`. Turn a feature on there once the backend ships its follow-up.
 
@@ -327,3 +328,17 @@ Already passed against Railway. You do not need to repeat these:
 - The production build with the generated `_headers` (CSP) loads with no CSP error and talks to Railway.
 
 Everything after signing in still needs your super-admin account, so you run the sections above yourself.
+
+## Backend v15: "كل الديون", "بحاجة لإكمال", debt-age bar, 30-day rate change
+
+On 27 Dec Railway still answered 404 for `/products/needs-completion/counts`, so it does not serve v15 yet. Until it does:
+
+- The debt-age bar and "+N خلال 30 يوماً" appear by themselves as soon as the server sends `share_percent` and `exchange_rate.change_30d`. Nothing to switch.
+- "كل الديون" and "بحاجة لإكمال" stay hidden. To turn them on, set `allDebtsFilter` and `needsCompletion` to `true` in `src/app/capabilities.ts` (one small PR once `/products/needs-completion/counts` answers 401 without a token).
+
+Once Railway serves v15:
+
+1. Overview → "الديون": a coloured bar above the four age tiles. Its parts follow each bucket's `share_percent` from `GET /reports/debt-aging`. No bar if any bucket lacks it.
+2. Overview → "سعر الدولار": "+N خلال 30 يوماً" (or "−N") under the rate, equal to `exchange_rate.change_30d` from `GET /reports/dashboard`. With `0` or `null` nothing shows.
+3. After the flags PR, `/invoices` → "حالة الدفع" → "كل الديون": the request carries `status=final&payment_status=unpaid,partial`, and every row is "غير مدفوعة" or "مدفوعة جزئياً". The URL keeps `payment=debt`. Before the flags PR the option is missing and `?payment=debt` shows all invoices.
+4. After the flags PR, `/products`: the "بحاجة لإكمال" chips show counts from `GET /products/needs-completion/counts` (same filters as the list, no `page` or `reason`). Choosing a reason sends `needs_completion=1&reason=<r>` on `/products` and does not ask for the counts again. "بحاجة لإكمال (N)" is the number of products with at least one reason, not the sum of the chips.

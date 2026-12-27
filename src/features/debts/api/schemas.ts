@@ -13,7 +13,7 @@ export const debtsSummarySchema = z.object({
 
 /**
  * `GET /reports/debt-aging` (v14): open debt by invoice age, in four buckets the server names.
- * `share_percent` is our backend request (each bucket's share of `total.usd`), not in v14 yet:
+ * `share_percent` (v15, BF-22) is each bucket's share of `total.usd`; absent before v15, so
  * the bar is drawn only when every bucket has it. The per-customer part is not read here.
  */
 export const debtAgingSchema = z.object({

@@ -98,22 +98,25 @@ export const NEEDS_REASONS = [
 ] as const;
 export type NeedsReason = (typeof NEEDS_REASONS)[number];
 
-/** BF-44 (fake-only): how many products match the other filters, in all and per reason. */
+/**
+ * `GET /products/needs-completion/counts` (v15, BF-44): products matching the other list filters,
+ * in all (at least one reason, not the sum) and per reason. `cost_missing` is absent for an admin.
+ */
 export const needsCompletionCountsSchema = z.object({
   all: intSchema,
   missing_prices: intSchema,
-  cost_missing: intSchema,
+  cost_missing: intSchema.optional(),
   no_images: intSchema,
   no_description: intSchema,
   out_of_stock: intSchema,
   general_subcategory: intSchema,
 });
 
+export type NeedsCompletionCounts = z.infer<typeof needsCompletionCountsSchema>;
+
 export const productPageSchema = z.object({
   items: z.array(productSchema),
   pagination: paginationSchema,
-  /** BF-44 target, fake-only: sent with every list answer. */
-  needs_completion_counts: needsCompletionCountsSchema.optional(),
 });
 
 /** Typed decimals are sent exactly as typed; the server converts SYP and rounds (D7). */

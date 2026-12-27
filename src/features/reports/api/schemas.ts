@@ -27,8 +27,11 @@ export const dashboardSchema = z.object({
   exchange_rate: z
     .object({
       usd_to_syp: decimalSchema,
-      /** Fake-only until BF-09: rate change since the start of the period. */
-      change: decimalSchema.nullable().optional(),
+      /**
+       * v15 (BF-09): the current rate minus the rate 30 days ago, signed; null if there was none
+       * then. Absent before v15, so the overview shows the change only when the server sends it.
+       */
+      change_30d: decimalSchema.nullable().optional(),
     })
     .optional(),
   today: reportRowSchema,

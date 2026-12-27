@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { productEndpoints } from '../api/endpoints';
 import {
   lowStockPageSchema,
+  needsCompletionCountsSchema,
   type ProductFilters,
   productPageSchema,
   type ProductBulkMove,
@@ -31,11 +32,19 @@ export function productListParams(filters: ProductFilters): Record<string, strin
   if (filters.lowStock) params['low_stock'] = 1;
   // Fake-only until BF-11 (the real API ignores it today).
   if (filters.active !== 'all') params['is_active'] = filters.active === 'active' ? 1 : 0;
-  // BF-44 target, sent only on the fake API (the state never holds it otherwise).
+  // v15 (BF-44); the state holds it only while capabilities.needsCompletion is on.
   if (filters.needs !== '') {
     params['needs_completion'] = 1;
     if (filters.needs !== 'any') params['reason'] = filters.needs;
   }
+  return params;
+}
+
+/** Query params of `GET /products/needs-completion/counts`: the list filters, no page or reason. */
+export function needsCountsParams(filters: ProductFilters): Record<string, string | number> {
+  const params = productListParams({ ...filters, needs: '' });
+  delete params['page'];
+  delete params['per_page'];
   return params;
 }
 
@@ -74,6 +83,14 @@ export class HttpProductsRepo implements ProductsRepo {
     return this.#client.get(productEndpoints.list, {
       schema: productPageSchema,
       params: productListParams(filters),
+      ...(signal ? { signal } : {}),
+    });
+  }
+
+  needsCompletionCounts(filters: ProductFilters, signal?: AbortSignal) {
+    return this.#client.get(productEndpoints.needsCompletionCounts, {
+      schema: needsCompletionCountsSchema,
+      params: needsCountsParams(filters),
       ...(signal ? { signal } : {}),
     });
   }

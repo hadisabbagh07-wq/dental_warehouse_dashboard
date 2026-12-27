@@ -23,6 +23,7 @@ export const invoicesCopy = {
     paymentPaid: 'مدفوعة',
     paymentUnpaid: 'غير مدفوعة',
     paymentPartial: 'مدفوعة جزئياً',
+    paymentDebt: 'كل الديون',
     date: 'التاريخ',
     total: 'الإجمالي',
     walkIn: 'بلا زبون',

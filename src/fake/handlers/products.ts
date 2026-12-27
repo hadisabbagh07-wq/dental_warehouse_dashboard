@@ -349,61 +349,69 @@ function needsOf(p: FakeProduct): NeedsReason[] {
   return reasons;
 }
 
+/** `GET /products` list filters (all but the page and "بحاجة لإكمال"). */
+function filteredProducts(params: URLSearchParams) {
+  const search = params.get('search')?.trim() ?? '';
+  const manufacturer = params.get('manufacturer')?.trim() ?? '';
+  const categoryId = Number.parseInt(params.get('category_id') ?? '', 10);
+  const categoryKey = params.get('category_key');
+  const active = params.get('is_active'); // fake-only until BF-11
+  let list = [...productsDb.all()].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  if (params.get('low_stock') === '1') {
+    list = list.filter(isLowStock).sort((a, b) => a.stock_quantity - b.stock_quantity);
+  }
+  if (search !== '') {
+    list = list.filter((p) =>
+      [p.name, p.product_code, p.barcode ?? '', p.manufacturer ?? ''].some((field) => field.includes(search)),
+    );
+  }
+  if (manufacturer !== '') list = list.filter((p) => (p.manufacturer ?? '').includes(manufacturer));
+  if (!Number.isNaN(categoryId)) {
+    list = list.filter((p) => {
+      const category = liveCategory(p);
+      return category.id === categoryId || category.parent?.id === categoryId;
+    });
+  }
+  if (categoryKey) {
+    list = list.filter((p) => {
+      const category = liveCategory(p);
+      return (category.parent === null ? category.key : category.parent.key) === categoryKey;
+    });
+  }
+  if (active === '1' || active === '0') list = list.filter((p) => p.is_active === (active === '1'));
+  return list;
+}
+
 export const productsHandlers: HttpHandler[] = [
+  // v15 (BF-44): counts over the same filters; `all` = at least one reason, not the sum.
+  http.get(`${API}/products/needs-completion/counts`, ({ request }) => {
+    const denied = requireUser(request);
+    if (denied) return denied;
+    const list = filteredProducts(new URL(request.url).searchParams);
+    const needs = list.map(needsOf);
+    return ok(
+      Object.fromEntries([
+        ['all', needs.filter((why) => why.length > 0).length],
+        ...NEEDS_REASONS.map((reason) => [reason, needs.filter((why) => why.includes(reason)).length]),
+      ]),
+    );
+  }),
   http.get(`${API}/products`, ({ request }) => {
     const denied = requireUser(request);
     if (denied) return denied;
     const params = new URL(request.url).searchParams;
     const perPage = Number.parseInt(params.get('per_page') ?? '15', 10);
     const page = Number.parseInt(params.get('page') ?? '1', 10);
-    const search = params.get('search')?.trim() ?? '';
-    const manufacturer = params.get('manufacturer')?.trim() ?? '';
-    const categoryId = Number.parseInt(params.get('category_id') ?? '', 10);
-    const categoryKey = params.get('category_key');
-    const active = params.get('is_active'); // fake-only until BF-11
-    let list = [...productsDb.all()].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-    if (params.get('low_stock') === '1') {
-      list = list.filter(isLowStock).sort((a, b) => a.stock_quantity - b.stock_quantity);
-    }
-    if (search !== '') {
-      list = list.filter((p) =>
-        [p.name, p.product_code, p.barcode ?? '', p.manufacturer ?? ''].some((field) =>
-          field.includes(search),
-        ),
-      );
-    }
-    if (manufacturer !== '') list = list.filter((p) => (p.manufacturer ?? '').includes(manufacturer));
-    if (!Number.isNaN(categoryId)) {
-      list = list.filter((p) => {
-        const category = liveCategory(p);
-        return category.id === categoryId || category.parent?.id === categoryId;
-      });
-    }
-    if (categoryKey) {
-      list = list.filter((p) => {
-        const category = liveCategory(p);
-        return (category.parent === null ? category.key : category.parent.key) === categoryKey;
-      });
-    }
-    if (active === '1' || active === '0') list = list.filter((p) => p.is_active === (active === '1'));
-    // BF-44 target: counts over the other filters, then the "بحاجة لإكمال" filter itself.
-    const needs = new Map(list.map((p) => [p.id, needsOf(p)]));
-    const counts = Object.fromEntries([
-      ['all', list.filter((p) => (needs.get(p.id) ?? []).length > 0).length],
-      ...NEEDS_REASONS.map((reason) => [
-        reason,
-        list.filter((p) => (needs.get(p.id) ?? []).includes(reason)).length,
-      ]),
-    ]) as Record<'all' | NeedsReason, number>;
+    let list = filteredProducts(params);
+    // v15 (BF-44): the "بحاجة لإكمال" filter.
     if (params.get('needs_completion') === '1') {
       const reason = NEEDS_REASONS.find((value) => value === params.get('reason'));
       list = list.filter((p) => {
-        const why = needs.get(p.id) ?? [];
+        const why = needsOf(p);
         return reason === undefined ? why.length > 0 : why.includes(reason);
       });
     }
     return ok({
-      needs_completion_counts: counts,
       items: list.slice((page - 1) * perPage, page * perPage).map(productJson),
       pagination: {
         current_page: page,

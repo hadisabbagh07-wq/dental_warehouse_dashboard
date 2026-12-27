@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { server } from '@/fake/node';
@@ -114,6 +115,50 @@ describe('InvoicesPage (Phase 5)', () => {
       expect(rows.length).toBeGreaterThan(0);
       for (const row of rows) expect(row).toHaveTextContent('مدفوعة جزئياً');
     });
+  });
+
+  it('"كل الديون" asks for unpaid and partly paid final invoices in one list (v15 BF-46)', async () => {
+    capabilities.allDebtsFilter = true;
+    let query: URLSearchParams | undefined;
+    server.use(
+      http.get('*/invoices', ({ request }) => {
+        query = new URL(request.url).searchParams;
+        return undefined;
+      }),
+    );
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/invoices');
+    await table();
+    await user.selectOptions(screen.getByLabelText(copy.list.payment), copy.list.paymentDebt);
+    await waitFor(() => {
+      expect(query?.get('payment_status')).toBe('unpaid,partial');
+    });
+    // Drafts are unpaid too, so v15 wants status=final with it.
+    expect(query?.get('status')).toBe('final');
+    await waitFor(() => {
+      const rows = within(screen.getByRole('table', { name: copy.list.tableCaption }))
+        .getAllByRole('row')
+        .slice(1);
+      expect(rows.length).toBeGreaterThan(0);
+      const labels = rows.map((row) => (row.textContent.includes('مدفوعة جزئياً') ? 'partial' : 'other'));
+      expect(labels).toContain('partial');
+      for (const row of rows) expect(row.textContent).toMatch(/غير مدفوعة|مدفوعة جزئياً/);
+    });
+    capabilities.allDebtsFilter = false;
+  });
+
+  it('hides "كل الديون" until Railway serves v15 and ignores it in the URL', async () => {
+    let query = '';
+    server.use(
+      http.get('*/invoices', ({ request }) => {
+        query = new URL(request.url).search;
+        return undefined;
+      }),
+    );
+    renderAsSuperAdmin('/invoices?payment=debt');
+    await table();
+    expect(screen.queryByRole('option', { name: copy.list.paymentDebt })).not.toBeInTheDocument();
+    expect(query).not.toContain('payment_status');
   });
 
   it('ignores a malformed date or payment in the URL and sends nothing for it', async () => {

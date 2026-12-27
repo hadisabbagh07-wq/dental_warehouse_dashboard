@@ -34,10 +34,17 @@ export function invoiceListParams(filters: InvoiceFilters) {
     ...(filters.number === '' ? {} : { search: filters.number }),
     ...(filters.customer === '' ? {} : { customer_name: filters.customer }),
     ...(filters.seller === '' ? {} : { seller_id: filters.seller }),
-    ...(filters.status === 'all' ? {} : { status: filters.status }),
+    // v15: "كل الديون" also needs status=final (drafts are unpaid too).
+    ...(filters.status === 'all'
+      ? filters.payment === 'debt'
+        ? { status: 'final' }
+        : {}
+      : { status: filters.status }),
     ...(filters.from === '' ? {} : { date_from: filters.from }),
     ...(filters.to === '' ? {} : { date_to: filters.to }),
-    ...(filters.payment === 'all' ? {} : { payment_status: filters.payment }),
+    ...(filters.payment === 'all'
+      ? {}
+      : { payment_status: filters.payment === 'debt' ? 'unpaid,partial' : filters.payment }),
   };
 }
 

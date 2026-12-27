@@ -25,8 +25,14 @@ const onFake = fakeOnly();
  * Mutable only so tests can cover both states.
  */
 export const capabilities = {
-  /** `GET /products?needs_completion=1&reason=` and its counts ("بحاجة لإكمال") — BF-44. */
+  /**
+   * "بحاجة لإكمال": `GET /products?needs_completion=1&reason=` and
+   * `GET /products/needs-completion/counts` — BF-44, in v15. On when Railway serves v15
+   * (27 Dec: the counts path answered 404 there).
+   */
   needsCompletion: onFake,
+  /** "كل الديون": `payment_status=unpaid,partial` with `status=final` — BF-46, in v15. On with v15. */
+  allDebtsFilter: onFake,
   /** `GET /products?is_active=` — BF-11. */
   productStatusFilter: onFake,
   /** `DELETE /invoices/{id}/items/{item}` — handoff "Also open". */
@@ -35,6 +41,4 @@ export const capabilities = {
   customerDebt: onFake,
   /** `POST /users/{id}/password` (the super admin sets a user's password) — BF-20. */
   resetUserPassword: onFake,
-  /** `exchange_rate.change` on `/reports/dashboard` ("+600 خلال 30 يوماً") — BF-09. */
-  rateChange: onFake,
 };

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { capabilities } from '@/app/capabilities';
 import { TextField } from '@/core/ui/field';
 import { SelectField } from '@/core/ui/select-field';
 import { useDebouncedText } from '@/core/ui/use-debounced-text';
@@ -8,7 +9,7 @@ import { useSellers } from '../hooks/use-invoices';
 
 const copy = invoicesCopy.list;
 const STATUSES = ['all', 'final', 'replaced', 'cancelled'] as const;
-const PAYMENTS = ['all', 'paid', 'unpaid', 'partial'] as const;
+const PAYMENTS = ['all', 'paid', 'unpaid', 'partial', 'debt'] as const;
 
 interface InvoiceFiltersProps {
   filters: Filters;
@@ -104,6 +105,8 @@ export function InvoiceFilters({ filters, onChange }: InvoiceFiltersProps) {
           { value: 'paid', label: copy.paymentPaid },
           { value: 'unpaid', label: copy.paymentUnpaid },
           { value: 'partial', label: copy.paymentPartial },
+          // v15 (BF-46): unpaid and partly paid in one list.
+          ...(capabilities.allDebtsFilter ? [{ value: 'debt', label: copy.paymentDebt }] : []),
         ]}
         onChange={(event) => {
           change({ payment: PAYMENTS.find((payment) => payment === event.target.value) ?? 'all' });

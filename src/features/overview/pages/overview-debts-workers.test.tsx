@@ -1,9 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
-import { capabilities } from '@/app/capabilities';
 import { repos } from '@/app/repos';
 import { appRoutes } from '@/app/routes';
 import { daysSince, thisMonth } from '@/core/dates';
@@ -207,10 +206,6 @@ describe('OverviewPage – workers', () => {
 });
 
 describe('OverviewPage – rate history', () => {
-  beforeEach(() => {
-    capabilities.rateChange = true;
-  });
-
   it('shows the current rate, the server change and the latest changes', async () => {
     signIn();
     renderOverview();
