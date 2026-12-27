@@ -107,6 +107,8 @@ jobs:
       cancel-in-progress: false
     env:
       VITE_API_BASE_URL: ${{ vars.PROD_API_BASE_URL }}
+      # Optional: extra https origins for product images (empty = API host only).
+      PROD_IMAGE_ORIGINS: ${{ vars.PROD_IMAGE_ORIGINS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

@@ -22,13 +22,14 @@ The deploy job (`.github/workflows/ci.yml`, job `deploy`):
 
 ## Settings
 
-| Where                                                           | Name                    | Value                                                                      |
-| --------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------- |
-| GitHub → Settings → Secrets and variables → Actions → Variables | `PROD_API_BASE_URL`     | `https://distinguished-strength-production-e0e9a5e5.up.railway.app/api/v1` |
-| same                                                            | `DEPLOY_ENABLED`        | `true` once the Cloudflare project exists (until then the job is skipped)  |
-| GitHub → Environments → `production` → Secrets                  | `CLOUDFLARE_API_TOKEN`  | API token with **Account → Cloudflare Pages → Edit** only                  |
-| same                                                            | `CLOUDFLARE_ACCOUNT_ID` | the Cloudflare account id                                                  |
-| Cloudflare → Workers & Pages                                    | project `dental-admin`  | "Direct Upload" project (no Git connection: CI uploads)                    |
+| Where                                                           | Name                    | Value                                                                       |
+| --------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------- |
+| GitHub → Settings → Secrets and variables → Actions → Variables | `PROD_API_BASE_URL`     | `https://distinguished-strength-production-e0e9a5e5.up.railway.app/api/v1`  |
+| same                                                            | `DEPLOY_ENABLED`        | `true` once the Cloudflare project exists (until then the job is skipped)   |
+| same (optional)                                                 | `PROD_IMAGE_ORIGINS`    | only if product photos move to another host, e.g. `https://cdn.example.com` |
+| GitHub → Settings → Environments → `production` → Secrets       | `CLOUDFLARE_API_TOKEN`  | API token with **Account → Cloudflare Pages → Edit** only                   |
+| same                                                            | `CLOUDFLARE_ACCOUNT_ID` | the Cloudflare account id                                                   |
+| Cloudflare → Workers & Pages                                    | project `dental-admin`  | "Direct Upload" project (no Git connection: CI uploads)                     |
 
 Per environment:
 
@@ -39,9 +40,19 @@ Per environment:
 
 ## Backend CORS for production
 
-The backend adds the exact origin `https://dental-admin.pages.dev` to `allowed_origins` in
-`config/cors.php` (next to `http://localhost:5173`), keeps `supports_credentials => false`, and runs
-`php artisan config:clear`. Never `*`, never a pattern like `*.pages.dev`.
+The line the backend needs in `config/cors.php`:
+
+```php
+'allowed_origins' => ['https://dental-admin.pages.dev', 'http://localhost:5173'],
+'supports_credentials' => false,
+```
+
+then `php artisan config:clear`. Never `*`, never a pattern like `*.pages.dev`.
+
+**Checked on 27 Dec 2026 against Railway: already live.** A preflight from `https://dental-admin.pages.dev` gets
+`access-control-allow-origin: https://dental-admin.pages.dev` (GET and POST, headers `authorization`,
+`content-type`, `accept-language`). `http://localhost:5173` is allowed too, and any other origin gets no
+CORS header. Nothing to ask the backend for.
 
 ## Security headers (`dist/_headers`)
 
@@ -50,25 +61,75 @@ Generated from `scripts/lib/headers-rules.mjs` (tested in `tests/scripts/headers
 - `Content-Security-Policy`: scripts only from the page origin (no inline, no third party), styles from
   the page plus inline style attributes (charts, popovers), fonts from the page and `data:` (Vite inlines
   the smallest subsets), network calls only to the page and the API origin, images from the page,
-  `data:`, `blob:` and the API origin, no frames, no plugins.
+  `data:`, `blob:`, the API origin and any `PROD_IMAGE_ORIGINS`, no frames, no plugins. The manifest and
+  icons fall under `default-src 'self'`.
 - `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `Permissions-Policy` (no camera, microphone, location).
 - `/assets/*`: `Cache-Control: public, max-age=31536000, immutable` (file names are hashed). HTML keeps
   Cloudflare's default revalidation, so a new deploy shows on the next load.
 
-If product images turn out to be served from another host (storage bucket), add that origin to `img-src`.
+Product photos: v14 returns full URLs under the API host (`/storage/...`), which `img-src` allows. The
+backend's `APP_URL` must therefore be the public `https://` Railway address. If it were `http://…` or
+`127.0.0.1`, the browser would block the photos (CSP and mixed content). If photos ever move to a bucket
+or CDN, set `PROD_IMAGE_ORIGINS` to its origin (https, no path). Several origins are separated by spaces.
 
-Branding (SAHLI): `favicon.svg`, the PNG icons and `manifest.webmanifest` live in `public/` and are served from the page origin (`img-src 'self'`; the manifest falls under `default-src 'self'`). The two logo marks are small SVGs that Vite inlines as `data:` URIs, which `img-src` already allows. No CSP change is needed.
+Branding (SAHLI): `favicon.svg`, the PNG icons and `manifest.webmanifest` (name "ساحلي — لوحة التحكم",
+short name "ساحلي") live in `public/` and are served from the page origin. The two logo marks are small
+SVGs inlined as `data:` URIs. No CSP change is needed.
 
-## Go-live (first run, read-only first)
+**Checked on 27 Dec 2026:** the production build was served locally with this `_headers` file on
+`http://localhost:5173`, against Railway. The login page loads with no CSP error. A wrong password shows
+the server's "بيانات الدخول غير صحيحة." (`401 invalid_credentials`), and nothing is written to
+`localStorage` or `sessionStorage`.
 
-1. Saleh OKs → create the `dental-admin` project in Cloudflare, add the secrets and variables, set
-   `DEPLOY_ENABLED=true`.
-2. Backend adds the CORS origin.
-3. Re-run the latest `main` CI (or merge the next PR) → the deploy job publishes.
-4. Open `https://dental-admin.pages.dev`, sign in as super admin, and go through
-   `docs/real-api-testing.md` **read-only pages first**; data-changing actions only on test records.
-5. In the browser dev tools: no CSP errors in the console, `_headers` present on the document response.
+## Go-live, click by click (Saleh)
+
+### A. Cloudflare: create the project (once)
+
+1. Sign in at <https://dash.cloudflare.com>.
+2. Left menu → **Workers & Pages** → **Create application** → **Pages** tab → **Get started** under
+   **Drag and drop your files** (Direct Upload, not "Connect to Git").
+3. Project name: **`dental-admin`** (exactly, it gives `https://dental-admin.pages.dev`). If Cloudflare
+   gives a different address (name taken), stop: the CORS origin and these docs must change first.
+4. Drag in any folder with a placeholder `index.html` (the first CI deploy replaces it) → **Deploy site**.
+5. Account ID: on the **Workers & Pages** overview page it is shown on the right as **Account ID**
+   (or: account name menu → **Copy account ID**). Copy it.
+
+### B. Cloudflare: API token for CI
+
+1. Top-right profile icon → **My Profile** → **API Tokens** → **Create Token**.
+2. **Custom token** → **Get started**.
+3. Token name: `github-dental-admin-deploy`.
+4. Permissions: **Account** · **Cloudflare Pages** · **Edit**. Nothing else.
+5. Account Resources: **Include** · your account.
+6. **Continue to summary** → **Create Token** → copy the token (it is shown once).
+
+### C. GitHub: environment secrets
+
+1. Repository → **Settings** → **Environments** → **New environment** → name **`production`** →
+   **Configure environment**.
+2. Optional: **Deployment branches and tags** → **Selected branches** → add `main`.
+3. **Environment secrets** → **Add environment secret**:
+   - `CLOUDFLARE_API_TOKEN` = the token from B.6
+   - `CLOUDFLARE_ACCOUNT_ID` = the id from A.5
+
+### D. GitHub: repository variables
+
+Repository → **Settings** → **Secrets and variables** → **Actions** → **Variables** tab →
+**New repository variable**:
+
+1. `PROD_API_BASE_URL` = `https://distinguished-strength-production-e0e9a5e5.up.railway.app/api/v1`
+2. `DEPLOY_ENABLED` = `true` (last, when A–C are done)
+
+### E. First deploy and read-only check
+
+1. Repository → **Actions** → latest **CI** run on `main` → **Re-run all jobs** (or merge the next PR).
+   The **deploy (Cloudflare Pages)** job turns green.
+2. Open <https://dental-admin.pages.dev>, sign in as super admin and go through
+   `docs/real-api-testing.md`, **read-only pages first**. Change data only on test records.
+3. Browser dev tools → **Console**: no "Content Security Policy" errors. **Network** → the document
+   response shows the `content-security-policy` header.
+4. Product photos show on a product page (if not, check the backend `APP_URL`, see above).
 
 ## Rollback
 

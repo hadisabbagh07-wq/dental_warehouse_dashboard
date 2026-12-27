@@ -316,3 +316,14 @@ Every figure is read from `GET /reports/dashboard`, `/reports/sales-series` or `
 2. Overview → "صافي ربح الشهر": below the margin it shows "ربح السعر الأساسي" (`from_list_prices`), "ربح/خسارة تعديل الأسعار" (`from_price_adjustments`, coloured the same way) and "إجمالي الربح" (`total`), in USD.
 3. `/reports` (sales) and `/reports/sellers`: the columns read "المبيعات بالسعر الأساسي", "المبيعات بسعر الفاتورة" and "فرق تعديل الأسعار", followed by التكلفة, الربح and الهامش. The footer uses the `/reports/dashboard` period. The other report tabs keep the single "المبيعات" column.
 4. If `/reports/dashboard` fails, only the KPI row shows the error and "إعادة المحاولة". The split card hides until the retry succeeds.
+
+## Deploy readiness (checked from the dev container on 27 Dec, no sign-in)
+
+Already passed against Railway. You do not need to repeat these:
+
+- The API host answers over HTTPS. Protected paths (`/auth/me`, `/exchange-rates/current`, `/products`) without a token return `401` with `error_code: unauthenticated` and the Arabic message "انتهت الجلسة، سجّل الدخول مجدداً.".
+- `POST /auth/login` with a made-up email returns `401 invalid_credentials`, "بيانات الدخول غير صحيحة.". The dashboard shows that message under the form.
+- CORS allows `https://dental-admin.pages.dev` and `http://localhost:5173` only.
+- The production build with the generated `_headers` (CSP) loads with no CSP error and talks to Railway.
+
+Everything after signing in still needs your super-admin account, so you run the sections above yourself.
