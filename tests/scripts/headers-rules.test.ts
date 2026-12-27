@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { apiOrigin, contentSecurityPolicy, headersFile } from '../../scripts/lib/headers-rules.mjs';
+import {
+  apiOrigin,
+  contentSecurityPolicy,
+  headersFile,
+  imageOrigins,
+} from '../../scripts/lib/headers-rules.mjs';
 
 const API = 'https://api.example.test/api/v1';
 
@@ -23,6 +28,24 @@ describe('deploy headers (docs/deployment.md)', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain('/api/v1');
   });
+
+  it('adds extra image origins (storage bucket) to img-src only, without duplicates', () => {
+    const csp = contentSecurityPolicy(API, 'https://cdn.example.test, https://api.example.test');
+    expect(csp).toContain("img-src 'self' data: blob: https://api.example.test https://cdn.example.test;");
+    expect(csp).toContain("connect-src 'self' https://api.example.test;");
+    expect(imageOrigins('')).toEqual([]);
+    expect(imageOrigins('https://a.example.test/ https://b.example.test')).toEqual([
+      'https://a.example.test',
+      'https://b.example.test',
+    ]);
+  });
+
+  it.each(['http://cdn.example.test', 'https://cdn.example.test/images', 'cdn'])(
+    'refuses the image origin %j',
+    (entry) => {
+      expect(() => imageOrigins(entry)).toThrow(/PROD_IMAGE_ORIGINS/);
+    },
+  );
 
   it('writes one rule for every page and one for the hashed assets', () => {
     const lines = headersFile(API).split('\n');

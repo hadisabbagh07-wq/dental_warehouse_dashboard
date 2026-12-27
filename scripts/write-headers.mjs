@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes dist/_headers for the production deploy (docs/deployment.md). Run after `npm run build`
-// with the same VITE_API_BASE_URL the build used.
+// with the same VITE_API_BASE_URL the build used; PROD_IMAGE_ORIGINS (optional) adds image hosts.
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { headersFile } from './lib/headers-rules.mjs';
@@ -13,7 +13,7 @@ if (!existsSync(join(dist, 'index.html'))) {
 }
 const base = process.env.VITE_API_BASE_URL ?? '';
 try {
-  writeFileSync(join(dist, '_headers'), headersFile(base));
+  writeFileSync(join(dist, '_headers'), headersFile(base, process.env.PROD_IMAGE_ORIGINS ?? ''));
 } catch (error) {
   console.error(`✖ headers: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
