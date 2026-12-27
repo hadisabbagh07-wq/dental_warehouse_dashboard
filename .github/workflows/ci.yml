@@ -127,6 +127,39 @@ jobs:
           path: dist/**/*.map
           retention-days: 30
       - run: find dist -name '*.map' -delete
+      # Creates the Direct Upload project on the first deploy (Saleh, 27 Dec: the dashboard's
+      # "Upload your static files" made a Worker instead). The backend CORS allows only
+      # https://dental-admin.pages.dev, so the job stops before uploading if Cloudflare gives the
+      # project any other address.
+      - name: Pages project dental-admin (create if missing, check its address)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects"
+          status=$(curl -sS -o project.json -w '%{http_code}' -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/dental-admin")
+          if [ "$status" = "404" ]; then
+            echo "No Pages project dental-admin yet: creating it."
+            npx --yes wrangler@4.177.0 pages project create dental-admin --production-branch=main
+            status=$(curl -sS -o project.json -w '%{http_code}' -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/dental-admin")
+          fi
+          if [ "$status" != "200" ]; then
+            echo "::error::Reading the Pages project dental-admin answered HTTP ${status}."
+            exit 1
+          fi
+          subdomain=$(jq -r '.result.subdomain' project.json)
+          branch=$(jq -r '.result.production_branch' project.json)
+          rm project.json
+          echo "Pages project dental-admin: https://${subdomain} (production branch ${branch})"
+          if [ "$subdomain" != "dental-admin.pages.dev" ]; then
+            echo "::error::Cloudflare gave https://${subdomain}, not https://dental-admin.pages.dev. Not deploying: the backend CORS allows only dental-admin.pages.dev."
+            exit 1
+          fi
+          if [ "$branch" != "main" ]; then
+            echo "::error::The production branch of dental-admin is ${branch}, not main. Not deploying."
+            exit 1
+          fi
       - run: >-
           npx --yes wrangler@4.177.0 pages deploy dist --project-name=dental-admin --branch=main
           --commit-hash=${{ github.sha }}
