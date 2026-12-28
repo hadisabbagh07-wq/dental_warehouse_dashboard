@@ -128,13 +128,15 @@ jobs:
           retention-days: 30
       - run: find dist -name '*.map' -delete
       # Creates the Direct Upload project on the first deploy (Saleh, 27 Dec: the dashboard's
-      # "Upload your static files" made a Worker instead). The backend CORS allows only
-      # https://dental-admin.pages.dev, so the job stops before uploading if Cloudflare gives the
-      # project any other address.
+      # "Upload your static files" made a Worker instead). Cloudflare named it
+      # dental-admin-du0.pages.dev (the plain name was taken; Saleh kept it, 28 Dec). The job
+      # stops before uploading if the project has any other address, or if the backend CORS does
+      # not allow that origin yet (the site could not talk to the API).
       - name: Pages project dental-admin (create if missing, check its address)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SITE_HOST: dental-admin-du0.pages.dev
         run: |
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects"
@@ -152,14 +154,25 @@ jobs:
           branch=$(jq -r '.result.production_branch' project.json)
           rm project.json
           echo "Pages project dental-admin: https://${subdomain} (production branch ${branch})"
-          if [ "$subdomain" != "dental-admin.pages.dev" ]; then
-            echo "::error::Cloudflare gave https://${subdomain}, not https://dental-admin.pages.dev. Not deploying: the backend CORS allows only dental-admin.pages.dev."
+          if [ "$subdomain" != "$SITE_HOST" ]; then
+            echo "::error::Cloudflare gave https://${subdomain}, not https://${SITE_HOST}. Not deploying: the backend CORS is set for ${SITE_HOST}."
             exit 1
           fi
           if [ "$branch" != "main" ]; then
             echo "::error::The production branch of dental-admin is ${branch}, not main. Not deploying."
             exit 1
           fi
+          # Read-only CORS preflight against the API: the site origin must be allowed.
+          allowed=$(curl -sS -o /dev/null -D - -X OPTIONS \
+            -H "Origin: https://${SITE_HOST}" \
+            -H "Access-Control-Request-Method: GET" \
+            -H "Access-Control-Request-Headers: authorization" \
+            "${VITE_API_BASE_URL}/auth/me" | tr -d '\r' | awk -F': ' 'tolower($1)=="access-control-allow-origin"{print $2}')
+          if [ "$allowed" != "https://${SITE_HOST}" ]; then
+            echo "::error::The API CORS does not allow https://${SITE_HOST} yet (got '${allowed}'). Not deploying."
+            exit 1
+          fi
+          echo "API CORS allows https://${SITE_HOST}."
       - run: >-
           npx --yes wrangler@4.177.0 pages deploy dist --project-name=dental-admin --branch=main
           --commit-hash=${{ github.sha }}

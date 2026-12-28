@@ -323,7 +323,7 @@ Already passed against Railway. You do not need to repeat these:
 
 - The API host answers over HTTPS. Protected paths (`/auth/me`, `/exchange-rates/current`, `/products`) without a token return `401` with `error_code: unauthenticated` and the Arabic message "انتهت الجلسة، سجّل الدخول مجدداً.".
 - `POST /auth/login` with a made-up email returns `401 invalid_credentials`, "بيانات الدخول غير صحيحة.". The dashboard shows that message under the form.
-- CORS allows `https://dental-admin.pages.dev` and `http://localhost:5173` only.
+- CORS allowed `https://dental-admin.pages.dev` and `http://localhost:5173` only. The site's address is now `https://dental-admin-du0.pages.dev` (28 Dec), which the backend must allow instead.
 - The production build with the generated `_headers` (CSP) loads with no CSP error and talks to Railway.
 
 Everything after signing in still needs your super-admin account, so you run the sections above yourself.
