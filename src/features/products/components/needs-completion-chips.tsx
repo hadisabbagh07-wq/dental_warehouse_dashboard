@@ -1,11 +1,11 @@
 import { cn } from '@/core/ui/cn';
-import { NEEDS_REASONS, type ProductFilters, type ProductPage } from '../api/schemas';
+import { NEEDS_REASONS, type NeedsCompletionCounts, type ProductFilters } from '../api/schemas';
 import { productsCopy } from '../copy';
 
 const copy = productsCopy.needs;
 
 type Needs = ProductFilters['needs'];
-type Counts = NonNullable<ProductPage['needs_completion_counts']>;
+type Counts = NeedsCompletionCounts;
 
 interface NeedsCompletionChipsProps {
   value: Needs;
@@ -15,7 +15,7 @@ interface NeedsCompletionChipsProps {
 }
 
 /**
- * "بحاجة لإكمال" (BF-44, fake-only): all products, any reason, or one of the six reasons, each with
+ * "بحاجة لإكمال" (v15, BF-44; hidden until Railway serves v15): all products, any reason, or one of the six reasons, each with
  * the server's count. Pressing the chosen chip again shows every product.
  */
 export function NeedsCompletionChips({ value, counts, onChange }: NeedsCompletionChipsProps) {

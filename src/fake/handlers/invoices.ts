@@ -285,7 +285,8 @@ export const invoicesHandlers: HttpHandler[] = [
       .filter((row) => status === '' || row.status === status)
       .filter((row) => from === '' || row.finalized_at.slice(0, 10) >= from)
       .filter((row) => to === '' || row.finalized_at.slice(0, 10) <= to)
-      .filter((row) => paymentStatus === '' || paymentOf(row).status === paymentStatus);
+      // v15: one value or a comma list (`unpaid,partial`, BF-46).
+      .filter((row) => paymentStatus === '' || paymentStatus.split(',').includes(paymentOf(row).status));
     const page = paged(request, list);
     return ok({ ...page, items: page.items.map((row) => invoiceJson(row, isSuperAdmin(request), false)) });
   }),

@@ -19,6 +19,16 @@ export function useProducts(filters: ProductFilters) {
   });
 }
 
+/** "بحاجة لإكمال" counts (v15, BF-44); idle while the feature is off. */
+export function useNeedsCompletionCounts(filters: ProductFilters, enabled: boolean) {
+  return useQuery({
+    queryKey: productKeys.needsCounts(filters),
+    queryFn: ({ signal }) => repos.products.needsCompletionCounts(filters, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
 /** Product picker (purchase form): first page of `GET /products?search=`; idle while empty. */
 export function useProductSearch(text: string) {
   const search = text.trim();

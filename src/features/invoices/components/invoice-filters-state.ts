@@ -1,14 +1,21 @@
 import { useSearchParams } from 'react-router';
+import { capabilities } from '@/app/capabilities';
 import type { InvoiceFilters } from '../api/schemas';
 
 const STATUSES = ['all', 'final', 'replaced', 'cancelled'] as const;
-const PAYMENTS = ['all', 'paid', 'unpaid', 'partial'] as const;
+const PAYMENTS = ['all', 'paid', 'unpaid', 'partial', 'debt'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Filters live in the URL. Payment status filters by v14 `payment_status` (paid | unpaid | partial).
  * Filtering by partial is fine: D9 only forbids setting an invoice to partial.
  */
+function parsePayment(value: string | null): InvoiceFilters['payment'] {
+  const payment = PAYMENTS.find((p) => p === value) ?? 'all';
+  // "كل الديون" needs v15 (BF-46); without it the link falls back to all invoices.
+  return payment === 'debt' && !capabilities.allDebtsFilter ? 'all' : payment;
+}
+
 export function parseInvoiceFilters(params: URLSearchParams): InvoiceFilters {
   const page = Number.parseInt(params.get('page') ?? '1', 10);
   const from = params.get('from') ?? '';
@@ -22,7 +29,7 @@ export function parseInvoiceFilters(params: URLSearchParams): InvoiceFilters {
     from: DATE.test(from) ? from : '',
     to: DATE.test(to) ? to : '',
     status: STATUSES.find((status) => status === params.get('status')) ?? 'all',
-    payment: PAYMENTS.find((payment) => payment === params.get('payment')) ?? 'all',
+    payment: parsePayment(params.get('payment')),
   };
 }
 

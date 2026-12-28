@@ -10,7 +10,7 @@ const SUPER_ADMIN = { id: 1, name: 'المدير العام' };
 const RAMI = { id: 4, name: 'رامي' };
 
 const seed: readonly FakeExchangeRate[] = [
-  { id: 1, usd_to_syp: '127', set_by: SUPER_ADMIN, created_at: '2026-11-16T08:00:00+00:00' },
+  { id: 1, usd_to_syp: '127', set_by: SUPER_ADMIN, created_at: '2026-11-14T08:00:00+00:00' },
   { id: 2, usd_to_syp: '128', set_by: SUPER_ADMIN, created_at: '2026-11-19T08:10:00+00:00' },
   { id: 3, usd_to_syp: '129', set_by: RAMI, created_at: '2026-11-21T09:30:00+00:00' },
   { id: 4, usd_to_syp: '130', set_by: SUPER_ADMIN, created_at: '2026-11-24T07:45:00+00:00' },

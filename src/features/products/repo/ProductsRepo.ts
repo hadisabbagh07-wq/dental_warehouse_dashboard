@@ -1,6 +1,7 @@
 import type { WithMessage } from '@/core/api';
 import type {
   LowStockPage,
+  NeedsCompletionCounts,
   Product,
   ProductFilters,
   ProductPage,
@@ -15,6 +16,8 @@ export interface ProductsRepo {
   /** First `limit` low-stock products; `pagination.total` is the full count (BF-17). */
   lowStock(limit: number, signal?: AbortSignal): Promise<LowStockPage>;
   list(filters: ProductFilters, signal?: AbortSignal): Promise<ProductPage>;
+  /** `GET /products/needs-completion/counts` over the other list filters (v15, BF-44). */
+  needsCompletionCounts(filters: ProductFilters, signal?: AbortSignal): Promise<NeedsCompletionCounts>;
   get(id: number, signal?: AbortSignal): Promise<Product>;
   /** `GET /products/barcode/{code}`: a barcode or a product_code (404 `product_not_found`). */
   byCode(code: string, signal?: AbortSignal): Promise<Product>;

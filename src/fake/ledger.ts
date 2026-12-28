@@ -1,7 +1,8 @@
 import { customerById } from './db/customers';
 import { type FakeInvoice, type FakeInvoicePayment, invoicesDb } from './db/invoices';
 import { fakeUsers } from './db/users';
-import { cents, FAKE_RATE, pairJson, raw, toAmount, usdToSyp, zeroPair } from './money';
+import { servesV15 } from './v15';
+import { cents, FAKE_RATE, marginPercent, pairJson, raw, toAmount, usdToSyp, zeroPair } from './money';
 
 /**
  * The fake server's books: invoice totals, payments, balances and debts, all worked out from the
@@ -194,23 +195,26 @@ const bucketOf = (finalizedAt: string) => {
 
 /**
  * `GET /reports/debt-aging` like v14: totals per age bucket, then per customer (paged).
- * v14 sends no `share_percent`; neither does the fake, so the UI shows what the server gives.
+ * v15 adds `share_percent`: the bucket's share of all debts in USD, 2 dp, 0 when there are none.
  */
 export function debtAging(asOf: string) {
   const rows = openInvoices().map((invoice) => ({ invoice, ...paymentOf(invoice) }));
+  const total = sum(rows.map((row) => row.dueMinor));
   const inBucket = (bucket: string, list: typeof rows) =>
     list.filter((row) => bucketOf(row.invoice.finalized_at) === bucket);
   return {
     as_of: asOf,
     invoices_count: rows.length,
-    total: pairJson(sum(rows.map((row) => row.dueMinor))),
+    total: pairJson(total),
     buckets: AGE_BUCKETS.map(({ bucket, label }) => {
       const list = inBucket(bucket, rows);
+      const debt = sum(list.map((row) => row.dueMinor));
       return {
         bucket,
         label,
         invoices_count: list.length,
-        debt: pairJson(sum(list.map((row) => row.dueMinor))),
+        debt: pairJson(debt),
+        ...(servesV15() ? { share_percent: raw(marginPercent(debt.usd, total.usd) ?? '0') } : {}),
       };
     }),
     customers: debtors().map((debtor) => {

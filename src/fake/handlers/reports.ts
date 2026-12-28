@@ -1,6 +1,7 @@
 import { http, type HttpHandler } from 'msw';
 import { daysSince, toIsoDate } from '@/core/dates';
 import { exchangeRatesDb } from '../db/exchange-rates';
+import { servesV15 } from '../v15';
 import { fakeProducts } from '../db/products';
 import { reportsDb, type SeriesGroup } from '../db/reports';
 import { pairOf } from '../ledger';
@@ -28,14 +29,20 @@ export const reportsHandlers: HttpHandler[] = [
     const period = range(new URL(request.url).searchParams, today);
     if (!period) return badRange();
     const rate = exchangeRatesDb.current();
-    const atStart = exchangeRatesDb.at(`${period.from}T00:00:00+03:00`);
+    // v15 `change_30d`: the current rate minus the rate in effect 30 days ago (null if none then).
+    const monthAgo = exchangeRatesDb.at(new Date(Date.now() - 30 * 86_400_000).toISOString());
     return ok({
       exchange_rate: {
         usd_to_syp: raw(rate.usd_to_syp),
         set_at: rate.created_at,
         set_by: rate.set_by.name, // v12: the name only
-        // Fake-only until BF-09: change since the start of the period.
-        change: atStart ? raw(toAmount(cents(rate.usd_to_syp) - cents(atStart.usd_to_syp))) : null,
+        ...(servesV15()
+          ? {
+              change_30d: monthAgo
+                ? raw(toAmount(cents(rate.usd_to_syp) - cents(monthAgo.usd_to_syp)))
+                : null,
+            }
+          : {}),
       },
       today: reportsDb.row(today, today, today),
       period: { ...reportsDb.row(period.from, period.to, today), ...period },

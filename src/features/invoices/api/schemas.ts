@@ -210,8 +210,8 @@ export interface InvoiceFilters {
   from: string;
   to: string;
   status: 'all' | 'final' | 'replaced' | 'cancelled';
-  /** BF-04. `partial` is never offered (handoff [3]). */
-  payment: 'all' | 'paid' | 'unpaid' | 'partial';
+  /** v14 `payment_status`; `debt` = "كل الديون" (`unpaid,partial`, v15 BF-46). */
+  payment: 'all' | 'paid' | 'unpaid' | 'partial' | 'debt';
 }
 
 export type InvoiceSummary = z.infer<typeof invoiceSummarySchema>;
