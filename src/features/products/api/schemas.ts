@@ -45,6 +45,36 @@ export const productImageSchema = z.object({
 const PRICE_SLOTS = ['first', 'second'] as const;
 export type PriceSlot = (typeof PRICE_SLOTS)[number];
 
+const priceSlots = z
+  .array(z.string())
+  .transform((tiers) => tiers.filter((tier): tier is PriceSlot => PRICE_SLOTS.some((slot) => slot === tier)));
+
+/**
+ * v15 §7 `Product.units[]` (packaging): the base unit (factor 1) and up to 2 more. Stock and the
+ * product's cost stay in the base unit; a unit's cost and prices are the server's. The base unit's
+ * prices, barcode and max discount are the product's own.
+ */
+export const productUnitSchema = z.object({
+  id: intSchema,
+  unit_id: intSchema,
+  name: z.string(),
+  /** How many base units one of this unit holds ("علبة = 10 قطعة" → 10). */
+  factor: intSchema,
+  is_base: z.boolean(),
+  /** `cost` reaches the super admin only. */
+  prices: z.object({ cost: moneyPairSchema.optional(), first: moneyPairSchema, second: moneyPairSchema }),
+  barcode: z.string().nullable(),
+  /** `null` = the product's own percent; `100` = no limit (v15). */
+  first_max_discount_percent: decimalSchema.nullable(),
+  second_max_discount_percent: decimalSchema.nullable(),
+  min_prices: z.object({ first: moneyPairSchema.nullable(), second: moneyPairSchema.nullable() }),
+  missing_prices: priceSlots,
+  sort_order: intSchema.optional(),
+});
+
+/** v15 `stock_breakdown`: the stock in the biggest units first (43 → 4 علب + 3 قطع). */
+export const stockBreakdownSchema = z.array(z.object({ name: z.string(), qty: intSchema }));
+
 /** `Product` (docs/api_contract.md §4, v14). `prices.cost` and `cost_missing` reach the super admin only. */
 export const productSchema = z.object({
   id: intSchema,
@@ -85,7 +115,13 @@ export const productSchema = z.object({
   is_low_stock: z.boolean(),
   is_active: z.boolean(),
   created_at: z.string(),
+  /** v15: empty = no units, the product works as before. Optional until Railway serves v15. */
+  units: z.array(productUnitSchema).optional().default([]),
+  stock_breakdown: stockBreakdownSchema.optional().default([]),
 });
+
+export type ProductUnit = z.infer<typeof productUnitSchema>;
+export type StockBreakdown = z.infer<typeof stockBreakdownSchema>;
 
 /** Why a product "بحاجة لإكمال" (BF-44, fake-only): decided by the server, never by the UI. */
 export const NEEDS_REASONS = [
@@ -123,6 +159,25 @@ export const productPageSchema = z.object({
 const typedDecimal = z.string().regex(/^\d{1,9}(\.\d{1,4})?$/);
 const typedWhole = z.string().regex(/^\d{1,9}$/);
 
+/**
+ * v15 §7: a product's units in the request. The whole list is sent
+ * (replace); `[]` removes every unit. The base unit (factor 1) carries no prices of its own: it
+ * uses the product's. Extra units' prices are typed in `price_currency`; a price left out keeps the
+ * server's. A `null` percent = the product's own; `null` barcode = none.
+ */
+export const productUnitRequestSchema = z.object({
+  unit_id: z.number().int().positive(),
+  factor: z.number().int().positive(),
+  is_base: z.boolean(),
+  first_price: z.string().optional(),
+  second_price: z.string().optional(),
+  barcode: z.string().nullable().optional(),
+  first_max_discount_percent: z.string().nullable().optional(),
+  second_max_discount_percent: z.string().nullable().optional(),
+});
+export type ProductUnitRequest = z.input<typeof productUnitRequestSchema>;
+const productUnitsRequestSchema = z.array(productUnitRequestSchema).max(3);
+
 /** Body of `POST /products` (multipart) and `PUT /products/{id}` (JSON). */
 export const productRequestSchema = z.object({
   name: z.string().min(1),
@@ -139,6 +194,8 @@ export const productRequestSchema = z.object({
   initial_stock: typedWhole.optional(),
   /** Edit only. */
   is_active: z.boolean().optional(),
+  /** v15 §7: sent only when the product has units (create) or they changed (edit). */
+  units: productUnitsRequestSchema.optional(),
 });
 
 /** 0–100 with up to 2 decimals, as typed (no maths in the UI). */

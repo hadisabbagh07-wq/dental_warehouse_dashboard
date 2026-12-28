@@ -10,6 +10,8 @@ const NAV_ORDER = [
   'الديون',
   'التقارير',
   'المستخدمون',
+  // Proposed v15 units (fake-only, hidden on the real API until v15): Settings → الوحدات.
+  'الإعدادات',
 ];
 
 test.describe('layout shell (Phase 0c)', () => {

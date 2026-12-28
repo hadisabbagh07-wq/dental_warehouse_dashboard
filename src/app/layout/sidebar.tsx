@@ -8,7 +8,7 @@ import { Pill } from '@/core/ui/pill';
 import { avatarInitial } from '@/core/utils/initial';
 import { useLogout, useMe } from '@/features/auth/hooks/use-session';
 import { useDebtsSummary } from '@/features/debts/hooks/use-debts-summary';
-import { type NavItem, navItems } from './nav-items';
+import { type NavItem, visibleNavItems } from './nav-items';
 
 /** Floating dark sidebar (Option B): brand, navigation, signed-in user + logout. */
 export function Sidebar() {
@@ -25,7 +25,7 @@ export function Sidebar() {
 
         <nav aria-label={ar.nav.label}>
           <ul className="flex flex-col gap-1">
-            {navItems.map((item) => (
+            {visibleNavItems().map((item) => (
               <li key={item.path}>
                 <SidebarLink item={item} />
               </li>

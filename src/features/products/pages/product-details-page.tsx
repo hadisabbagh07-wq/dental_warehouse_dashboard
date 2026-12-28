@@ -22,9 +22,12 @@ import { categoryPath } from '../components/category-path';
 import { knownPrice } from '../components/known-price';
 import { ActivePill } from '../components/product-bits';
 import { ProductPhotos } from '../components/product-photos';
+import { ProductUnitsCard } from '../components/product-units-card';
 import { ProductNotFound } from '../components/product-not-found';
 import { productsCopy } from '../copy';
 import { useDeleteProduct, useProduct, useUpdateProduct } from '../hooks/use-products';
+import { capabilities } from '@/app/capabilities';
+import { StockBreakdown } from '@/core/ui/stock-breakdown';
 
 const copy = productsCopy.details;
 
@@ -132,9 +135,12 @@ function ProductDetails({ product }: { product: Product }) {
         <CardHeader title={copy.stock} />
         <dl className="grid grid-cols-2 gap-4">
           <Info label={copy.quantity}>
-            <span className="flex items-center gap-2">
-              <span className="text-2xl font-bold tabular-nums">{product.stock_quantity}</span>
-              {product.is_low_stock && <Pill tone="warning">{productsCopy.list.lowStock}</Pill>}
+            <span className="flex flex-col gap-1">
+              <span className="flex items-center gap-2">
+                <span className="text-2xl font-bold tabular-nums">{product.stock_quantity}</span>
+                {product.is_low_stock && <Pill tone="warning">{productsCopy.list.lowStock}</Pill>}
+              </span>
+              {capabilities.units && <StockBreakdown parts={product.stock_breakdown} />}
             </span>
           </Info>
           <Info label={copy.minAlert}>
@@ -142,6 +148,7 @@ function ProductDetails({ product }: { product: Product }) {
           </Info>
         </dl>
       </Card>
+      {capabilities.units && <ProductUnitsCard product={product} names={names} />}
       <Card className="desktop:col-span-3">
         <CardHeader title={copy.info} />
         <dl className="grid grid-cols-2 gap-4 desktop:grid-cols-3">

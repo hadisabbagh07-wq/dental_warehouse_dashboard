@@ -329,6 +329,24 @@ Already passed against Railway. You do not need to repeat these:
 
 Everything after signing in still needs your super-admin account, so you run the sections above yourself.
 
+## Units of measure (v15, hidden until Railway serves v15)
+
+Built to v15 §7, behind `capabilities.units`. On 27 Dec Railway still answered 404 for `GET /units`. Until the flag is turned on, check that nothing of it shows:
+
+- [ ] No "الإعدادات" item in the sidebar; opening `/settings/units` shows the not-found page.
+- [ ] Stock list, product stock page, products list and product page show the stock number only (no "بالوحدات" line).
+- [ ] The stock import page has no base-unit note.
+- [ ] Invoice lines show the quantity only (no unit name).
+- [ ] The product form has no "الوحدات" section; saving a product sends no `units` field. The product page has no units table.
+- [ ] No request to `/units` in the browser's network tab.
+
+Once Railway serves v15 and the flag is on (read-only first):
+
+- [ ] الإعدادات → الوحدات lists `GET /units` (name, status). No delete button.
+- [ ] Add a test unit, rename it, deactivate it (write checks: on a test unit only).
+- [ ] A product with units shows "بالوحدات: …" under its stock, as in `stock_breakdown`.
+- [ ] An invoice sold by the box shows the unit name under the quantity.
+
 ## Backend v15: "كل الديون", "بحاجة لإكمال", debt-age bar, 30-day rate change
 
 On 27 Dec Railway still answered 404 for `/products/needs-completion/counts`, so it does not serve v15 yet. Until it does:

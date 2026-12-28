@@ -530,6 +530,43 @@ The dashboard shows one tile per bucket (server `label`, `debt.usd`, `invoices_c
 
 ### `POST /users/{id}/password` [fake-only] — The dashboard's current call, shown only on the fake API (`capabilities.resetUserPassword`); stays fake-only (slice J dropped).
 
+## 10a. Units of measure (v15 §7)
+
+Source: `docs/api_changes_backend.md` v15 §7 (backend, 27 Dec 2026). Built to v15. **Hidden on the real API** (`capabilities.units`) until Railway serves v15: on 27 Dec `GET /units` still answered 404 there. Turn the flag on when it answers 401 without a token.
+
+### `GET /units` [v15] — Settings → الوحدات; the product form's unit picker. All roles. `data: Unit[]`, `Unit = { id, name, is_active }`. Only active units are offered for a new product unit.
+
+### `POST /units` [v15] — "إضافة الوحدة". Super admin. Body `{ name }`.
+
+### `PATCH /units/{id}` [v15] — "حفظ الوحدة" (rename) and "تفعيل / إيقاف". Body `{ name }` or `{ is_active }`. Super admin. **No delete in v15**: a deactivated unit stays on the products that use it.
+
+### Product fields (v15)
+
+- `units: ProductUnit[]`. Empty = no units, the product works as before. `ProductUnit = { id, unit_id, name, factor, is_base, barcode, prices: { cost (super admin), first, second }, min_prices: { first, second }, missing_prices, first_max_discount_percent, second_max_discount_percent, sort_order }`. One base unit (`factor: 1`), whose prices, barcode and max discount are the product's own; up to 2 more.
+- A unit's `null` max discount = the product's own percent; `100` = no limit.
+- `stock_breakdown: [{ name, qty }]`: the stock in units, biggest first. Shown under the stock quantity in the stock list, product stock page, products list and product page.
+- Stock, `min_stock_alert`, stock adjustments, `initial_stock` and the stock import are in the **base unit**. A unit's cost comes from the server.
+- `GET /products/barcode/{code}` adds `matched_unit` (not used by the dashboard).
+
+### Invoice lines (v15)
+
+`items[].product_unit_id`, `unit_name`, `unit_factor` and `base_quantity`, as at sale time (`null` / `null` / 1 without units). `quantity` is in the line's unit. The invoice page shows `unit_name` under the quantity. Reports count `units_sold` in the base unit and show no unit names.
+
+### Product units in requests (v15, used by the product form)
+
+`POST /products` and `PATCH /products/{id}` take `units`, which is the whole list (a unit left out is removed and its barcode freed; `[]` = no units; no `units` = no change). The form sends row 0 = the base unit `{ unit_id, factor: 1, is_base: true }` with no prices (its prices, barcode and max discount are the product's). Each extra unit is `{ unit_id, factor, is_base: false, first_price?, second_price?, barcode, first_max_discount_percent, second_max_discount_percent }`:
+
+- `factor` is a whole number of 2 or more, and two units can't share it (checked in the form too).
+- Prices are typed in `price_currency`. An empty price box is left out, so a unit the server knows keeps its price.
+- An empty barcode is sent as `null`.
+- An empty percent is sent as `null`, which means the product's own percent.
+
+Multipart `POST` sends Laravel array fields (`units[0][unit_id]=4`). `PATCH` sends JSON, and only when the units changed, with `price_currency`. 422 errors use `units.N.field`, where N counts the base unit as 0, and the form puts them on that row. `base_unit_id` errors such as `base_unit_locked` (changing the base unit while there is stock) show the server's message.
+
+### Not in the dashboard yet
+
+Purchases by unit (`product_unit_id` and `unit_cost` per purchase line, or the unit's barcode) are in v15 but not in the purchase form: a follow-up if wanted.
+
 ---
 
 ## 11. Not used by the dashboard (mobile app only)
@@ -641,5 +678,9 @@ Priority: **P1** blocks a planned page, **P2** blocks part of a widget, **P3** n
 | BF-44 | P2  | **In v15:** products "بحاجة لإكمال": a filter and a count per reason (`missing_prices`, `cost_missing`, `no_images`, `no_description`, `out_of_stock`, `general_subcategory`)                                                                                                                                                                                                                                            | products page                          | `GET /products?needs_completion=1&reason=<r>` plus `GET /products/needs-completion/counts` (same filters; `all` = at least one reason; `cost_missing` absent for an admin). Hidden (`capabilities.needsCompletion`) until Railway serves v15 |
 | BF-45 | P3  | Stock import: say the currency of `cost_before`/`cost_after` (USD, or the row's `cost_currency`?)                                                                                                                                                                                                                                                                                                                        | stock import (PR G)                    | shown as USD until confirmed                                                                                                                                                                                                                 |
 | BF-46 | P3  | **In v15:** `payment_status` takes a comma list: `unpaid,partial` = every invoice that still has a debt ("كل الديون")                                                                                                                                                                                                                                                                                                    | invoices page                          | sent with `status=final` (drafts are unpaid too). Hidden (`capabilities.allDebtsFilter`) until Railway serves v15                                                                                                                            |
+| BF-47 | P3  | **Answered in v15:** no unit delete (deactivate instead) and no `products_count`. The delete was dropped from the dashboard                                                                                                                                                                                                                                                                                              | Settings → الوحدات                     | done                                                                                                                                                                                                                                         |
+| BF-48 | P2  | **Not in v15:** no `suggested_prices`. Per Saleh (27 Dec, no maths in the UI) a new unit's price box starts empty                                                                                                                                                                                                                                                                                                        | product form                           | closed                                                                                                                                                                                                                                       |
+| BF-49 | P3  | **Answered in v15:** reports count `units_sold` in the base unit, with no unit names                                                                                                                                                                                                                                                                                                                                     | reports                                | done                                                                                                                                                                                                                                         |
+| BF-50 | P2  | **Answered in v15:** `units` on `POST`/`PUT`/`PATCH /products` (§10a)                                                                                                                                                                                                                                                                                                                                                    | product form                           | done                                                                                                                                                                                                                                         |
 
 Retired with v12: BF-02 (purchases), BF-03 (category key), BF-23 (global search), BF-25 (→ handoff "Also open"), BF-26 (→ [7]), BF-27 (→ [5]), BF-28 and BF-29 (→ v12 prices and [10]), BF-30 (→ cancel, [6]), BF-31 (→ line edits), BF-32 (→ payment status, [3], [11]).

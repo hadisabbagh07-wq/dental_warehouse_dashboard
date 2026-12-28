@@ -36,6 +36,8 @@ const product: Product = {
   is_low_stock: true,
   is_active: true,
   created_at: '2026-06-01T08:00:00+00:00',
+  units: [],
+  stock_breakdown: [],
 };
 
 const valid = {

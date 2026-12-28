@@ -94,6 +94,9 @@ export function InvoiceLines({
                   <td className="py-3 pe-4">
                     <span className="flex flex-col items-start gap-1">
                       <span className="font-semibold text-ink tabular-nums">{item.quantity}</span>
+                      {capabilities.units && item.unit_name != null && (
+                        <span className="text-sm text-muted">{item.unit_name}</span>
+                      )}
                       {item.returned_quantity > 0 && (
                         <Pill tone="warning">{copy.returned(item.returned_quantity)}</Pill>
                       )}

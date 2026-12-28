@@ -2,9 +2,11 @@ import { http, type HttpHandler } from 'msw';
 import { categoryById } from '../db/categories';
 import { type FakeProduct, type FakeProductImage, isLowStock, productsDb } from '../db/products';
 import { stockMovementsDb } from '../db/stock-movements';
+import { unitsDb } from '../db/units';
 import { authDb } from '../db/users';
 import { FAKE_RATE, minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp } from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
+import { readUnits, unitRowsFromForm } from './product-units';
 import { requireUser } from './session';
 
 const RATE = FAKE_RATE;
@@ -26,15 +28,92 @@ function priceMinor(p: FakeProduct, slot: Slot) {
 
 /** v14 `min_prices`: price × (100 − percent) / 100, half-up (fake server maths). */
 function minPrice(p: FakeProduct, slot: 'first' | 'second') {
-  const percent = p.max_discount?.[slot] ?? null;
+  return minOf(
+    priceMinor(p, slot),
+    p.max_discount?.[slot] ?? null,
+    p.price_currency === 'syp' && !!p.syp_prices,
+  );
+}
+
+function minOf(price: { usd: bigint; syp: bigint }, percent: string | null, sypExact: boolean) {
   if (percent === null) return null;
   const keep = 10_000n - minorHalfUp(percent); // percent × 100
-  const price = priceMinor(p, slot);
   const cut = (minor: bigint) => (minor * keep + 5_000n) / 10_000n;
   // v14: SYP follows USD rounded to 10, except a product priced in SYP (its SYP stays exact).
   const usd = cut(price.usd);
-  const syp = p.price_currency === 'syp' && p.syp_prices ? cut(price.syp) : usdToSyp(usd, RATE);
+  const syp = sypExact ? cut(price.syp) : usdToSyp(usd, RATE);
   return pairJson({ usd, syp });
+}
+
+const times = (pair: { usd: bigint; syp: bigint }, factor: number) => {
+  const usd = pair.usd * BigInt(factor);
+  return { usd, syp: usdToSyp(usd, RATE) };
+};
+
+/** v15 `Product.units`: the base unit carries the product's own prices, barcode and limits. */
+function unitsJson(p: FakeProduct) {
+  return (p.units ?? []).map((u, index) => {
+    const name = unitsDb.find(u.unit_id)?.name ?? '';
+    if (u.is_base) {
+      return {
+        id: u.id,
+        unit_id: u.unit_id,
+        name,
+        factor: 1,
+        is_base: true,
+        prices: {
+          cost: pairJson(priceMinor(p, 'cost')),
+          first: pairJson(priceMinor(p, 'first')),
+          second: pairJson(priceMinor(p, 'second')),
+        },
+        barcode: p.barcode,
+        first_max_discount_percent: raw_(p.max_discount?.first),
+        second_max_discount_percent: raw_(p.max_discount?.second),
+        min_prices: { first: minPrice(p, 'first'), second: minPrice(p, 'second') },
+        missing_prices: (['first', 'second'] as const).filter((tier) => unknown(p.prices[tier])),
+        sort_order: 0,
+      };
+    }
+    const prices = u.prices ?? { first: '0', second: '0' };
+    const pair = (tier: 'first' | 'second') => pairMinor(prices[tier]);
+    return {
+      id: u.id,
+      unit_id: u.unit_id,
+      name,
+      factor: u.factor,
+      is_base: false,
+      // v15: a unit's cost = the product's (base) cost × factor, on the server.
+      prices: {
+        cost: pairJson(times(priceMinor(p, 'cost'), u.factor)),
+        first: pairJson(pair('first')),
+        second: pairJson(pair('second')),
+      },
+      barcode: u.barcode ?? null,
+      first_max_discount_percent: raw_(u.max_discount?.first),
+      second_max_discount_percent: raw_(u.max_discount?.second),
+      // v15: a unit's null percent = the product's own percent.
+      min_prices: {
+        first: minOf(pair('first'), u.max_discount?.first ?? p.max_discount?.first ?? null, false),
+        second: minOf(pair('second'), u.max_discount?.second ?? p.max_discount?.second ?? null, false),
+      },
+      missing_prices: (['first', 'second'] as const).filter((tier) => unknown(prices[tier])),
+      sort_order: index,
+    };
+  });
+}
+
+/** v15 `stock_breakdown`: the base quantity in the biggest units first (43 → 4 علب + 3 قطع). */
+export function stockBreakdown(p: Pick<FakeProduct, 'units' | 'stock_quantity'>) {
+  const units = [...(p.units ?? [])].sort((a, b) => b.factor - a.factor);
+  if (units.length === 0) return [];
+  let left = p.stock_quantity;
+  const parts: { name: string; qty: number }[] = [];
+  for (const u of units) {
+    const qty = Math.floor(left / u.factor);
+    left -= qty * u.factor;
+    if (qty > 0) parts.push({ name: unitsDb.find(u.unit_id)?.name ?? '', qty });
+  }
+  return parts;
 }
 
 /** The product's category with its current names (categories can be renamed or moved). */
@@ -81,6 +160,8 @@ export function productJson(p: FakeProduct) {
     is_low_stock: isLowStock(p),
     is_active: p.is_active,
     created_at: p.created_at,
+    units: unitsJson(p),
+    stock_breakdown: stockBreakdown(p),
   };
 }
 
@@ -445,8 +526,17 @@ export const productsHandlers: HttpHandler[] = [
     const form = await request.formData();
     const valid = validate(formFields(form), null);
     if (valid instanceof Response) return valid;
+    // v15 §7 units.
+    const rows = unitRowsFromForm(form);
+    const read =
+      rows === undefined
+        ? { units: [] }
+        : readUnits(rows, form.get('price_currency') === 'syp' ? 'syp' : 'usd', null);
+    if ('errors' in read)
+      return fail(422, 'validation_failed', Object.values(read.errors)[0]?.[0] ?? INVALID, read.errors);
     const created = productsDb.add({
       ...valid.fields,
+      ...(read.units.length > 0 ? { units: read.units } : {}),
       description: null,
       image_url: null,
       stock_quantity: 0,
@@ -521,7 +611,23 @@ export const productsHandlers: HttpHandler[] = [
     if (denied) return denied;
     const product = productsDb.find(idOf(params));
     if (!product) return fail(404, 'product_not_found', NOT_FOUND);
-    return patchProduct(product, patchFields(await request.json()), null);
+    const body: unknown = await request.json();
+    // v15 §7 units: the whole list, prices in price_currency (or the product's own).
+    if (typeof body === 'object' && body !== null && 'units' in body) {
+      const sent = (body as { price_currency?: unknown }).price_currency;
+      const currency =
+        sent === 'syp' || (sent === undefined && product.price_currency === 'syp') ? 'syp' : 'usd';
+      const read = readUnits(body.units, currency, product);
+      if ('errors' in read)
+        return fail(422, 'validation_failed', Object.values(read.errors)[0]?.[0] ?? INVALID, read.errors);
+      const before = product.units ?? [];
+      productsDb.update(product.id, { units: read.units });
+      const response = patchProduct(productsDb.find(product.id) ?? product, patchFields(body), null);
+      // All or nothing: a refused patch keeps the old units.
+      if (response.status !== 200) productsDb.update(product.id, { units: before });
+      return response;
+    }
+    return patchProduct(product, patchFields(body), null);
   }),
 
   // Photos (v14, PR D): order and primary; all ids in `order`.

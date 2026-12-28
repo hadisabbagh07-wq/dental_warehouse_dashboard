@@ -16,8 +16,10 @@ import { Segmented } from '@/core/ui/segmented';
 import { SelectField } from '@/core/ui/select-field';
 import type { CategoryTree } from '@/features/categories/api/schemas';
 import { type Product, PRODUCT_IMAGE_TYPES, type ProductPatch, type ProductRequest } from '../api/schemas';
+import { capabilities } from '@/app/capabilities';
 import { productsCopy } from '../copy';
 import { imagesProblem } from './product-images';
+import { ProductUnitsSection } from './product-units-section';
 import {
   emptyProductForm,
   formToPatch,
@@ -49,6 +51,28 @@ const SERVER_FIELDS: Record<string, FieldPath<ProductFormInput>> = {
   first_max_discount_percent: 'first_max_discount_percent',
   second_max_discount_percent: 'second_max_discount_percent',
 };
+
+/**
+ * v15: `units.N.field` errors (N counts the base unit first) → the form's extra-unit rows.
+ * The base unit row's errors go to the base unit select.
+ */
+const UNIT_FIELDS = [
+  'unit_id',
+  'factor',
+  'first_price',
+  'second_price',
+  'barcode',
+  'first_max_discount_percent',
+  'second_max_discount_percent',
+] as const;
+function unitField(key: string): FieldPath<ProductFormInput> | undefined {
+  const match = /^units\.(\d+)\.(\w+)$/.exec(key);
+  if (!match) return key === 'units' ? 'base_unit_id' : undefined;
+  const index = Number.parseInt(match[1] ?? '', 10);
+  if (index === 0) return 'base_unit_id';
+  const field = UNIT_FIELDS.find((name) => name === match[2]);
+  return field === undefined ? undefined : `units.${index - 1}.${field}`;
+}
 
 type ProductFormProps = {
   categories: CategoryTree;
@@ -123,7 +147,7 @@ export function ProductForm(props: ProductFormProps) {
         for (const [key, messages] of Object.entries(error.fieldErrors)) {
           const message = messages[0];
           if (message === undefined) continue;
-          const field = SERVER_FIELDS[key];
+          const field = SERVER_FIELDS[key] ?? unitField(key);
           if (key === 'image' || key.startsWith('images')) setImageError(message);
           else if (field) {
             form.setError(field, { type: 'server', message }, { shouldFocus: first });
@@ -244,6 +268,12 @@ export function ProductForm(props: ProductFormProps) {
                     const shown = productToForm(product, value);
                     for (const field of ['first_price', 'second_price', 'cost_price'] as const)
                       form.setValue(field, shown[field], { shouldDirty: true });
+                    // Units the server knows: its own amounts in that currency too.
+                    shown.units.forEach((row, index) => {
+                      if (form.getValues(`units.${index}.unit_id`) !== row.unit_id) return;
+                      form.setValue(`units.${index}.first_price`, row.first_price, { shouldDirty: true });
+                      form.setValue(`units.${index}.second_price`, row.second_price, { shouldDirty: true });
+                    });
                   }
                 }}
               />
@@ -328,6 +358,8 @@ export function ProductForm(props: ProductFormProps) {
             )}
           </div>
         </Card>
+
+        {capabilities.units && <ProductUnitsSection form={form} names={names} currency={currency} />}
 
         <Card className="desktop:col-span-2">
           <CardHeader title={copy.imageSection} />

@@ -10,6 +10,7 @@ import { purchasesHandlers } from './purchases';
 import { reportsHandlers } from './reports';
 import { stockHandlers } from './stock';
 import { stockImportHandlers } from './stock-import';
+import { unitsHandlers } from './units';
 import { usersHandlers } from './users';
 
 /**
@@ -31,5 +32,6 @@ export const handlers: HttpHandler[] = [
   ...productsHandlers,
   ...purchasesHandlers,
   ...stockHandlers,
+  ...unitsHandlers,
   ...usersHandlers,
 ];

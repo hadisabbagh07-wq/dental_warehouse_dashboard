@@ -16,6 +16,8 @@ import { MovementsTable } from '../components/movements-table';
 import { StockStatusPill } from '../components/stock-bits';
 import { stockCopy } from '../copy';
 import { useStockMovements } from '../hooks/use-stock';
+import { capabilities } from '@/app/capabilities';
+import { StockBreakdown } from '@/core/ui/stock-breakdown';
 
 const copy = stockCopy.product;
 
@@ -140,9 +142,12 @@ export function ProductStockPage() {
       <dl className="grid grid-cols-3 gap-4">
         <Tile className="flex flex-col gap-2">
           <dt className="text-sm font-semibold text-muted">{copy.quantity}</dt>
-          <dd className="flex items-center gap-3 text-2xl font-bold text-ink tabular-nums">
-            {p.stock_quantity}
-            <StockStatusPill quantity={p.stock_quantity} low={p.is_low_stock} />
+          <dd className="flex flex-col gap-1">
+            <span className="flex items-center gap-3 text-2xl font-bold text-ink tabular-nums">
+              {p.stock_quantity}
+              <StockStatusPill quantity={p.stock_quantity} low={p.is_low_stock} />
+            </span>
+            {capabilities.units && <StockBreakdown parts={p.stock_breakdown} />}
           </dd>
         </Tile>
         <Tile className="flex flex-col gap-2">

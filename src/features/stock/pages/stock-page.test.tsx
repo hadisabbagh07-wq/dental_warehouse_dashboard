@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { productsDb } from '@/fake/db/products';
 import { authDb, fakeUsers } from '@/fake/db/users';
@@ -121,5 +122,22 @@ describe('ProductStockPage (Phase 4a)', () => {
   it('says when the product does not exist', async () => {
     renderAsSuperAdmin('/stock/9999');
     expect(await screen.findByRole('heading', { level: 1, name: copy.product.notFoundTitle })).toBeVisible();
+  });
+});
+
+describe('StockPage units (proposed v15, fake-only)', () => {
+  it('shows the server stock breakdown under the base quantity only when units are on', async () => {
+    renderAsSuperAdmin('/stock?q=باراسيتامول');
+    const table = await screen.findByRole('table', { name: copy.page.tableCaption });
+    const row = await within(table).findByRole('row', { name: /باراسيتامول/ });
+    expect(row).not.toHaveTextContent('كرتونة');
+  });
+
+  it('reads the breakdown biggest unit first', async () => {
+    capabilities.units = true;
+    renderAsSuperAdmin('/stock?q=باراسيتامول');
+    const table = await screen.findByRole('table', { name: copy.page.tableCaption });
+    const row = await within(table).findByRole('row', { name: /باراسيتامول/ });
+    expect(row).toHaveTextContent('540بالوحدات: كرتونة: 1، علبة: 4');
   });
 });

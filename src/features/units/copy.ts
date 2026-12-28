@@ -1,0 +1,40 @@
+/** Arabic copy of Settings → الوحدات (units of measure, v15 §7). */
+export const unitsCopy = {
+  page: {
+    title: 'الإعدادات',
+    description: 'إعدادات عامة للمستودع.',
+    sections: 'أقسام الإعدادات',
+    units: 'الوحدات',
+  },
+  list: {
+    title: 'الوحدات',
+    description:
+      'وحدات القياس التي تُباع بها المنتجات، مثل قطعة وعلبة وكرتونة. تُحدَّد وحدات كل منتج ومعاملاتها في صفحة المنتج. لا تُحذف الوحدة: أوقفها، فلا تظهر عند تعريف منتج جديد، وتبقى على المنتجات التي تستخدمها.',
+    add: 'إضافة وحدة',
+    caption: 'الوحدات',
+    name: 'الوحدة',
+    status: 'الحالة',
+    actions: 'إجراءات',
+    active: 'نشطة',
+    inactive: 'غير نشطة',
+    rename: (name: string) => `تعديل اسم ${name}`,
+    activate: (name: string) => `تفعيل ${name}`,
+    deactivate: (name: string) => `إيقاف ${name}`,
+    activateShort: 'تفعيل',
+    deactivateShort: 'إيقاف',
+    activated: (name: string) => `فُعّلت ${name}.`,
+    deactivated: (name: string) => `أُوقفت ${name}.`,
+    emptyTitle: 'لا توجد وحدات بعد',
+    emptyBody: 'أضف الوحدات التي تبيع بها، مثل قطعة وعلبة، ثم حدّدها في كل منتج.',
+  },
+  form: {
+    newTitle: 'وحدة جديدة',
+    editTitle: (name: string) => `تعديل «${name}»`,
+    name: 'اسم الوحدة',
+    nameHint: 'مثل: قطعة، علبة، كرتونة، شريط.',
+    nameRequired: 'اكتب اسم الوحدة.',
+    nameTooLong: 'اسم الوحدة 50 حرفاً على الأكثر.',
+    create: 'إضافة الوحدة',
+    save: 'حفظ الوحدة',
+  },
+} as const;

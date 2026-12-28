@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
+import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { productsDb } from '@/fake/db/products';
 import { stockMovementsDb } from '@/fake/db/stock-movements';
@@ -154,5 +155,19 @@ describe('StockImportPage (v14)', () => {
     await waitFor(() => {
       expect(calls).toBe(2); // never retried
     });
+  });
+});
+
+describe('StockImportPage units (proposed v15, fake-only)', () => {
+  it('says the quantities are in the base unit only when units are on', async () => {
+    renderAsSuperAdmin();
+    await screen.findByText(copy.countedNotAdded);
+    expect(screen.queryByText(copy.baseUnitNote)).not.toBeInTheDocument();
+  });
+
+  it('shows the base unit note with units on', async () => {
+    capabilities.units = true;
+    renderAsSuperAdmin();
+    expect(await screen.findByText(copy.baseUnitNote)).toBeVisible();
   });
 });
