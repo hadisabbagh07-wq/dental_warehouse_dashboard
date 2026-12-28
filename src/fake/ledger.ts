@@ -1,7 +1,6 @@
 import { customerById } from './db/customers';
 import { type FakeInvoice, type FakeInvoicePayment, invoicesDb } from './db/invoices';
 import { fakeUsers } from './db/users';
-import { servesV15 } from './v15';
 import { cents, FAKE_RATE, marginPercent, pairJson, raw, toAmount, usdToSyp, zeroPair } from './money';
 
 /**
@@ -214,7 +213,7 @@ export function debtAging(asOf: string) {
         label,
         invoices_count: list.length,
         debt: pairJson(debt),
-        ...(servesV15() ? { share_percent: raw(marginPercent(debt.usd, total.usd) ?? '0') } : {}),
+        share_percent: raw(marginPercent(debt.usd, total.usd) ?? '0'),
       };
     }),
     customers: debtors().map((debtor) => {

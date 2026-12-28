@@ -36,6 +36,7 @@ describe('AppShell', () => {
       expect.stringContaining(ar.nav.debts),
       ar.nav.reports,
       ar.nav.users,
+      ar.nav.settings,
     ]);
     expect(within(nav).getByRole('link', { name: ar.nav.invoices })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: ar.nav.overview })).not.toHaveAttribute('aria-current');

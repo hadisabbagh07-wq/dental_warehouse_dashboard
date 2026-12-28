@@ -15,7 +15,7 @@ interface NeedsCompletionChipsProps {
 }
 
 /**
- * "بحاجة لإكمال" (v15, BF-44; hidden until Railway serves v15): all products, any reason, or one of the six reasons, each with
+ * "بحاجة لإكمال" (v15, BF-44): all products, any reason, or one of the six reasons, each with
  * the server's count. Pressing the chosen chip again shows every product.
  */
 export function NeedsCompletionChips({ value, counts, onChange }: NeedsCompletionChipsProps) {

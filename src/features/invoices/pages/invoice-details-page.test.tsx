@@ -302,6 +302,7 @@ describe('InvoiceDetailsPage (Phase 5)', () => {
 
 describe('InvoiceDetailsPage units (proposed v15, fake-only)', () => {
   it("shows each line's unit name, as at sale time, only when units are on", async () => {
+    capabilities.units = false;
     renderAsSuperAdmin('/invoices/1');
     let row = (await lines()).getByRole('row', { name: /باراسيتامول/ });
     expect(row).not.toHaveTextContent('شريط');

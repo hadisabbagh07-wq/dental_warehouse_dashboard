@@ -160,6 +160,7 @@ describe('StockImportPage (v14)', () => {
 
 describe('StockImportPage units (proposed v15, fake-only)', () => {
   it('says the quantities are in the base unit only when units are on', async () => {
+    capabilities.units = false;
     renderAsSuperAdmin();
     await screen.findByText(copy.countedNotAdded);
     expect(screen.queryByText(copy.baseUnitNote)).not.toBeInTheDocument();

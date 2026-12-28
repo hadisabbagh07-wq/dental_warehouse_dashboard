@@ -31,11 +31,11 @@ test.describe('real API today: fake-only features are hidden or say "غير مت
     // v14 (PR I): stagnant products and the day / week / month switch are real.
     await expect(page.getByRole('list', { name: 'منتجات راكدة' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'الفترة' })).toBeVisible();
-    // v14: worker share and price edits are real now; debt age tiles too (the bar needs v15).
+    // v14: worker share and price edits are real; v15 (28 Dec): debt age bar and 30-day change.
     await expect(page.getByRole('columnheader', { name: 'من مبيعات الشهر' })).toHaveCount(1);
     await expect(page.getByRole('columnheader', { name: 'تعديلات السعر' })).toHaveCount(1);
     await expect(page.getByText('لحد 30 يوم')).toHaveCount(1);
-    await expect(page.getByText(/خلال 30 يوماً/)).toHaveCount(0);
+    await expect(page.getByText(/خلال 30 يوماً/)).toHaveCount(1);
     await shot(page, 'real-overview.png');
     expect(consoleErrors).toEqual([]);
   });
