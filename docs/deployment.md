@@ -1,7 +1,8 @@
 # Deployment (Phase 10)
 
 Decided by Saleh on 23 Dec 2026: **Cloudflare Pages**, project `dental-admin`, origin
-**`https://dental-admin.pages.dev`**. No staging. No own domain yet, so auth stays `bearer` (ADR-0003).
+**`https://dental-admin.pages.dev`**. Cloudflare gave the project **`https://dental-admin-du0.pages.dev`** instead
+(the plain name was taken); Saleh kept it on 28 Dec, so that is the production origin. No staging. No own domain yet, so auth stays `bearer` (ADR-0003).
 CI deploys `main` after both check jobs pass.
 
 ## What gets deployed
@@ -43,16 +44,18 @@ Per environment:
 The line the backend needs in `config/cors.php`:
 
 ```php
-'allowed_origins' => ['https://dental-admin.pages.dev', 'http://localhost:5173'],
+'allowed_origins' => ['https://dental-admin-du0.pages.dev', 'http://localhost:5173'],
 'supports_credentials' => false,
 ```
 
 then `php artisan config:clear`. Never `*`, never a pattern like `*.pages.dev`.
 
-**Checked on 27 Dec 2026 against Railway: already live.** A preflight from `https://dental-admin.pages.dev` gets
+**On 27 Dec 2026 Railway allowed the old name.** A preflight from `https://dental-admin.pages.dev` got
 `access-control-allow-origin: https://dental-admin.pages.dev` (GET and POST, headers `authorization`,
 `content-type`, `accept-language`). `http://localhost:5173` is allowed too, and any other origin gets no
-CORS header. Nothing to ask the backend for.
+CORS header. On 28 Dec `https://dental-admin-du0.pages.dev` got no CORS header yet: the backend must
+swap the origin to the line above. The deploy job checks this with the same preflight and does not upload
+until the API allows the site origin.
 
 ## Security headers (`dist/_headers`)
 
@@ -92,7 +95,7 @@ the server's "بيانات الدخول غير صحيحة." (`401 invalid_creden
    project itself (`wrangler pages project create dental-admin --production-branch=main`) when it is
    missing, and skips that step when it exists.
 3. Before uploading, the deploy job reads the project and stops with an error if its address is not
-   exactly `dental-admin.pages.dev` (name taken) or its production branch is not `main`. Then the CORS
+   exactly `dental-admin-du0.pages.dev` (the address Cloudflare gave and Saleh kept) or its production branch is not `main`. Then the CORS
    origin and these docs must change first.
 4. Account ID: on the **Workers & Pages** overview page it is shown on the right as **Account ID**
    (or: account name menu → **Copy account ID**). Copy it.
@@ -127,7 +130,7 @@ Repository → **Settings** → **Secrets and variables** → **Actions** → **
 
 1. Repository → **Actions** → latest **CI** run on `main` → **Re-run all jobs** (or merge the next PR).
    The **deploy (Cloudflare Pages)** job turns green.
-2. Open <https://dental-admin.pages.dev>, sign in as super admin and go through
+2. Open <https://dental-admin-du0.pages.dev>, sign in as super admin and go through
    `docs/real-api-testing.md`, **read-only pages first**. Change data only on test records.
 3. Browser dev tools → **Console**: no "Content Security Policy" errors. **Network** → the document
    response shows the `content-security-policy` header.
