@@ -156,6 +156,25 @@ export const productPageSchema = z.object({
 const typedDecimal = z.string().regex(/^\d{1,9}(\.\d{1,4})?$/);
 const typedWhole = z.string().regex(/^\d{1,9}$/);
 
+/**
+ * v15 §7: a product's units in the request. The whole list is sent
+ * (replace); `[]` removes every unit. The base unit (factor 1) carries no prices of its own: it
+ * uses the product's. Extra units' prices are typed in `price_currency`; a price left out keeps the
+ * server's. A `null` percent = the product's own; `null` barcode = none.
+ */
+export const productUnitRequestSchema = z.object({
+  unit_id: z.number().int().positive(),
+  factor: z.number().int().positive(),
+  is_base: z.boolean(),
+  first_price: z.string().optional(),
+  second_price: z.string().optional(),
+  barcode: z.string().nullable().optional(),
+  first_max_discount_percent: z.string().nullable().optional(),
+  second_max_discount_percent: z.string().nullable().optional(),
+});
+export type ProductUnitRequest = z.input<typeof productUnitRequestSchema>;
+const productUnitsRequestSchema = z.array(productUnitRequestSchema).max(3);
+
 /** Body of `POST /products` (multipart) and `PUT /products/{id}` (JSON). */
 export const productRequestSchema = z.object({
   name: z.string().min(1),
@@ -172,6 +191,8 @@ export const productRequestSchema = z.object({
   initial_stock: typedWhole.optional(),
   /** Edit only. */
   is_active: z.boolean().optional(),
+  /** v15 §7: sent only when the product has units (create) or they changed (edit). */
+  units: productUnitsRequestSchema.optional(),
 });
 
 /** 0–100 with up to 2 decimals, as typed (no maths in the UI). */

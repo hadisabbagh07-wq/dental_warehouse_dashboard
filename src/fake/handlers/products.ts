@@ -6,6 +6,7 @@ import { unitsDb } from '../db/units';
 import { authDb } from '../db/users';
 import { FAKE_RATE, minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp } from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
+import { readUnits, unitRowsFromForm } from './product-units';
 import { requireUser } from './session';
 
 const RATE = FAKE_RATE;
@@ -517,8 +518,17 @@ export const productsHandlers: HttpHandler[] = [
     const form = await request.formData();
     const valid = validate(formFields(form), null);
     if (valid instanceof Response) return valid;
+    // v15 §7 units.
+    const rows = unitRowsFromForm(form);
+    const read =
+      rows === undefined
+        ? { units: [] }
+        : readUnits(rows, form.get('price_currency') === 'syp' ? 'syp' : 'usd', null);
+    if ('errors' in read)
+      return fail(422, 'validation_failed', Object.values(read.errors)[0]?.[0] ?? INVALID, read.errors);
     const created = productsDb.add({
       ...valid.fields,
+      ...(read.units.length > 0 ? { units: read.units } : {}),
       description: null,
       image_url: null,
       stock_quantity: 0,
@@ -593,7 +603,23 @@ export const productsHandlers: HttpHandler[] = [
     if (denied) return denied;
     const product = productsDb.find(idOf(params));
     if (!product) return fail(404, 'product_not_found', NOT_FOUND);
-    return patchProduct(product, patchFields(await request.json()), null);
+    const body: unknown = await request.json();
+    // v15 §7 units: the whole list, prices in price_currency (or the product's own).
+    if (typeof body === 'object' && body !== null && 'units' in body) {
+      const sent = (body as { price_currency?: unknown }).price_currency;
+      const currency =
+        sent === 'syp' || (sent === undefined && product.price_currency === 'syp') ? 'syp' : 'usd';
+      const read = readUnits(body.units, currency, product);
+      if ('errors' in read)
+        return fail(422, 'validation_failed', Object.values(read.errors)[0]?.[0] ?? INVALID, read.errors);
+      const before = product.units ?? [];
+      productsDb.update(product.id, { units: read.units });
+      const response = patchProduct(productsDb.find(product.id) ?? product, patchFields(body), null);
+      // All or nothing: a refused patch keeps the old units.
+      if (response.status !== 200) productsDb.update(product.id, { units: before });
+      return response;
+    }
+    return patchProduct(product, patchFields(body), null);
   }),
 
   // Photos (v14, PR D): order and primary; all ids in `order`.

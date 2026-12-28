@@ -336,6 +336,7 @@ Built to v15 §7, behind `capabilities.units`. On 27 Dec Railway still answered 
 - [ ] Stock list, product stock page, products list and product page show the stock number only (no "بالوحدات" line).
 - [ ] The stock import page has no base-unit note.
 - [ ] Invoice lines show the quantity only (no unit name).
+- [ ] The product form has no "الوحدات" section; saving a product sends no `units` field. The product page has no units table.
 - [ ] No request to `/units` in the browser's network tab.
 
 Once Railway serves v15 and the flag is on (read-only first):

@@ -82,4 +82,60 @@ describe('fake units API (proposed v15)', () => {
     ]);
     expect(stockBreakdown({ ...product, stock_quantity: 0 })).toEqual([]);
   });
+
+  it("replaces a product's units on PATCH, all or nothing, and refuses a bad factor or a repeat", async () => {
+    const bad = await call('PATCH', '/products/1', {
+      units: [
+        { unit_id: 1, factor: 1, is_base: true },
+        { unit_id: 1, factor: 1, is_base: false },
+      ],
+    });
+    expect(bad?.status).toBe(422);
+    const errors = ((await json(bad)).data as { errors: Record<string, string[]> }).errors;
+    expect(Object.keys(errors).sort()).toEqual(['units.1.factor', 'units.1.unit_id']);
+    const okay = await call('PATCH', '/products/1', {
+      price_currency: 'usd',
+      units: [
+        { unit_id: 1, factor: 1, is_base: true },
+        { unit_id: 2, factor: 12, is_base: false, first_price: '60', second_price: '' },
+      ],
+    });
+    expect(okay?.status).toBe(200);
+    const product = productSchema.parse((await json(okay)).data);
+    expect(product.units.map((u) => [u.name, u.factor])).toEqual([
+      ['قطعة', 1],
+      ['علبة', 12],
+    ]);
+    expect(product.units[1]?.missing_prices).toEqual(['second']);
+    const cleared = productSchema.parse((await json(await call('PATCH', '/products/1', { units: [] }))).data);
+    expect(cleared.units).toEqual([]);
+    // A refused patch keeps the old units.
+    await call('PATCH', '/products/2', { units: [], name: '' });
+    expect(productsDb.find(2)?.units).toHaveLength(3);
+  });
+
+  it('v15: refuses a repeated factor, and keeps a unit price that was left out', async () => {
+    const repeated = await call('PATCH', '/products/2', {
+      units: [
+        { unit_id: 4, factor: 1, is_base: true },
+        { unit_id: 2, factor: 10, is_base: false },
+        { unit_id: 3, factor: 10, is_base: false },
+      ],
+    });
+    expect(repeated?.status).toBe(422);
+    const kept = productSchema.parse(
+      (
+        await json(
+          await call('PATCH', '/products/2', {
+            units: [
+              { unit_id: 4, factor: 1, is_base: true },
+              { unit_id: 2, factor: 10, is_base: false, second_price: '15' },
+            ],
+          }),
+        )
+      ).data,
+    );
+    expect(kept.units[1]?.prices.first.usd).toBe('11.50');
+    expect(kept.units[1]?.prices.second.usd).toBe('15.00');
+  });
 });
