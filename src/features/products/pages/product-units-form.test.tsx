@@ -32,8 +32,9 @@ async function fillNewProduct(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('سعر التكلفة ($)'), '9.1234');
 }
 
-describe('Product form units (v15 §7; hidden on the real API until Railway serves v15)', () => {
-  it('has no units section on the real API and sends no units', async () => {
+describe('Product form units (v15 §7)', () => {
+  it('has no units section with the flag off and sends no units', async () => {
+    capabilities.units = false;
     let form: FormData | undefined;
     server.use(
       http.post('*/products', async ({ request }) => {

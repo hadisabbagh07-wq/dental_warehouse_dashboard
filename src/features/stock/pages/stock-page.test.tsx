@@ -127,6 +127,7 @@ describe('ProductStockPage (Phase 4a)', () => {
 
 describe('StockPage units (proposed v15, fake-only)', () => {
   it('shows the server stock breakdown under the base quantity only when units are on', async () => {
+    capabilities.units = false;
     renderAsSuperAdmin('/stock?q=باراسيتامول');
     const table = await screen.findByRole('table', { name: copy.page.tableCaption });
     const row = await within(table).findByRole('row', { name: /باراسيتامول/ });

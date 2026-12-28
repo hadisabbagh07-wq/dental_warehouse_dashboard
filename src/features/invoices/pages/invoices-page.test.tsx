@@ -147,7 +147,8 @@ describe('InvoicesPage (Phase 5)', () => {
     capabilities.allDebtsFilter = false;
   });
 
-  it('hides "كل الديون" until Railway serves v15 and ignores it in the URL', async () => {
+  it('hides "كل الديون" with the flag off and ignores it in the URL', async () => {
+    capabilities.allDebtsFilter = false;
     let query = '';
     server.use(
       http.get('*/invoices', ({ request }) => {

@@ -27,12 +27,11 @@ const onFake = fakeOnly();
 export const capabilities = {
   /**
    * "بحاجة لإكمال": `GET /products?needs_completion=1&reason=` and
-   * `GET /products/needs-completion/counts` — BF-44, in v15. On when Railway serves v15
-   * (27 Dec: the counts path answered 404 there).
+   * `GET /products/needs-completion/counts` — BF-44, in v15. On: Railway serves v15 (28 Dec).
    */
-  needsCompletion: onFake,
-  /** "كل الديون": `payment_status=unpaid,partial` with `status=final` — BF-46, in v15. On with v15. */
-  allDebtsFilter: onFake,
+  needsCompletion: true,
+  /** "كل الديون": `payment_status=unpaid,partial` with `status=final` — BF-46, in v15. On (28 Dec). */
+  allDebtsFilter: true,
   /** `GET /products?is_active=` — BF-11. */
   productStatusFilter: onFake,
   /** `DELETE /invoices/{id}/items/{item}` — handoff "Also open". */
@@ -43,8 +42,7 @@ export const capabilities = {
   resetUserPassword: onFake,
   /**
    * Units of measure (packaging), v15 §7: `/units`, `Product.units` / `stock_breakdown`, invoice
-   * line `unit_name`. Built to v15; hidden on the real API until Railway serves it (27 Dec: `/units`
-   * answers 404 there). Turn on when it does.
+   * line `unit_name`. On: Railway serves v15 (28 Dec, `/units` answers 401 without a token).
    */
-  units: onFake,
+  units: true,
 };

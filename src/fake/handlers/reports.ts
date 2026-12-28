@@ -1,7 +1,6 @@
 import { http, type HttpHandler } from 'msw';
 import { daysSince, toIsoDate } from '@/core/dates';
 import { exchangeRatesDb } from '../db/exchange-rates';
-import { servesV15 } from '../v15';
 import { fakeProducts } from '../db/products';
 import { reportsDb, type SeriesGroup } from '../db/reports';
 import { pairOf } from '../ledger';
@@ -36,13 +35,7 @@ export const reportsHandlers: HttpHandler[] = [
         usd_to_syp: raw(rate.usd_to_syp),
         set_at: rate.created_at,
         set_by: rate.set_by.name, // v12: the name only
-        ...(servesV15()
-          ? {
-              change_30d: monthAgo
-                ? raw(toAmount(cents(rate.usd_to_syp) - cents(monthAgo.usd_to_syp)))
-                : null,
-            }
-          : {}),
+        change_30d: monthAgo ? raw(toAmount(cents(rate.usd_to_syp) - cents(monthAgo.usd_to_syp))) : null,
       },
       today: reportsDb.row(today, today, today),
       period: { ...reportsDb.row(period.from, period.to, today), ...period },

@@ -2,7 +2,6 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { transport } from '@/app/api';
-import { SIMULATE_REAL_API_KEY } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { ar } from '@/core/i18n/ar';
 import { authDb, fakeUsers } from '@/fake/db/users';
@@ -28,8 +27,6 @@ function watchRequests() {
 // Unit tests run with every fake-only capability off, as on the real API today.
 describe('OverviewPage on the real API today (fake-only features off)', () => {
   it('uses v14 stagnant products and grouping, and hides what is still fake-only', async () => {
-    // Railway serves v14: the fake leaves out v15 fields (share_percent, change_30d).
-    sessionStorage.setItem(SIMULATE_REAL_API_KEY, '1');
     const seen = watchRequests();
     signIn();
     renderAuth('/', appRoutes());
@@ -59,10 +56,9 @@ describe('OverviewPage on the real API today (fake-only features off)', () => {
     expect(within(workers).getByRole('columnheader', { name: copy.workers.share })).toBeInTheDocument();
     expect(within(workers).getByRole('columnheader', { name: copy.workers.priceEdits })).toBeInTheDocument();
 
-    // Rate change over 30 days (v15 change_30d): not sent by v14, so not shown.
-    expect(screen.queryByText(/خلال 30 يوماً/)).not.toBeInTheDocument();
+    // Rate change over 30 days (v15 change_30d, served by Railway since 28 Dec).
+    expect(await screen.findByText(/خلال 30 يوماً/)).toBeInTheDocument();
     server.events.removeAllListeners();
-    sessionStorage.removeItem(SIMULATE_REAL_API_KEY);
   });
 
   it('a page whose request gets no answer says the server can’t be reached, with "إعادة المحاولة"', async () => {

@@ -3,7 +3,7 @@ import { intSchema } from '@/core/api';
 
 /**
  * A unit of measure (v15 §7): قطعة، علبة، كرتونة… No delete in v15: a unit is deactivated, and
- * products that use it keep it. Hidden on the real API until Railway serves v15 (`capabilities.units`).
+ * products that use it keep it. On since Railway served v15 (28 Dec, `capabilities.units`).
  */
 export const unitSchema = z.object({
   id: intSchema,

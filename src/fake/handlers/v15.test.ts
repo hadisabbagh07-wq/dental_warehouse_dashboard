@@ -1,14 +1,10 @@
 import { getResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SIMULATE_REAL_API_KEY } from '@/app/capabilities';
 import { authDb, fakeUsers } from '../db/users';
 import { resetFakeDb } from '../reset';
 import { handlers } from './index';
 
-afterEach(() => {
-  resetFakeDb();
-  sessionStorage.removeItem(SIMULATE_REAL_API_KEY);
-});
+afterEach(resetFakeDb);
 
 async function call(path: string) {
   const user = fakeUsers[0];
@@ -67,20 +63,16 @@ describe('fake API: backend v15 items', () => {
     expect(lowStock['all']).toBeLessThanOrEqual(counts['all'] ?? 0);
   });
 
-  it('sends each debt-age bucket share of all debts, 2 dp (BF-22), and none while simulating v14', async () => {
+  it('sends each debt-age bucket share of all debts, 2 dp (BF-22)', async () => {
     const aging = (await call('/reports/debt-aging')).data as { buckets: Row[] };
     expect(aging.buckets.every((b) => 'share_percent' in b)).toBe(true);
     const text = (await call('/reports/debt-aging')).text;
     expect(text).toMatch(/"share_percent":\d+(\.\d{1,2})?[,}]/);
-    sessionStorage.setItem(SIMULATE_REAL_API_KEY, '1');
-    expect((await call('/reports/debt-aging')).text).not.toContain('share_percent');
   });
 
-  it('sends exchange_rate.change_30d (BF-09), and none while simulating v14', async () => {
+  it('sends exchange_rate.change_30d (BF-09)', async () => {
     const dashboard = (await call('/reports/dashboard?from=2026-12-01&to=2026-12-16')).text;
     // Fixed clock 16 Dec: 133 now, 127 in effect on 16 Nov.
     expect(dashboard).toContain('"change_30d":6');
-    sessionStorage.setItem(SIMULATE_REAL_API_KEY, '1');
-    expect((await call('/reports/dashboard?from=2026-12-01&to=2026-12-16')).text).not.toContain('change_30d');
   });
 });

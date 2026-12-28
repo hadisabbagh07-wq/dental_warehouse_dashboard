@@ -23,8 +23,9 @@ async function unitsTable() {
   return screen.findByRole('table', { name: copy.list.caption });
 }
 
-describe('Settings → الوحدات (v15, hidden on the real API until Railway serves it)', () => {
-  it('is hidden on the real API: no sidebar item and no route', async () => {
+describe('Settings → الوحدات (v15, on since 28 Dec)', () => {
+  it('is hidden with the flag off: no sidebar item and no route', async () => {
+    capabilities.units = false;
     renderAsSuperAdmin('/settings/units');
     await screen.findByRole('navigation');
     expect(screen.queryByRole('link', { name: ar.nav.settings })).not.toBeInTheDocument();

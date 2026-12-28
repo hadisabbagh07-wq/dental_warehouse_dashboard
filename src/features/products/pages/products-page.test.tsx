@@ -135,7 +135,8 @@ describe('ProductsPage (Phase 2a)', () => {
     expect(await screen.findByText('صفحة 1 من 1 · 5 نتيجة')).toBeInTheDocument();
   });
 
-  it('hides "بحاجة لإكمال" on the real API and never sends it (BF-44)', async () => {
+  it('hides "بحاجة لإكمال" with the flag off and never sends it (BF-44)', async () => {
+    capabilities.needsCompletion = false;
     let query = '';
     let counted = false;
     server.use(
