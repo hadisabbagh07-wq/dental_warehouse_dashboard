@@ -7,6 +7,8 @@ import { usePriceNames } from '@/features/categories/hooks/use-price-names';
 import type { Product } from '../api/schemas';
 import { productsCopy } from '../copy';
 import { knownPrice } from './known-price';
+import { capabilities } from '@/app/capabilities';
+import { StockBreakdown } from '@/core/ui/stock-breakdown';
 
 /** "غير محدد": a price the server doesn't know yet (amount 0), never shown as 0. */
 export function UnknownPrice() {
@@ -89,6 +91,7 @@ export function StockCell({ product }: { product: Product }) {
         <span className="font-bold text-ink tabular-nums">{product.stock_quantity}</span>
         {product.is_low_stock && <Pill tone="warning">{productsCopy.list.lowStock}</Pill>}
       </span>
+      {capabilities.units && <StockBreakdown parts={product.stock_breakdown} />}
       <span className="text-muted">{productsCopy.list.lowStockOf(product.min_stock_alert)}</span>
     </span>
   );

@@ -25,6 +25,7 @@ export const ar = {
     debts: 'الديون',
     reports: 'التقارير',
     users: 'المستخدمون',
+    settings: 'الإعدادات',
     overdueBadge: (count: string) => `${count} فاتورة متأخرة`,
   },
   shell: {
@@ -40,6 +41,13 @@ export const ar = {
     cancel: 'إلغاء',
     all: 'الكل',
     none: '—',
+  },
+  /** v15 units (packaging); hidden on the real API until Railway serves v15. */
+  units: {
+    breakdownLabel: 'بالوحدات: ',
+    part: (name: string, qty: number) => `${name}: ${String(qty)}`,
+    joiner: '، ',
+    baseUnit: (name: string) => `الوحدة الأساسية: ${name}`,
   },
   stockSections: {
     label: 'أقسام المخزون والمشتريات',

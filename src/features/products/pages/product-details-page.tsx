@@ -25,6 +25,8 @@ import { ProductPhotos } from '../components/product-photos';
 import { ProductNotFound } from '../components/product-not-found';
 import { productsCopy } from '../copy';
 import { useDeleteProduct, useProduct, useUpdateProduct } from '../hooks/use-products';
+import { capabilities } from '@/app/capabilities';
+import { StockBreakdown } from '@/core/ui/stock-breakdown';
 
 const copy = productsCopy.details;
 
@@ -132,9 +134,12 @@ function ProductDetails({ product }: { product: Product }) {
         <CardHeader title={copy.stock} />
         <dl className="grid grid-cols-2 gap-4">
           <Info label={copy.quantity}>
-            <span className="flex items-center gap-2">
-              <span className="text-2xl font-bold tabular-nums">{product.stock_quantity}</span>
-              {product.is_low_stock && <Pill tone="warning">{productsCopy.list.lowStock}</Pill>}
+            <span className="flex flex-col gap-1">
+              <span className="flex items-center gap-2">
+                <span className="text-2xl font-bold tabular-nums">{product.stock_quantity}</span>
+                {product.is_low_stock && <Pill tone="warning">{productsCopy.list.lowStock}</Pill>}
+              </span>
+              {capabilities.units && <StockBreakdown parts={product.stock_breakdown} />}
             </span>
           </Info>
           <Info label={copy.minAlert}>

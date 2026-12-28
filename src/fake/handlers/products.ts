@@ -2,6 +2,7 @@ import { http, type HttpHandler } from 'msw';
 import { categoryById } from '../db/categories';
 import { type FakeProduct, type FakeProductImage, isLowStock, productsDb } from '../db/products';
 import { stockMovementsDb } from '../db/stock-movements';
+import { unitsDb } from '../db/units';
 import { authDb } from '../db/users';
 import { FAKE_RATE, minorHalfUp, pairJson, raw, sypToUsdCents, toAmount, usdToSyp } from '../money';
 import { API, bearerToken, fail, ok } from './envelope';
@@ -26,15 +27,92 @@ function priceMinor(p: FakeProduct, slot: Slot) {
 
 /** v14 `min_prices`: price × (100 − percent) / 100, half-up (fake server maths). */
 function minPrice(p: FakeProduct, slot: 'first' | 'second') {
-  const percent = p.max_discount?.[slot] ?? null;
+  return minOf(
+    priceMinor(p, slot),
+    p.max_discount?.[slot] ?? null,
+    p.price_currency === 'syp' && !!p.syp_prices,
+  );
+}
+
+function minOf(price: { usd: bigint; syp: bigint }, percent: string | null, sypExact: boolean) {
   if (percent === null) return null;
   const keep = 10_000n - minorHalfUp(percent); // percent × 100
-  const price = priceMinor(p, slot);
   const cut = (minor: bigint) => (minor * keep + 5_000n) / 10_000n;
   // v14: SYP follows USD rounded to 10, except a product priced in SYP (its SYP stays exact).
   const usd = cut(price.usd);
-  const syp = p.price_currency === 'syp' && p.syp_prices ? cut(price.syp) : usdToSyp(usd, RATE);
+  const syp = sypExact ? cut(price.syp) : usdToSyp(usd, RATE);
   return pairJson({ usd, syp });
+}
+
+const times = (pair: { usd: bigint; syp: bigint }, factor: number) => {
+  const usd = pair.usd * BigInt(factor);
+  return { usd, syp: usdToSyp(usd, RATE) };
+};
+
+/** v15 `Product.units`: the base unit carries the product's own prices, barcode and limits. */
+function unitsJson(p: FakeProduct) {
+  return (p.units ?? []).map((u, index) => {
+    const name = unitsDb.find(u.unit_id)?.name ?? '';
+    if (u.is_base) {
+      return {
+        id: u.id,
+        unit_id: u.unit_id,
+        name,
+        factor: 1,
+        is_base: true,
+        prices: {
+          cost: pairJson(priceMinor(p, 'cost')),
+          first: pairJson(priceMinor(p, 'first')),
+          second: pairJson(priceMinor(p, 'second')),
+        },
+        barcode: p.barcode,
+        first_max_discount_percent: raw_(p.max_discount?.first),
+        second_max_discount_percent: raw_(p.max_discount?.second),
+        min_prices: { first: minPrice(p, 'first'), second: minPrice(p, 'second') },
+        missing_prices: (['first', 'second'] as const).filter((tier) => unknown(p.prices[tier])),
+        sort_order: 0,
+      };
+    }
+    const prices = u.prices ?? { first: '0', second: '0' };
+    const pair = (tier: 'first' | 'second') => pairMinor(prices[tier]);
+    return {
+      id: u.id,
+      unit_id: u.unit_id,
+      name,
+      factor: u.factor,
+      is_base: false,
+      // v15: a unit's cost = the product's (base) cost × factor, on the server.
+      prices: {
+        cost: pairJson(times(priceMinor(p, 'cost'), u.factor)),
+        first: pairJson(pair('first')),
+        second: pairJson(pair('second')),
+      },
+      barcode: u.barcode ?? null,
+      first_max_discount_percent: raw_(u.max_discount?.first),
+      second_max_discount_percent: raw_(u.max_discount?.second),
+      // v15: a unit's null percent = the product's own percent.
+      min_prices: {
+        first: minOf(pair('first'), u.max_discount?.first ?? p.max_discount?.first ?? null, false),
+        second: minOf(pair('second'), u.max_discount?.second ?? p.max_discount?.second ?? null, false),
+      },
+      missing_prices: (['first', 'second'] as const).filter((tier) => unknown(prices[tier])),
+      sort_order: index,
+    };
+  });
+}
+
+/** v15 `stock_breakdown`: the base quantity in the biggest units first (43 → 4 علب + 3 قطع). */
+export function stockBreakdown(p: Pick<FakeProduct, 'units' | 'stock_quantity'>) {
+  const units = [...(p.units ?? [])].sort((a, b) => b.factor - a.factor);
+  if (units.length === 0) return [];
+  let left = p.stock_quantity;
+  const parts: { name: string; qty: number }[] = [];
+  for (const u of units) {
+    const qty = Math.floor(left / u.factor);
+    left -= qty * u.factor;
+    if (qty > 0) parts.push({ name: unitsDb.find(u.unit_id)?.name ?? '', qty });
+  }
+  return parts;
 }
 
 /** The product's category with its current names (categories can be renamed or moved). */
@@ -81,6 +159,8 @@ export function productJson(p: FakeProduct) {
     is_low_stock: isLowStock(p),
     is_active: p.is_active,
     created_at: p.created_at,
+    units: unitsJson(p),
+    stock_breakdown: stockBreakdown(p),
   };
 }
 

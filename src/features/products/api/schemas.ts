@@ -45,6 +45,36 @@ export const productImageSchema = z.object({
 const PRICE_SLOTS = ['first', 'second'] as const;
 export type PriceSlot = (typeof PRICE_SLOTS)[number];
 
+const priceSlots = z
+  .array(z.string())
+  .transform((tiers) => tiers.filter((tier): tier is PriceSlot => PRICE_SLOTS.some((slot) => slot === tier)));
+
+/**
+ * v15 §7 `Product.units[]` (packaging): the base unit (factor 1) and up to 2 more. Stock and the
+ * product's cost stay in the base unit; a unit's cost and prices are the server's. The base unit's
+ * prices, barcode and max discount are the product's own.
+ */
+export const productUnitSchema = z.object({
+  id: intSchema,
+  unit_id: intSchema,
+  name: z.string(),
+  /** How many base units one of this unit holds ("علبة = 10 قطعة" → 10). */
+  factor: intSchema,
+  is_base: z.boolean(),
+  /** `cost` reaches the super admin only. */
+  prices: z.object({ cost: moneyPairSchema.optional(), first: moneyPairSchema, second: moneyPairSchema }),
+  barcode: z.string().nullable(),
+  /** `null` = the product's own percent; `100` = no limit (v15). */
+  first_max_discount_percent: decimalSchema.nullable(),
+  second_max_discount_percent: decimalSchema.nullable(),
+  min_prices: z.object({ first: moneyPairSchema.nullable(), second: moneyPairSchema.nullable() }),
+  missing_prices: priceSlots,
+  sort_order: intSchema.optional(),
+});
+
+/** v15 `stock_breakdown`: the stock in the biggest units first (43 → 4 علب + 3 قطع). */
+export const stockBreakdownSchema = z.array(z.object({ name: z.string(), qty: intSchema }));
+
 /** `Product` (docs/api_contract.md §4, v14). `prices.cost` and `cost_missing` reach the super admin only. */
 export const productSchema = z.object({
   id: intSchema,
@@ -85,7 +115,13 @@ export const productSchema = z.object({
   is_low_stock: z.boolean(),
   is_active: z.boolean(),
   created_at: z.string(),
+  /** v15: empty = no units, the product works as before. Optional until Railway serves v15. */
+  units: z.array(productUnitSchema).optional().default([]),
+  stock_breakdown: stockBreakdownSchema.optional().default([]),
 });
+
+export type ProductUnit = z.infer<typeof productUnitSchema>;
+export type StockBreakdown = z.infer<typeof stockBreakdownSchema>;
 
 /** Why a product "بحاجة لإكمال" (BF-44, fake-only): decided by the server, never by the UI. */
 export const NEEDS_REASONS = [
