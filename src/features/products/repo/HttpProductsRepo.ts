@@ -51,7 +51,7 @@ export function needsCountsParams(filters: ProductFilters): Record<string, strin
 type FormValue = string | number | boolean | null | undefined;
 
 function toFormData(
-  fields: Record<string, FormValue | readonly Record<string, FormValue>[]>,
+  fields: Record<string, FormValue | readonly string[] | readonly Record<string, FormValue>[]>,
   images: readonly File[],
   method?: 'PATCH',
 ): FormData {
@@ -63,7 +63,12 @@ function toFormData(
     if (value === undefined) continue;
     if (Array.isArray(value)) {
       // Laravel's nested array fields: units[0][unit_id]=4 (v15 units).
-      value.forEach((row: Record<string, FormValue>, index) => {
+      value.forEach((row: string | Record<string, FormValue>, index) => {
+        // A list of texts: recognition_texts[0]=REF 6020A2.
+        if (typeof row === 'string') {
+          form.append(`${key}[${String(index)}]`, row);
+          return;
+        }
         for (const [field, cell] of Object.entries(row)) {
           if (cell !== undefined) form.append(`${key}[${String(index)}][${field}]`, text(cell));
         }

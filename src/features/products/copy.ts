@@ -89,6 +89,10 @@ export const productsCopy = {
     manufacturer: 'الشركة المصنعة',
     category: 'الفئة',
     barcode: 'الباركود',
+    recognitionTexts: 'نصوص التعرّف بالصورة',
+    /** The product is saved; the server warns about a text another product uses. */
+    warningsTitle: 'حُفظ المنتج، لكن راجع نصوص التعرّف بالصورة',
+    hideWarnings: 'إخفاء التنبيه',
     description: 'الوصف',
     createdAt: 'تاريخ الإضافة',
     notFoundTitle: 'المنتج غير موجود',
@@ -206,6 +210,14 @@ export const productsCopy = {
     chooseCategory: 'اختر الفئة الرئيسية.',
     invalidPrice: 'أدخل رقماً موجباً، مثل 12 أو 12.50.',
     invalidWhole: 'أدخل عدداً صحيحاً، مثل 10.',
+    recognition: {
+      label: 'نصوص التعرّف بالصورة',
+      hint: 'اكتب ما هو مطبوع على العلبة: اسم، رقم REF، رمز. لا تكتب LOT أو تاريخ الانتهاء',
+      line: (n: number) => `نص التعرّف ${String(n)}`,
+      add: 'إضافة سطر',
+      remove: (n: number) => `حذف السطر ${String(n)}`,
+      maxReached: '5 نصوص على الأكثر.',
+    },
     /** v15 units of measure (§7). */
     units: {
       section: 'الوحدات',

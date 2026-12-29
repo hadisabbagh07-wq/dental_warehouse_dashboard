@@ -210,4 +210,27 @@ test.describe('products & prices (Phase 2)', () => {
     await expect(page.getByText('نُقل 2 منتج إلى «أنابيب وعينات».', { exact: false })).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });
+
+  test('recognition texts: up to 5 lines, and the warning about a text in use', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await signIn(page);
+    await page.goto('/products/13/edit');
+    const lines = ['Omron M2', 'HEM-7143-E', 'REF 6020A2', '4015672113107', 'Intellisense'];
+    for (const [index, text] of lines.entries()) {
+      if (index > 0) await page.getByRole('button', { name: 'إضافة سطر' }).click();
+      await page.getByLabel(`نص التعرّف ${String(index + 1)}`).fill(text);
+    }
+    await expect(page.getByText('5 نصوص على الأكثر.')).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-recognition-texts.png', { fullPage: true });
+    await page.getByRole('button', { name: 'حفظ المنتج' }).click();
+    await expect(page.getByText('النص «REF 6020A2» مستخدم أيضاً', { exact: false })).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('product-recognition-warning.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
 });

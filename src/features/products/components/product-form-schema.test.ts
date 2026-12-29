@@ -38,6 +38,8 @@ const product: Product = {
   created_at: '2026-06-01T08:00:00+00:00',
   units: [],
   stock_breakdown: [],
+  recognition_texts: [],
+  warnings: [],
 };
 
 const valid = {

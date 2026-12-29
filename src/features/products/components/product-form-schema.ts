@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { normaliseTypedNumber } from '@/core/utils/typed-number';
 import { knownPrice } from './known-price';
-import type { Product, ProductPatch, ProductRequest, ProductUnitRequest } from '../api/schemas';
+import {
+  type Product,
+  type ProductPatch,
+  type ProductRequest,
+  type ProductUnitRequest,
+  RECOGNITION_TEXTS_MAX,
+} from '../api/schemas';
 import { productsCopy } from '../copy';
 
 const copy = productsCopy.form;
@@ -107,6 +113,8 @@ export function productFormSchema(
       /** v15: an empty base unit = the product has no units. */
       base_unit_id: z.string(),
       units: z.array(unitRow).max(MAX_EXTRA_UNITS),
+      /** One line per text (react-hook-form lists need objects); empty lines are not sent. */
+      recognition_texts: z.array(z.object({ value: z.string().trim() })).max(RECOGNITION_TEXTS_MAX),
     })
     .superRefine((values, ctx) => {
       if (values.units.length > 0 && values.base_unit_id === '')
@@ -152,7 +160,12 @@ export const emptyProductForm: ProductFormInput = {
   is_active: true,
   base_unit_id: '',
   units: [],
+  recognition_texts: [{ value: '' }],
 };
+
+/** The texts to send: the filled lines, in order. */
+export const filledTexts = (rows: ProductFormInput['recognition_texts']): string[] =>
+  rows.map((row) => row.value.trim()).filter((text) => text !== '');
 
 /**
  * Edit form: the server's own decimal strings, unchanged, in `currency` (default: the product's own
@@ -180,6 +193,10 @@ export function productToForm(product: Product, currency = product.price_currenc
     min_stock_alert: String(product.min_stock_alert),
     is_active: product.is_active,
     ...unitsToForm(product, currency),
+    // Always one line to type in.
+    recognition_texts: (product.recognition_texts.length === 0 ? [''] : product.recognition_texts).map(
+      (value) => ({ value }),
+    ),
   };
 }
 
@@ -229,6 +246,7 @@ function unitsRequest(values: Pick<ProductFormOutput, 'base_unit_id' | 'units'>)
 
 /** New product: form values → `POST /products` body. A subcategory wins over its main category. */
 export function formToRequest(values: ProductFormOutput): ProductRequest {
+  const texts = filledTexts(values.recognition_texts);
   const category = values.subcategory_id === '' ? values.main_category_id : values.subcategory_id;
   return {
     name: values.name,
@@ -243,6 +261,7 @@ export function formToRequest(values: ProductFormOutput): ProductRequest {
     min_stock_alert: values.min_stock_alert === '' ? '0' : values.min_stock_alert,
     initial_stock: values.initial_stock === '' ? '0' : values.initial_stock,
     ...(values.base_unit_id === '' ? {} : { units: unitsRequest(values) }),
+    ...(texts.length === 0 ? {} : { recognition_texts: texts }),
   };
 }
 
@@ -284,5 +303,7 @@ export function formToPatch(values: ProductFormOutput, product: Product): Produc
     patch.units = units;
     patch.price_currency = values.price_currency;
   }
+  const texts = filledTexts(values.recognition_texts);
+  if (JSON.stringify(texts) !== JSON.stringify(product.recognition_texts)) patch.recognition_texts = texts;
   return patch;
 }

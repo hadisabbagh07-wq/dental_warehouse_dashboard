@@ -1,6 +1,7 @@
 import { ArrowRight, Pencil, Power, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { z } from 'zod';
 import { isApiError } from '@/core/api';
 import { formatDate } from '@/core/dates';
 import { ar } from '@/core/i18n/ar';
@@ -9,6 +10,7 @@ import { Alert } from '@/core/ui/alert';
 import { Button } from '@/core/ui/button';
 import { buttonVariants } from '@/core/ui/button-variants';
 import { Card, CardHeader, Tile } from '@/core/ui/card';
+import { cn } from '@/core/ui/cn';
 import { Dialog } from '@/core/ui/dialog';
 import { Money } from '@/core/ui/money';
 import { PageHeader } from '@/core/ui/page-header';
@@ -84,13 +86,27 @@ function MinPrice({
   );
 }
 
-function Info({ label, children }: { label: string; children: React.ReactNode }) {
+function Info({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className={cn('flex flex-col gap-1', className)}>
       <dt className="text-sm text-muted">{label}</dt>
       <dd className="text-md font-semibold text-ink">{children}</dd>
     </div>
   );
+}
+
+/** Warnings of the save that opened this page (router state, see the form page). */
+function savedWarnings(state: unknown): string[] {
+  const parsed = z.object({ warnings: z.array(z.string()) }).safeParse(state);
+  return parsed.success ? parsed.data.warnings : [];
 }
 
 function ProductDetails({ product }: { product: Product }) {
@@ -162,6 +178,19 @@ function ProductDetails({ product }: { product: Product }) {
           </Info>
           <Info label={copy.createdAt}>{formatDate(product.created_at)}</Info>
           <Info label={copy.description}>{product.description ?? ar.common.none}</Info>
+          <Info label={copy.recognitionTexts} className="col-span-full">
+            {product.recognition_texts.length === 0 ? (
+              ar.common.none
+            ) : (
+              <ul className="flex flex-wrap gap-2">
+                {product.recognition_texts.map((text, index) => (
+                  <li key={index} className="rounded-full bg-surface-alt px-3 py-1 text-sm">
+                    <bdi dir="ltr">{text}</bdi>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Info>
         </dl>
       </Card>
       <ProductPhotos product={product} />
@@ -177,6 +206,8 @@ export function ProductDetailsPage() {
   const remove = useDeleteProduct(id);
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const warnings = savedWarnings(location.state);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -280,6 +311,23 @@ export function ProductDetailsPage() {
           </>
         }
       />
+      {warnings.length > 0 && (
+        <Alert tone="warning" title={copy.warningsTitle}>
+          <ul className="flex flex-col gap-1">
+            {warnings.map((warning, index) => (
+              <li key={index}>{warning}</li>
+            ))}
+          </ul>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            onClick={() => void navigate(location.pathname, { replace: true, state: null })}
+          >
+            {copy.hideWarnings}
+          </Button>
+        </Alert>
+      )}
       {actionError !== null && <Alert tone="danger">{actionError}</Alert>}
       <ProductDetails product={p} />
       <Dialog

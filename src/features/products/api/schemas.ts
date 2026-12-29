@@ -75,6 +75,17 @@ export const productUnitSchema = z.object({
 /** v15 `stock_breakdown`: the stock in the biggest units first (43 → 4 علب + 3 قطع). */
 export const stockBreakdownSchema = z.array(z.object({ name: z.string(), qty: intSchema }));
 
+/** At most 5 recognition texts per product (what is printed on the box; photo search only). */
+export const RECOGNITION_TEXTS_MAX = 5;
+
+/**
+ * Server warnings on a saved product, e.g. a recognition text another product uses. The product IS
+ * saved, so an unexpected shape shows nothing instead of failing the save (BF-51: shape to confirm).
+ */
+const warningsSchema = z
+  .array(z.union([z.string(), z.object({ message: z.string() }).transform((w) => w.message)]))
+  .catch([]);
+
 /** `Product` (docs/api_contract.md §4, v14). `prices.cost` and `cost_missing` reach the super admin only. */
 export const productSchema = z.object({
   id: intSchema,
@@ -118,6 +129,13 @@ export const productSchema = z.object({
   /** v15: empty = no units, the product works as before. Optional until Railway serves v15. */
   units: z.array(productUnitSchema).optional().default([]),
   stock_breakdown: stockBreakdownSchema.optional().default([]),
+  /** Free texts printed on the box, used only to recognise the product in a photo (up to 5). */
+  recognition_texts: z
+    .array(z.string())
+    .nullish()
+    .transform((texts) => texts ?? []),
+  /** Only in the answer of a create / edit. */
+  warnings: warningsSchema.optional().default([]),
 });
 
 export type ProductUnit = z.infer<typeof productUnitSchema>;
@@ -196,6 +214,8 @@ export const productRequestSchema = z.object({
   is_active: z.boolean().optional(),
   /** v15 §7: sent only when the product has units (create) or they changed (edit). */
   units: productUnitsRequestSchema.optional(),
+  /** The whole list (replace); `[]` removes them all. */
+  recognition_texts: z.array(z.string().min(1)).max(RECOGNITION_TEXTS_MAX).optional(),
 });
 
 /** 0–100 with up to 2 decimals, as typed (no maths in the UI). */

@@ -7,12 +7,16 @@ import { Skeleton } from '@/core/ui/skeleton';
 import { ErrorState } from '@/core/ui/states';
 import { useToast } from '@/core/ui/use-toast';
 import { useCategoryTree } from '@/features/categories/hooks/use-category-tree';
+import type { Product } from '../api/schemas';
 import { ProductForm } from '../components/product-form';
 import { ProductNotFound } from '../components/product-not-found';
 import { productsCopy } from '../copy';
 import { useCreateProduct, useProduct, useUpdateProduct } from '../hooks/use-products';
 
 const copy = productsCopy.form;
+
+/** The save's server warnings travel to the product page, which shows them. */
+const savedState = ({ warnings }: Product) => (warnings.length === 0 ? {} : { state: { warnings } });
 
 function Loading() {
   return (
@@ -52,7 +56,7 @@ export function NewProductPage() {
           onSubmit={async (request, images) => {
             const { data, message } = await create.mutateAsync({ request, images });
             toast.success(message);
-            void navigate(`/products/${String(data.id)}`);
+            void navigate(`/products/${String(data.id)}`, savedState(data));
           }}
         />
       )}
@@ -98,9 +102,9 @@ export function EditProductPage() {
         pending={update.isPending}
         cancelTo={`/products/${String(id)}`}
         onSubmit={async (patch) => {
-          const { message } = await update.mutateAsync(patch);
+          const { data, message } = await update.mutateAsync(patch);
           toast.success(message);
-          void navigate(`/products/${String(id)}`);
+          void navigate(`/products/${String(id)}`, savedState(data));
         }}
       />
     );

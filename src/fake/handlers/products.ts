@@ -162,7 +162,37 @@ export function productJson(p: FakeProduct) {
     created_at: p.created_at,
     units: unitsJson(p),
     stock_breakdown: stockBreakdown(p),
+    recognition_texts: p.recognition_texts ?? [],
   };
+}
+
+/** The `recognition_texts` of a request: trimmed, up to 5; undefined when it sent none. */
+function readTexts(value: unknown): { texts: string[] } | { errors: Record<string, string[]> } | undefined {
+  if (value === undefined) return undefined;
+  const texts = Array.isArray(value) ? value.map((text) => String(text).trim()) : [];
+  if (texts.length > 5) return { errors: { recognition_texts: ['5 نصوص على الأكثر.'] } };
+  return { texts };
+}
+
+/** `recognition_texts[0]=…` multipart fields. */
+function textsFromForm(form: FormData): string[] | undefined {
+  const texts: string[] = [];
+  form.forEach((value, key) => {
+    if (/^recognition_texts\[\d*\]$/.test(key) && typeof value === 'string') texts.push(value);
+  });
+  return texts.length === 0 ? undefined : texts;
+}
+
+/** The saved product, with a warning per text that another product uses too (it is still saved). */
+function savedJson(p: FakeProduct) {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const warnings = (p.recognition_texts ?? []).flatMap((text) => {
+    const other = productsDb
+      .all()
+      .find((o) => o.id !== p.id && (o.recognition_texts ?? []).some((t) => same(t, text)));
+    return other ? [`النص «${text}» مستخدم أيضاً في المنتج «${other.name}».`] : [];
+  });
+  return { ...productJson(p), warnings };
 }
 
 const NOT_FOUND = 'المنتج غير موجود.';
@@ -322,11 +352,19 @@ function patchFields(body: unknown): PatchFields {
 const PERCENT = /^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/;
 
 /** `PATCH /products/{id}` (v14): only the fields sent change. */
-function patchProduct(product: FakeProduct, fields: PatchFields, image: string | null): Response {
+function patchProduct(
+  product: FakeProduct,
+  fields: PatchFields,
+  image: string | null,
+  texts?: unknown,
+): Response {
   const errors: Record<string, string[]> = {};
   const has = (key: string) => key in fields;
   const text = (key: string) => fields[key]?.trim() ?? '';
   const changes: Partial<FakeProduct> = {};
+  const sent = readTexts(texts);
+  if (sent && 'errors' in sent) Object.assign(errors, sent.errors);
+  else if (sent) changes.recognition_texts = sent.texts;
   if (has('name')) {
     if (text('name') === '') errors['name'] = ['اسم المنتج مطلوب.'];
     else changes.name = text('name');
@@ -402,7 +440,7 @@ function patchProduct(product: FakeProduct, fields: PatchFields, image: string |
   changes.price_currency = currency;
   if (image !== null) changes.image_url = image;
   const updated = productsDb.update(product.id, changes);
-  return updated ? ok(productJson(updated), 'تم التعديل بنجاح.') : fail(404, 'product_not_found', NOT_FOUND);
+  return updated ? ok(savedJson(updated), 'تم التعديل بنجاح.') : fail(404, 'product_not_found', NOT_FOUND);
 }
 
 const NEEDS_REASONS = [
@@ -442,8 +480,11 @@ function filteredProducts(params: URLSearchParams) {
     list = list.filter(isLowStock).sort((a, b) => a.stock_quantity - b.stock_quantity);
   }
   if (search !== '') {
-    list = list.filter((p) =>
-      [p.name, p.product_code, p.barcode ?? '', p.manufacturer ?? ''].some((field) => field.includes(search)),
+    list = list.filter(
+      (p) =>
+        [p.name, p.product_code, p.barcode ?? '', p.manufacturer ?? ''].some((field) =>
+          field.includes(search),
+        ) || (p.recognition_texts ?? []).some((text) => text.toLowerCase().includes(search.toLowerCase())),
     );
   }
   if (manufacturer !== '') list = list.filter((p) => (p.manufacturer ?? '').includes(manufacturer));
@@ -534,8 +575,12 @@ export const productsHandlers: HttpHandler[] = [
         : readUnits(rows, form.get('price_currency') === 'syp' ? 'syp' : 'usd', null);
     if ('errors' in read)
       return fail(422, 'validation_failed', Object.values(read.errors)[0]?.[0] ?? INVALID, read.errors);
+    const sent = readTexts(textsFromForm(form));
+    if (sent && 'errors' in sent)
+      return fail(422, 'validation_failed', Object.values(sent.errors)[0]?.[0] ?? INVALID, sent.errors);
     const created = productsDb.add({
       ...valid.fields,
+      ...(sent ? { recognition_texts: sent.texts } : {}),
       ...(read.units.length > 0 ? { units: read.units } : {}),
       description: null,
       image_url: null,
@@ -562,7 +607,7 @@ export const productsHandlers: HttpHandler[] = [
         created_at: created.created_at,
       });
     }
-    return ok(productJson(created), 'تمت الإضافة بنجاح.', 201);
+    return ok(savedJson(created), 'تمت الإضافة بنجاح.', 201);
   }),
 
   http.put(`${API}/products/:id`, async ({ request, params }) => {
@@ -612,6 +657,7 @@ export const productsHandlers: HttpHandler[] = [
     const product = productsDb.find(idOf(params));
     if (!product) return fail(404, 'product_not_found', NOT_FOUND);
     const body: unknown = await request.json();
+    const texts = (body as { recognition_texts?: unknown } | null)?.recognition_texts;
     // v15 §7 units: the whole list, prices in price_currency (or the product's own).
     if (typeof body === 'object' && body !== null && 'units' in body) {
       const sent = (body as { price_currency?: unknown }).price_currency;
@@ -622,12 +668,12 @@ export const productsHandlers: HttpHandler[] = [
         return fail(422, 'validation_failed', Object.values(read.errors)[0]?.[0] ?? INVALID, read.errors);
       const before = product.units ?? [];
       productsDb.update(product.id, { units: read.units });
-      const response = patchProduct(productsDb.find(product.id) ?? product, patchFields(body), null);
+      const response = patchProduct(productsDb.find(product.id) ?? product, patchFields(body), null, texts);
       // All or nothing: a refused patch keeps the old units.
       if (response.status !== 200) productsDb.update(product.id, { units: before });
       return response;
     }
-    return patchProduct(product, patchFields(body), null);
+    return patchProduct(product, patchFields(body), null, texts);
   }),
 
   // Photos (v14, PR D): order and primary; all ids in `order`.
