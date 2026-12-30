@@ -166,15 +166,27 @@ export function productJson(p: FakeProduct) {
   };
 }
 
-/** The `recognition_texts` of a request: trimmed, up to 5; undefined when it sent none. */
+/**
+ * v16 `recognition_texts` of a request: spaces cleaned, repeats dropped (any letter case), then up
+ * to 5 texts of 2–100 characters without " | ". `null` = none; undefined when it was not sent.
+ */
 function readTexts(value: unknown): { texts: string[] } | { errors: Record<string, string[]> } | undefined {
   if (value === undefined) return undefined;
-  const texts = Array.isArray(value) ? value.map((text) => String(text).trim()) : [];
-  if (texts.length > 5) return { errors: { recognition_texts: ['5 نصوص على الأكثر.'] } };
-  return { texts };
+  const errors: Record<string, string[]> = {};
+  const texts: string[] = [];
+  (Array.isArray(value) ? value : []).forEach((sent, index) => {
+    const text = String(sent).trim().replace(/\s+/g, ' ');
+    if (text.length < 2 || text.length > 100)
+      errors[`recognition_texts.${String(index)}`] = ['النص من 2 إلى 100 حرف.'];
+    else if (text.includes(' | '))
+      errors[`recognition_texts.${String(index)}`] = ['الرمز | ممنوع بين فراغين.'];
+    else if (!texts.some((other) => other.toLowerCase() === text.toLowerCase())) texts.push(text);
+  });
+  if (texts.length > 5) errors['recognition_texts'] = ['5 نصوص على الأكثر.'];
+  return Object.keys(errors).length > 0 ? { errors } : { texts };
 }
 
-/** `recognition_texts[0]=…` multipart fields. */
+/** `recognition_texts[]=…` multipart fields. */
 function textsFromForm(form: FormData): string[] | undefined {
   const texts: string[] = [];
   form.forEach((value, key) => {
@@ -183,14 +195,29 @@ function textsFromForm(form: FormData): string[] | undefined {
   return texts.length === 0 ? undefined : texts;
 }
 
-/** The saved product, with a warning per text that another product uses too (it is still saved). */
-function savedJson(p: FakeProduct) {
-  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-  const warnings = (p.recognition_texts ?? []).flatMap((text) => {
-    const other = productsDb
+/** v16: an edit answers `warnings`: each text it sent that another active product uses too. */
+function editedJson(p: FakeProduct, sent: readonly string[]) {
+  const warnings = sent.flatMap((text) => {
+    const others = productsDb
       .all()
-      .find((o) => o.id !== p.id && (o.recognition_texts ?? []).some((t) => same(t, text)));
-    return other ? [`النص «${text}» مستخدم أيضاً في المنتج «${other.name}».`] : [];
+      .filter(
+        (o) =>
+          o.id !== p.id &&
+          o.is_active &&
+          (o.recognition_texts ?? []).some((t) => t.toLowerCase() === text.toLowerCase()),
+      );
+    const [first] = others;
+    if (!first) return [];
+    return [
+      {
+        code: 'recognition_text_shared',
+        field: 'recognition_texts',
+        text,
+        message: `النص «${text}» موجود أيضاً على المنتج «${first.name}».`,
+        products_count: others.length,
+        products: others.slice(0, 5).map(({ id, name, product_code }) => ({ id, name, product_code })),
+      },
+    ];
   });
   return { ...productJson(p), warnings };
 }
@@ -440,7 +467,9 @@ function patchProduct(
   changes.price_currency = currency;
   if (image !== null) changes.image_url = image;
   const updated = productsDb.update(product.id, changes);
-  return updated ? ok(savedJson(updated), 'تم التعديل بنجاح.') : fail(404, 'product_not_found', NOT_FOUND);
+  return updated
+    ? ok(editedJson(updated, sent && 'texts' in sent ? sent.texts : []), 'تم التعديل بنجاح.')
+    : fail(404, 'product_not_found', NOT_FOUND);
 }
 
 const NEEDS_REASONS = [
@@ -468,6 +497,18 @@ function needsOf(p: FakeProduct): NeedsReason[] {
   return reasons;
 }
 
+/** v16: every word of the search is in the texts; symbols count as spaces, letter case doesn't. */
+function textsMatch(texts: readonly string[], search: string): boolean {
+  const words = (text: string) =>
+    text
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((word) => word !== '');
+  const all = words(texts.join(' ')).join(' ');
+  const wanted = words(search);
+  return wanted.length > 0 && wanted.every((word) => all.includes(word));
+}
+
 /** `GET /products` list filters (all but the page and "بحاجة لإكمال"). */
 function filteredProducts(params: URLSearchParams) {
   const search = params.get('search')?.trim() ?? '';
@@ -484,7 +525,7 @@ function filteredProducts(params: URLSearchParams) {
       (p) =>
         [p.name, p.product_code, p.barcode ?? '', p.manufacturer ?? ''].some((field) =>
           field.includes(search),
-        ) || (p.recognition_texts ?? []).some((text) => text.toLowerCase().includes(search.toLowerCase())),
+        ) || textsMatch(p.recognition_texts ?? [], search),
     );
   }
   if (manufacturer !== '') list = list.filter((p) => (p.manufacturer ?? '').includes(manufacturer));
@@ -607,7 +648,7 @@ export const productsHandlers: HttpHandler[] = [
         created_at: created.created_at,
       });
     }
-    return ok(savedJson(created), 'تمت الإضافة بنجاح.', 201);
+    return ok(productJson(created), 'تمت الإضافة بنجاح.', 201);
   }),
 
   http.put(`${API}/products/:id`, async ({ request, params }) => {

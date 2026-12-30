@@ -78,8 +78,15 @@ export const stockCopy = {
       ['quantity', 'الكمية المعدودة'],
       ['cost', 'سعر التكلفة (الخلية الفارغة أو 0 تُبقي التكلفة كما هي)'],
       ['cost_currency', 'اختياري: USD (الافتراضي) أو SYP'],
+      ['recognition_texts', 'اختياري: نصوص التعرّف بالصورة، حتى 5، بينها « | »'],
     ] as const,
     emptyCellHint: 'الخلية الفارغة تُبقي القيمة كما هي.',
+    /** v16. */
+    textsOnlyHint:
+      'لتعديل نصوص التعرّف فقط: نزّل ملف المنتجات، واملأ العمود recognition_texts، ثم ارفعه هنا. لا يلزمه quantity ولا cost.',
+    download: 'تنزيل المنتجات Excel',
+    textsChanged: 'نصوص تتغير',
+    texts: 'نصوص التعرّف الجديدة',
     file: 'ملف الجرد',
     choose: 'اختيار ملف',
     noFile: 'لم يُختر ملف',
@@ -97,7 +104,7 @@ export const stockCopy = {
     unchanged: 'بلا تغيير',
     errorsCount: 'أسطر خاطئة',
     changesTitle: 'التغييرات',
-    changesCaption: 'المنتجات التي تتغير كميتها أو تكلفتها',
+    changesCaption: 'المنتجات التي تتغير',
     errorsTitle: 'الأسطر الخاطئة',
     errorsCaption: 'أسطر الملف التي فيها أخطاء',
     row: 'السطر',
@@ -112,8 +119,16 @@ export const stockCopy = {
     noChanges: 'لا شيء يتغير في هذا الملف.',
     save: 'حفظ التعديلات',
     confirmTitle: 'حفظ الجرد؟',
-    confirmBody: (quantities: number, costs: number) =>
-      `تصبح كميات ${String(quantities)} منتج كما في الملف (الكمية المعدودة، وليست زيادة)، وتتغير تكلفة ${String(costs)} منتج. يُسجَّل الفرق حركة «جرد من ملف» باسمك.`,
+    confirmBody: (quantities: number, costs: number, texts: number) =>
+      [
+        // A file with recognition texts only says nothing about quantities.
+        quantities === 0 && costs === 0 && texts > 0
+          ? null
+          : `تصبح كميات ${String(quantities)} منتج كما في الملف (الكمية المعدودة، وليست زيادة)، وتتغير تكلفة ${String(costs)} منتج. يُسجَّل الفرق حركة «جرد من ملف» باسمك.`,
+        texts > 0 ? `تُستبدل نصوص التعرّف بالصورة في ${String(texts)} منتج بما في الملف.` : null,
+      ]
+        .filter((part) => part !== null)
+        .join(' '),
     confirm: 'حفظ التعديلات',
     another: 'استيراد ملف آخر',
     backToStock: 'المخزون',

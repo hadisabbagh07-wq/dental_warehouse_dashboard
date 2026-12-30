@@ -5,4 +5,6 @@ export const stockEndpoints = {
   inventory: '/reports/inventory',
   /** `POST /products/import?type=stock` (v14). */
   import: '/products/import',
+  /** `GET /products/export` (v16): an .xlsx file. */
+  export: '/products/export',
 } as const;

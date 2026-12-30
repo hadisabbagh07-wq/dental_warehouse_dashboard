@@ -227,7 +227,7 @@ test.describe('products & prices (Phase 2)', () => {
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('product-recognition-texts.png', { fullPage: true });
     await page.getByRole('button', { name: 'حفظ المنتج' }).click();
-    await expect(page.getByText('النص «REF 6020A2» مستخدم أيضاً', { exact: false })).toBeVisible();
+    await expect(page.getByText('النص «REF 6020A2» موجود أيضاً', { exact: false })).toBeVisible();
     await settle(page);
     await expectNoA11yViolations(page);
     await expect(page).toHaveScreenshot('product-recognition-warning.png', { fullPage: true });

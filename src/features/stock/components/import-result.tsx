@@ -1,5 +1,6 @@
 import { ar } from '@/core/i18n/ar';
 import { Tile } from '@/core/ui/card';
+import { cn } from '@/core/ui/cn';
 import { Money } from '@/core/ui/money';
 import type { StockImportResult } from '../api/schemas';
 import { stockCopy } from '../copy';
@@ -10,15 +11,21 @@ const th = 'py-2 pe-4 text-start font-medium';
 
 /** The server's counts, as sent (nothing is counted in the browser). */
 export function ImportSummary({ summary }: { summary: StockImportResult['summary'] }) {
+  // v16: only for a file that changes recognition texts.
+  const withTexts = summary.recognition_texts_changed > 0;
   const tiles = [
     [copy.rows, summary.rows],
     [copy.quantityChanged, summary.quantity_changed],
     [copy.costChanged, summary.cost_changed],
+    ...(withTexts ? [[copy.textsChanged, summary.recognition_texts_changed] as const] : []),
     [copy.unchanged, summary.unchanged],
     [copy.errorsCount, summary.errors_count],
   ] as const;
   return (
-    <dl aria-label={copy.summaryLabel} className="grid grid-cols-5 gap-4">
+    <dl
+      aria-label={copy.summaryLabel}
+      className={cn('grid gap-4', withTexts ? 'grid-cols-6' : 'grid-cols-5')}
+    >
       {tiles.map(([label, value]) => (
         <Tile key={label} className="flex flex-col gap-1">
           <dt className="text-sm font-semibold text-muted">{label}</dt>
@@ -37,8 +44,16 @@ function Cost({ value }: { value: StockImportResult['changes'][number]['cost_bef
   );
 }
 
-/** Each product that changes: quantity before → counted, cost before → after. */
+const sameTexts = (change: StockImportResult['changes'][number]) =>
+  change.recognition_texts_after === undefined ||
+  JSON.stringify(change.recognition_texts_before) === JSON.stringify(change.recognition_texts_after);
+
+/**
+ * Each product that changes: quantity before → counted, cost before → after, and the new
+ * recognition texts when the file changes any (v16).
+ */
 export function ImportChanges({ changes }: { changes: StockImportResult['changes'] }) {
+  const withTexts = changes.some((change) => !sameTexts(change));
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -57,6 +72,11 @@ export function ImportChanges({ changes }: { changes: StockImportResult['changes
             <th scope="col" className={th}>
               {copy.cost}
             </th>
+            {withTexts && (
+              <th scope="col" className={th}>
+                {copy.texts}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -90,6 +110,21 @@ export function ImportChanges({ changes }: { changes: StockImportResult['changes
                   </span>
                 )}
               </td>
+              {withTexts && (
+                <td className="py-3 pe-4">
+                  {sameTexts(change) ? (
+                    <span className="text-muted">{copy.sameValue}</span>
+                  ) : (
+                    <ul className="flex flex-col font-bold text-ink">
+                      {change.recognition_texts_after?.map((text) => (
+                        <li key={text}>
+                          <bdi dir="ltr">{text}</bdi>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

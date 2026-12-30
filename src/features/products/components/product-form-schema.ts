@@ -71,6 +71,13 @@ const unitRow = z.object({
 export type UnitRowInput = z.input<typeof unitRow>;
 export const MAX_EXTRA_UNITS = 2;
 
+/** v16: 2 to 100 characters; " | " separates the texts in Excel, so it can't be inside one. */
+const recognitionText = z
+  .string()
+  .trim()
+  .refine((text) => text === '' || (text.length >= 2 && text.length <= 100), copy.recognition.invalidLength)
+  .refine((text) => !/\s\|\s/.test(text), copy.recognition.separator);
+
 export const emptyUnitRow: UnitRowInput = {
   unit_id: '',
   factor: '',
@@ -114,7 +121,7 @@ export function productFormSchema(
       base_unit_id: z.string(),
       units: z.array(unitRow).max(MAX_EXTRA_UNITS),
       /** One line per text (react-hook-form lists need objects); empty lines are not sent. */
-      recognition_texts: z.array(z.object({ value: z.string().trim() })).max(RECOGNITION_TEXTS_MAX),
+      recognition_texts: z.array(z.object({ value: recognitionText })).max(RECOGNITION_TEXTS_MAX),
     })
     .superRefine((values, ctx) => {
       if (values.units.length > 0 && values.base_unit_id === '')

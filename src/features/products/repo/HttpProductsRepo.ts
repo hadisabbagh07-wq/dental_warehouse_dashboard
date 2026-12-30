@@ -64,9 +64,9 @@ function toFormData(
     if (Array.isArray(value)) {
       // Laravel's nested array fields: units[0][unit_id]=4 (v15 units).
       value.forEach((row: string | Record<string, FormValue>, index) => {
-        // A list of texts: recognition_texts[0]=REF 6020A2.
+        // v16, a list of texts: recognition_texts[]=REF 6020A2.
         if (typeof row === 'string') {
-          form.append(`${key}[${String(index)}]`, row);
+          form.append(`${key}[]`, row);
           return;
         }
         for (const [field, cell] of Object.entries(row)) {

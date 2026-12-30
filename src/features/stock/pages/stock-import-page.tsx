@@ -1,4 +1,4 @@
-import { FileSpreadsheet } from 'lucide-react';
+import { Download, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import { stockSections } from '@/app/layout/stock-sections';
 import { isApiError } from '@/core/api';
@@ -15,7 +15,7 @@ import type { StockImportResult } from '../api/schemas';
 import { importFileProblem, type RowError, rowErrorsFrom } from '../components/import-file';
 import { ImportChanges, ImportErrors, ImportSummary } from '../components/import-result';
 import { stockCopy } from '../copy';
-import { useStockImport } from '../hooks/use-stock';
+import { useExportProducts, useStockImport } from '../hooks/use-stock';
 import { capabilities } from '@/app/capabilities';
 
 const copy = stockCopy.import;
@@ -23,10 +23,12 @@ const copy = stockCopy.import;
 /**
  * استيراد الجرد (v14 `POST /products/import?type=stock`): choose an .xlsx, preview what the server
  * would change (nothing saved), then save the same file with `dry_run=0` after a confirmation.
+ * v16: the file may also (or only) carry `recognition_texts`; the products export has that column.
  * The quantity in the file is the counted quantity, not an increase. Nothing is retried.
  */
 export function StockImportPage() {
   const importStock = useStockImport();
+  const exportProducts = useExportProducts();
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
   // A new FileField each time the page starts over, so the browser forgets the old file.
@@ -84,7 +86,9 @@ export function StockImportPage() {
       productCode: error.product_code,
       message: error.message,
     })) ?? [];
-  const changesCount = result ? result.summary.quantity_changed + result.summary.cost_changed : 0;
+  const changesCount = result
+    ? result.summary.quantity_changed + result.summary.cost_changed + result.summary.recognition_texts_changed
+    : 0;
   const canSave = result !== null && result.dry_run && result.summary.errors_count === 0 && changesCount > 0;
 
   return (
@@ -92,7 +96,27 @@ export function StockImportPage() {
       <PageHeader title={stockCopy.page.title} />
       <LinkTabs label={ar.stockSections.label} tabs={stockSections} />
       <Card className="flex flex-col gap-6">
-        <CardHeader title={copy.title} description={copy.intro} />
+        <CardHeader
+          title={copy.title}
+          description={copy.intro}
+          action={
+            <Button
+              variant="secondary"
+              loading={exportProducts.isPending}
+              onClick={() => {
+                exportProducts.mutate();
+              }}
+            >
+              <Download className="size-4" aria-hidden="true" />
+              {copy.download}
+            </Button>
+          }
+        />
+        {exportProducts.isError && (
+          <Alert tone="danger">
+            {isApiError(exportProducts.error) ? exportProducts.error.message : ar.api.invalidResponse}
+          </Alert>
+        )}
         <Alert tone="info">{copy.countedNotAdded}</Alert>
         {capabilities.units && <Alert tone="info">{copy.baseUnitNote}</Alert>}
         <div className="flex flex-col gap-2">
@@ -108,6 +132,7 @@ export function StockImportPage() {
             ))}
           </ul>
           <p className="text-sm text-muted">{copy.emptyCellHint}</p>
+          <p className="text-sm text-muted">{copy.textsOnlyHint}</p>
         </div>
         <div className="flex items-end gap-4">
           <FileField
@@ -188,7 +213,13 @@ export function StockImportPage() {
         }}
         title={copy.confirmTitle}
         description={
-          result ? copy.confirmBody(result.summary.quantity_changed, result.summary.cost_changed) : undefined
+          result
+            ? copy.confirmBody(
+                result.summary.quantity_changed,
+                result.summary.cost_changed,
+                result.summary.recognition_texts_changed,
+              )
+            : undefined
         }
         closeLabel={ar.common.close}
       >

@@ -37,7 +37,7 @@ function capturePatch() {
   return seen;
 }
 
-describe('Recognition texts (BF-51)', () => {
+describe('Recognition texts (v16)', () => {
   it('adds up to 5 LTR lines with the hint, and removes a line', async () => {
     const user = userEvent.setup();
     renderAsSuperAdmin('/products/new');
@@ -47,7 +47,7 @@ describe('Recognition texts (BF-51)', () => {
     ).toHaveAccessibleDescription(texts.hint);
     expect(line(1)).toHaveAttribute('dir', 'ltr');
     expect(screen.queryByRole('button', { name: texts.remove(1) })).not.toBeInTheDocument();
-    await user.type(line(1), 'A');
+    await user.type(line(1), 'T1');
     for (let n = 2; n <= 5; n++) {
       await user.click(add());
       await user.type(line(n), `T${String(n)}`);
@@ -84,8 +84,8 @@ describe('Recognition texts (BF-51)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'شريط' })).toBeVisible();
     const sent = [...(form?.entries() ?? [])].filter(([key]) => key.startsWith('recognition_texts'));
     expect(sent).toEqual([
-      ['recognition_texts[0]', 'Accu-Chek'],
-      ['recognition_texts[1]', 'REF 06453970'],
+      ['recognition_texts[]', 'Accu-Chek'],
+      ['recognition_texts[]', 'REF 06453970'],
     ]);
     expect(screen.getByText('REF 06453970')).toBeVisible();
     expect(screen.queryByText(productsCopy.details.warningsTitle)).not.toBeInTheDocument();
@@ -127,7 +127,7 @@ describe('Recognition texts (BF-51)', () => {
     await user.type(await screen.findByLabelText(texts.line(1)), 'ref 6020a2');
     await user.click(save());
     const alert = (await screen.findByText(productsCopy.details.warningsTitle)).closest('[role="alert"]');
-    expect(alert).toHaveTextContent('النص «ref 6020a2» مستخدم أيضاً في المنتج «كومبوزيت ضوئي فيلتك Z350».');
+    expect(alert).toHaveTextContent('النص «ref 6020a2» موجود أيضاً على المنتج «كومبوزيت ضوئي فيلتك Z350».');
     expect(productsDb.find(13)?.recognition_texts).toEqual(['ref 6020a2']);
     await user.click(screen.getByRole('button', { name: productsCopy.details.hideWarnings }));
     await waitFor(() => {
@@ -152,15 +152,28 @@ describe('Recognition texts (BF-51)', () => {
     expect(line(1)).not.toHaveAttribute('aria-invalid');
   });
 
+  it('checks each text before sending: 2 to 100 characters, no " | " (the Excel separator)', async () => {
+    const seen = capturePatch();
+    const user = userEvent.setup();
+    renderAsSuperAdmin('/products/13/edit');
+    await user.type(await screen.findByLabelText(texts.line(1)), 'A');
+    await user.click(add());
+    await user.type(line(2), 'REF 1 | REF 2');
+    await user.click(save());
+    expect(await screen.findByText(texts.invalidLength)).toBeVisible();
+    expect(screen.getByText(texts.separator)).toBeVisible();
+    expect(seen.body).toBeUndefined();
+  });
+
   it('finds a product by its recognition text', async () => {
-    renderAsSuperAdmin('/products?q=6020a2');
+    renderAsSuperAdmin('/products?q=6020a2%20filtek-z350');
     expect((await screen.findAllByText('كومبوزيت ضوئي فيلتك Z350')).length).toBeGreaterThan(0);
     expect(screen.queryByText('باراسيتامول 500 ملغ')).not.toBeInTheDocument();
   });
 
   it('never fails a saved product because of the shape of its warnings', () => {
     const { warnings, recognition_texts } = productSchema.shape;
-    expect(warnings.parse(['أ', { message: 'ب' }])).toEqual(['أ', 'ب']);
+    expect(warnings.parse([{ code: 'recognition_text_shared', message: 'ب', products: [] }])).toEqual(['ب']);
     expect(warnings.parse({ any: 1 })).toEqual([]);
     expect(warnings.parse(undefined)).toEqual([]);
     expect(recognition_texts.parse(null)).toEqual([]);

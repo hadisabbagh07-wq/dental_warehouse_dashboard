@@ -217,6 +217,8 @@ export const productsCopy = {
       add: 'إضافة سطر',
       remove: (n: number) => `حذف السطر ${String(n)}`,
       maxReached: '5 نصوص على الأكثر.',
+      invalidLength: 'اكتب من 2 إلى 100 حرف.',
+      separator: 'لا تكتب الرمز | بين فراغين. اكتب كل نص في سطر.',
     },
     /** v15 units of measure (§7). */
     units: {

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { transport } from '@/app/api';
 import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
@@ -78,10 +78,10 @@ describe('StockImportPage (v14)', () => {
 
     await user.click(screen.getByRole('button', { name: copy.save }));
     const dialog = await screen.findByRole('dialog', { name: copy.confirmTitle });
-    expect(dialog).toHaveTextContent(copy.confirmBody(2, 1));
+    expect(dialog).toHaveTextContent(copy.confirmBody(2, 1, 0));
     await user.click(within(dialog).getByRole('button', { name: copy.confirm }));
     expect(await screen.findByRole('heading', { name: copy.savedTitle })).toBeVisible();
-    expect(await screen.findByText('تم استيراد الكميات والتكلفة.')).toBeVisible();
+    expect(await screen.findByText('تم استيراد الملف.')).toBeVisible();
     expect(productsDb.all()[0]?.stock_quantity).toBe(counted);
     expect(productsDb.all()[1]?.prices.cost).toBe('1.75');
     expect(stockMovementsDb.forProduct(first.id)[0]).toMatchObject({ type: 'import', quantity: 4 });
@@ -89,6 +89,55 @@ describe('StockImportPage (v14)', () => {
     await user.click(screen.getByRole('button', { name: copy.another }));
     expect(screen.queryByRole('heading', { name: copy.savedTitle })).not.toBeInTheDocument();
     expect(screen.getByText(copy.noFile)).toBeVisible();
+  });
+
+  it('imports recognition texts alone (v16): preview, confirmation about the texts only, save', async () => {
+    renderAsSuperAdmin();
+    const user = await choose(xlsx('texts.xlsx'));
+    await user.click(screen.getByRole('button', { name: copy.preview }));
+    expect(await screen.findByLabelText(copy.summaryLabel)).toHaveTextContent(`${copy.textsChanged}1`);
+    const second = productsDb.all()[1];
+    if (!second) throw new Error('fixture');
+    const changes = screen.getByRole('table', { name: copy.changesCaption });
+    expect(within(changes).getByRole('row', { name: new RegExp(second.name) })).toHaveTextContent(
+      'Paracetamol 500REF 00123',
+    );
+    await user.click(screen.getByRole('button', { name: copy.save }));
+    const dialog = await screen.findByRole('dialog', { name: copy.confirmTitle });
+    expect(dialog).toHaveTextContent('تُستبدل نصوص التعرّف بالصورة في 1 منتج');
+    expect(dialog).not.toHaveTextContent('الكمية المعدودة');
+    await user.click(within(dialog).getByRole('button', { name: copy.confirm }));
+    expect(await screen.findByRole('heading', { name: copy.savedTitle })).toBeVisible();
+    expect(productsDb.all()[1]?.recognition_texts).toEqual(['Paracetamol 500', 'REF 00123']);
+  });
+
+  it('downloads the products file (v16), and shows the server message when refused', async () => {
+    const files: Blob[] = [];
+    const names: string[] = [];
+    // jsdom has neither object URLs nor downloads.
+    URL.createObjectURL = (file: Blob) => {
+      files.push(file);
+      return 'blob:products';
+    };
+    URL.revokeObjectURL = () => undefined;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    renderAsSuperAdmin();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: copy.download }));
+    await waitFor(() => {
+      expect(names).toEqual(['products.xlsx']);
+    });
+    expect(files[0]?.size).toBe('fake xlsx'.length);
+
+    server.use(http.get('*/products/export', () => fail(403, 'forbidden', 'ليس لديك صلاحية.')));
+    await user.click(screen.getByRole('button', { name: copy.download }));
+    expect(await screen.findByText('ليس لديك صلاحية.')).toBeVisible();
+    expect(names).toHaveLength(1);
+    click.mockRestore();
   });
 
   it('lists the wrong rows of a preview and does not offer to save', async () => {

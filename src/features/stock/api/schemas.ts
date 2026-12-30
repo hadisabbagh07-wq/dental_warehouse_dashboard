@@ -79,6 +79,8 @@ export const stockImportResultSchema = z.object({
     rows: intSchema,
     quantity_changed: intSchema,
     cost_changed: intSchema,
+    /** v16. */
+    recognition_texts_changed: intSchema.optional().default(0),
     unchanged: intSchema,
     errors_count: intSchema,
   }),
@@ -92,6 +94,9 @@ export const stockImportResultSchema = z.object({
       quantity_after: intSchema,
       cost_before: decimalSchema.nullable(),
       cost_after: decimalSchema.nullable(),
+      /** v16: only when the file has the `recognition_texts` column. */
+      recognition_texts_before: z.array(z.string()).optional(),
+      recognition_texts_after: z.array(z.string()).optional(),
     }),
   ),
   errors: z.array(z.object({ row: intSchema, product_code: z.string().nullable(), message: z.string() })),
