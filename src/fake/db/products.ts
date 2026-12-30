@@ -44,6 +44,8 @@ export interface FakeProduct {
    * barcode and max discount; the others carry their own. Undefined or empty = no units.
    */
   units?: FakeProductUnit[];
+  /** Texts printed on the box, for photo recognition only (up to 5). */
+  recognition_texts?: string[];
 }
 
 export interface FakeProductUnit {
@@ -92,6 +94,11 @@ const UNITS: Readonly<Record<number, FakeProductUnit[]>> = {
     { id: 501, unit_id: 1, factor: 1, is_base: true },
     { id: 502, unit_id: 2, factor: 100, is_base: false, prices: { first: '900.00', second: '800.00' } },
   ],
+};
+
+/** Texts printed on the box (photo recognition), on one product only. */
+const RECOGNITION_TEXTS: Readonly<Record<number, string[]>> = {
+  1: ['Filtek Z350 XT', 'REF 6020A2'],
 };
 
 const DENTAL = MAIN_CATEGORIES.dental;
@@ -248,6 +255,7 @@ const toProduct = (
   is_active: true,
   created_at: '2026-06-01T08:00:00+00:00',
   last_sold_at: lastSold,
+  ...(RECOGNITION_TEXTS[index + 1] ? { recognition_texts: RECOGNITION_TEXTS[index + 1] } : {}),
   ...(UNITS[index + 1] ? { units: UNITS[index + 1] } : {}),
 });
 

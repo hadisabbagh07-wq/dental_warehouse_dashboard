@@ -1,5 +1,5 @@
-import axios, { type AxiosResponse, type Method } from 'axios';
-import type { z } from 'zod';
+import axios, { type AxiosRequestConfig, type AxiosResponse, type Method } from 'axios';
+import { z } from 'zod';
 import { ar } from '@/core/i18n/ar';
 import type { AuthTransport } from './auth-transport';
 import { errorEnvelopeSchema, successEnvelopeSchema } from './envelope';
@@ -65,6 +65,8 @@ export interface ApiClient {
     path: string,
     options: RequestOptions<T>,
   ): Promise<WithMessage<z.output<T>>>;
+  /** `GET` of a file (v16 Excel export): the bytes on success, the usual `ApiError` otherwise. */
+  download(path: string, options?: { signal?: AbortSignal }): Promise<Blob>;
   put<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
   delete<T extends z.ZodType>(path: string, options: RequestOptions<T>): Promise<z.output<T>>;
 }
@@ -167,17 +169,20 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     });
   }
 
-  async function request<T extends z.ZodType>(
+  /** Sends the request; retries GETs only. Network failures become an `ApiError`. */
+  async function send<Body>(
     method: Method,
     path: string,
-    request: RequestOptions<T>,
-  ): Promise<WithMessage<z.output<T>>> {
+    request: Omit<RequestOptions<z.ZodType>, 'schema'>,
+    config: Pick<AxiosRequestConfig, 'responseType' | 'timeout'> = {},
+  ): Promise<AxiosResponse<Body>> {
     // Never auto-retry writes: there is no Idempotency-Key yet (handoff "Also open": Idempotency-Key).
     const maxRetries = method === 'GET' ? retryDelays.length : 0;
     for (let attempt = 0; ; attempt += 1) {
-      let response: AxiosResponse<string>;
+      let response: AxiosResponse<Body>;
       try {
-        response = await http.request<string>({
+        response = await http.request<Body>({
+          ...config,
           method,
           url: path,
           params: request.params,
@@ -197,14 +202,32 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await sleep(retryDelays[attempt] ?? 0, request.signal);
         continue;
       }
-      return toResult(response, request);
+      return response;
     }
+  }
+
+  async function request<T extends z.ZodType>(
+    method: Method,
+    path: string,
+    request: RequestOptions<T>,
+  ): Promise<WithMessage<z.output<T>>> {
+    return toResult(await send<string>(method, path, request), request);
+  }
+
+  async function download(path: string, options: { signal?: AbortSignal } = {}): Promise<Blob> {
+    const response = await send<Blob>('GET', path, options, { responseType: 'blob', timeout: 60_000 });
+    const isFile = response.status >= 200 && response.status < 300 && !response.data.type.includes('json');
+    if (isFile) return response.data;
+    // Errors keep the JSON envelope: read it as text, then handle it like any other answer.
+    toResult({ ...response, data: await response.data.text() }, { schema: z.never() });
+    throw invalidResponse(response.status);
   }
 
   return {
     get: async (path, o) => (await request('GET', path, o)).data,
     post: async (path, o) => (await request('POST', path, o)).data,
     postWithMessage: (path, o) => request('POST', path, o),
+    download,
     put: async (path, o) => (await request('PUT', path, o)).data,
     putWithMessage: (path, o) => request('PUT', path, o),
     deleteWithMessage: (path, o) => request('DELETE', path, o),

@@ -97,4 +97,26 @@ test.describe('stock import (v14)', () => {
     await expect(page).toHaveScreenshot('stock-import-errors.png', { fullPage: true });
     expect(consoleErrors).toEqual([]);
   });
+
+  test('a file with recognition texts only, and the products download (v16)', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await signIn(page);
+    await page.goto('/stock/import');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'تنزيل المنتجات Excel' }).click();
+    expect((await download).suggestedFilename()).toBe('products.xlsx');
+    await page.getByLabel('ملف الجرد').setInputFiles({
+      name: 'texts.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: Buffer.from('fake'),
+    });
+    await page.getByRole('button', { name: 'معاينة الملف' }).click();
+    await expect(page.getByText('REF 00123')).toBeVisible();
+    await settle(page);
+    await expectNoA11yViolations(page);
+    await expect(page).toHaveScreenshot('stock-import-texts.png', { fullPage: true });
+    expect(consoleErrors).toEqual([]);
+  });
 });

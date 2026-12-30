@@ -162,7 +162,64 @@ export function productJson(p: FakeProduct) {
     created_at: p.created_at,
     units: unitsJson(p),
     stock_breakdown: stockBreakdown(p),
+    recognition_texts: p.recognition_texts ?? [],
   };
+}
+
+/**
+ * v16 `recognition_texts` of a request: spaces cleaned, repeats dropped (any letter case), then up
+ * to 5 texts of 2–100 characters without " | ". `null` = none; undefined when it was not sent.
+ */
+function readTexts(value: unknown): { texts: string[] } | { errors: Record<string, string[]> } | undefined {
+  if (value === undefined) return undefined;
+  const errors: Record<string, string[]> = {};
+  const texts: string[] = [];
+  (Array.isArray(value) ? value : []).forEach((sent, index) => {
+    const text = String(sent).trim().replace(/\s+/g, ' ');
+    if (text.length < 2 || text.length > 100)
+      errors[`recognition_texts.${String(index)}`] = ['النص من 2 إلى 100 حرف.'];
+    else if (text.includes(' | '))
+      errors[`recognition_texts.${String(index)}`] = ['الرمز | ممنوع بين فراغين.'];
+    else if (!texts.some((other) => other.toLowerCase() === text.toLowerCase())) texts.push(text);
+  });
+  if (texts.length > 5) errors['recognition_texts'] = ['5 نصوص على الأكثر.'];
+  return Object.keys(errors).length > 0 ? { errors } : { texts };
+}
+
+/** `recognition_texts[]=…` multipart fields. */
+function textsFromForm(form: FormData): string[] | undefined {
+  const texts: string[] = [];
+  form.forEach((value, key) => {
+    if (/^recognition_texts\[\d*\]$/.test(key) && typeof value === 'string') texts.push(value);
+  });
+  return texts.length === 0 ? undefined : texts;
+}
+
+/** v16: an edit answers `warnings`: each text it sent that another active product uses too. */
+function editedJson(p: FakeProduct, sent: readonly string[]) {
+  const warnings = sent.flatMap((text) => {
+    const others = productsDb
+      .all()
+      .filter(
+        (o) =>
+          o.id !== p.id &&
+          o.is_active &&
+          (o.recognition_texts ?? []).some((t) => t.toLowerCase() === text.toLowerCase()),
+      );
+    const [first] = others;
+    if (!first) return [];
+    return [
+      {
+        code: 'recognition_text_shared',
+        field: 'recognition_texts',
+        text,
+        message: `النص «${text}» موجود أيضاً على المنتج «${first.name}».`,
+        products_count: others.length,
+        products: others.slice(0, 5).map(({ id, name, product_code }) => ({ id, name, product_code })),
+      },
+    ];
+  });
+  return { ...productJson(p), warnings };
 }
 
 const NOT_FOUND = 'المنتج غير موجود.';
@@ -322,11 +379,19 @@ function patchFields(body: unknown): PatchFields {
 const PERCENT = /^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/;
 
 /** `PATCH /products/{id}` (v14): only the fields sent change. */
-function patchProduct(product: FakeProduct, fields: PatchFields, image: string | null): Response {
+function patchProduct(
+  product: FakeProduct,
+  fields: PatchFields,
+  image: string | null,
+  texts?: unknown,
+): Response {
   const errors: Record<string, string[]> = {};
   const has = (key: string) => key in fields;
   const text = (key: string) => fields[key]?.trim() ?? '';
   const changes: Partial<FakeProduct> = {};
+  const sent = readTexts(texts);
+  if (sent && 'errors' in sent) Object.assign(errors, sent.errors);
+  else if (sent) changes.recognition_texts = sent.texts;
   if (has('name')) {
     if (text('name') === '') errors['name'] = ['اسم المنتج مطلوب.'];
     else changes.name = text('name');
@@ -402,7 +467,9 @@ function patchProduct(product: FakeProduct, fields: PatchFields, image: string |
   changes.price_currency = currency;
   if (image !== null) changes.image_url = image;
   const updated = productsDb.update(product.id, changes);
-  return updated ? ok(productJson(updated), 'تم التعديل بنجاح.') : fail(404, 'product_not_found', NOT_FOUND);
+  return updated
+    ? ok(editedJson(updated, sent && 'texts' in sent ? sent.texts : []), 'تم التعديل بنجاح.')
+    : fail(404, 'product_not_found', NOT_FOUND);
 }
 
 const NEEDS_REASONS = [
@@ -430,6 +497,18 @@ function needsOf(p: FakeProduct): NeedsReason[] {
   return reasons;
 }
 
+/** v16: every word of the search is in the texts; symbols count as spaces, letter case doesn't. */
+function textsMatch(texts: readonly string[], search: string): boolean {
+  const words = (text: string) =>
+    text
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((word) => word !== '');
+  const all = words(texts.join(' ')).join(' ');
+  const wanted = words(search);
+  return wanted.length > 0 && wanted.every((word) => all.includes(word));
+}
+
 /** `GET /products` list filters (all but the page and "بحاجة لإكمال"). */
 function filteredProducts(params: URLSearchParams) {
   const search = params.get('search')?.trim() ?? '';
@@ -442,8 +521,11 @@ function filteredProducts(params: URLSearchParams) {
     list = list.filter(isLowStock).sort((a, b) => a.stock_quantity - b.stock_quantity);
   }
   if (search !== '') {
-    list = list.filter((p) =>
-      [p.name, p.product_code, p.barcode ?? '', p.manufacturer ?? ''].some((field) => field.includes(search)),
+    list = list.filter(
+      (p) =>
+        [p.name, p.product_code, p.barcode ?? '', p.manufacturer ?? ''].some((field) =>
+          field.includes(search),
+        ) || textsMatch(p.recognition_texts ?? [], search),
     );
   }
   if (manufacturer !== '') list = list.filter((p) => (p.manufacturer ?? '').includes(manufacturer));
@@ -534,8 +616,12 @@ export const productsHandlers: HttpHandler[] = [
         : readUnits(rows, form.get('price_currency') === 'syp' ? 'syp' : 'usd', null);
     if ('errors' in read)
       return fail(422, 'validation_failed', Object.values(read.errors)[0]?.[0] ?? INVALID, read.errors);
+    const sent = readTexts(textsFromForm(form));
+    if (sent && 'errors' in sent)
+      return fail(422, 'validation_failed', Object.values(sent.errors)[0]?.[0] ?? INVALID, sent.errors);
     const created = productsDb.add({
       ...valid.fields,
+      ...(sent ? { recognition_texts: sent.texts } : {}),
       ...(read.units.length > 0 ? { units: read.units } : {}),
       description: null,
       image_url: null,
@@ -612,6 +698,7 @@ export const productsHandlers: HttpHandler[] = [
     const product = productsDb.find(idOf(params));
     if (!product) return fail(404, 'product_not_found', NOT_FOUND);
     const body: unknown = await request.json();
+    const texts = (body as { recognition_texts?: unknown } | null)?.recognition_texts;
     // v15 §7 units: the whole list, prices in price_currency (or the product's own).
     if (typeof body === 'object' && body !== null && 'units' in body) {
       const sent = (body as { price_currency?: unknown }).price_currency;
@@ -622,12 +709,12 @@ export const productsHandlers: HttpHandler[] = [
         return fail(422, 'validation_failed', Object.values(read.errors)[0]?.[0] ?? INVALID, read.errors);
       const before = product.units ?? [];
       productsDb.update(product.id, { units: read.units });
-      const response = patchProduct(productsDb.find(product.id) ?? product, patchFields(body), null);
+      const response = patchProduct(productsDb.find(product.id) ?? product, patchFields(body), null, texts);
       // All or nothing: a refused patch keeps the old units.
       if (response.status !== 200) productsDb.update(product.id, { units: before });
       return response;
     }
-    return patchProduct(product, patchFields(body), null);
+    return patchProduct(product, patchFields(body), null, texts);
   }),
 
   // Photos (v14, PR D): order and primary; all ids in `order`.

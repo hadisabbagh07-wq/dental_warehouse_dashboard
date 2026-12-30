@@ -24,6 +24,7 @@ const COLUMN_NAMES: Record<string, string> = {
   quantity: 'الكمية',
   cost: 'التكلفة',
   cost_currency: 'عملة التكلفة',
+  recognition_texts: 'نصوص التعرّف بالصورة',
 };
 
 /** The Arabic name of a file column; an unknown one is shown as written in the file. */

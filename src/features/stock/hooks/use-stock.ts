@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repos } from '@/app/repos';
+import { saveFile } from '@/core/utils/save-file';
 import type { StockAdjustRequest } from '../api/schemas';
 import { stockKeys } from './keys';
 
@@ -43,5 +44,15 @@ export function useStockImport() {
             predicate: (query) => ['stock', 'products', 'reports'].includes(String(query.queryKey[0])),
           })
         : undefined,
+  });
+}
+
+/** The products Excel file (v16), saved by the browser. */
+export function useExportProducts() {
+  return useMutation({
+    mutationFn: () => repos.stock.exportProducts(),
+    onSuccess: (file) => {
+      saveFile(file, 'products.xlsx');
+    },
   });
 }

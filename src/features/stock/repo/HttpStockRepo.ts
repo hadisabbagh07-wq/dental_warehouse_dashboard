@@ -41,6 +41,10 @@ export class HttpStockRepo implements StockRepo {
     });
   }
 
+  exportProducts() {
+    return this.#client.download(stockEndpoints.export);
+  }
+
   importStock(file: File, save: boolean) {
     const form = new FormData();
     form.append('file', file);

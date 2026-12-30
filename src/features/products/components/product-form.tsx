@@ -20,6 +20,7 @@ import { capabilities } from '@/app/capabilities';
 import { productsCopy } from '../copy';
 import { imagesProblem } from './product-images';
 import { ProductUnitsSection } from './product-units-section';
+import { RecognitionTextsField } from './recognition-texts-field';
 import {
   emptyProductForm,
   formToPatch,
@@ -72,6 +73,22 @@ function unitField(key: string): FieldPath<ProductFormInput> | undefined {
   if (index === 0) return 'base_unit_id';
   const field = UNIT_FIELDS.find((name) => name === match[2]);
   return field === undefined ? undefined : `units.${index - 1}.${field}`;
+}
+
+/**
+ * `recognition_texts.N` errors: N counts the texts sent, and empty lines are not sent, so find the
+ * form line that holds the Nth text.
+ */
+function recognitionField(
+  key: string,
+  rows: ProductFormInput['recognition_texts'],
+): FieldPath<ProductFormInput> | undefined {
+  if (key === 'recognition_texts') return key;
+  const match = /^recognition_texts\.(\d+)$/.exec(key);
+  if (!match) return undefined;
+  const filled = rows.flatMap((row, index) => (row.value.trim() === '' ? [] : [index]));
+  const line = filled[Number.parseInt(match[1] ?? '', 10)];
+  return line === undefined ? 'recognition_texts' : `recognition_texts.${line}.value`;
 }
 
 type ProductFormProps = {
@@ -147,7 +164,10 @@ export function ProductForm(props: ProductFormProps) {
         for (const [key, messages] of Object.entries(error.fieldErrors)) {
           const message = messages[0];
           if (message === undefined) continue;
-          const field = SERVER_FIELDS[key] ?? unitField(key);
+          const field =
+            SERVER_FIELDS[key] ??
+            unitField(key) ??
+            recognitionField(key, form.getValues('recognition_texts'));
           if (key === 'image' || key.startsWith('images')) setImageError(message);
           else if (field) {
             form.setError(field, { type: 'server', message }, { shouldFocus: first });
@@ -203,6 +223,7 @@ export function ProductForm(props: ProductFormProps) {
               error={errors.barcode?.message}
               {...form.register('barcode')}
             />
+            <RecognitionTextsField form={form} />
             {mode === 'edit' && (
               <TextAreaField
                 className="col-span-2"

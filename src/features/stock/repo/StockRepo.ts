@@ -18,4 +18,6 @@ export interface StockRepo {
    * (preview); `save: true` sends `dry_run=0` and saves everything or nothing. Never retried.
    */
   importStock(file: File, save: boolean): Promise<WithMessage<StockImportResult>>;
+  /** `GET /products/export` (v16): .xlsx of every product, with its recognition texts. */
+  exportProducts(): Promise<Blob>;
 }
