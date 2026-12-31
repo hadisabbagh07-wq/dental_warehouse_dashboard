@@ -7,7 +7,7 @@ export interface FakeStockMovement {
   product_id: number;
   user: { id: number; name: string };
   quantity: number;
-  type: 'purchase' | 'sale' | 'import';
+  type: 'sale' | 'return' | 'purchase' | 'adjustment' | 'opening' | 'import';
   source: 'manual' | 'purchase' | 'invoice';
   invoice_id: number | null;
   purchase_invoice_id: number | null;
@@ -40,11 +40,11 @@ function seed(): FakeStockMovement[] {
       product_id: product.id,
       user: ADMIN,
       quantity: product.stock_quantity + sold * 2 - bought(product.id),
-      type: 'purchase',
+      type: 'opening',
       source: 'manual',
       invoice_id: null,
       purchase_invoice_id: null,
-      note: 'رصيد افتتاحي',
+      note: null,
       created_at: '2026-11-01T08:00:00+00:00',
     });
     for (const [index, day] of [
@@ -67,6 +67,33 @@ function seed(): FakeStockMovement[] {
       });
     }
   }
+  // One product also has a return and a correction (they cancel out, so its stock stays the same).
+  rows.push(
+    {
+      id: id++,
+      product_id: 1,
+      user: WORKER,
+      quantity: 1,
+      type: 'return',
+      source: 'invoice',
+      invoice_id: 10,
+      purchase_invoice_id: null,
+      note: 'مرتجع من الفاتورة INV-202612-00010',
+      created_at: '2026-12-09T10:00:00+00:00',
+    },
+    {
+      id: id++,
+      product_id: 1,
+      user: ADMIN,
+      quantity: -1,
+      type: 'adjustment',
+      source: 'manual',
+      invoice_id: null,
+      purchase_invoice_id: null,
+      note: 'عبوة مكسورة',
+      created_at: '2026-12-11T09:00:00+00:00',
+    },
+  );
   for (const purchase of [...purchases].reverse()) {
     for (const line of purchase.lines) {
       const base = {

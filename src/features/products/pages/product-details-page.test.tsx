@@ -44,6 +44,21 @@ describe('ProductDetailsPage (Phase 2b)', () => {
     expect(screen.queryByText('وصل ردّ غير متوقع', { exact: false })).not.toBeInTheDocument();
   });
 
+  it('v17: shows what open sales hold, from the server reserved_quantity', async () => {
+    productsDb.update(COMPOSITE, { reserved_quantity: 3 });
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    const card = (await screen.findByRole('heading', { name: copy.details.stock })).closest('section');
+    expect(card).toHaveTextContent('الكمية الحالية6منخفضمحجوز في فواتير مفتوحة: 3');
+  });
+
+  it.each([0, undefined])('v17: no reserved line when reserved_quantity is %s', async (reserved) => {
+    productsDb.update(COMPOSITE, { reserved_quantity: reserved });
+    renderAsSuperAdmin(`/products/${String(COMPOSITE)}`);
+    const card = (await screen.findByRole('heading', { name: copy.details.stock })).closest('section');
+    expect(card).toHaveTextContent('الكمية الحالية6');
+    expect(card).not.toHaveTextContent('محجوز');
+  });
+
   it('shows "غير محدد" for an unknown price and cost, never 0 (v14)', async () => {
     const composite = productsDb.find(COMPOSITE);
     if (!composite) throw new Error('fixture');

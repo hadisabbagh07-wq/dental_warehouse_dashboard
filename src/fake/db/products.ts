@@ -23,6 +23,8 @@ export interface FakeProduct {
   /** USD text; SYP is derived at FAKE_RATE when serialised. */
   prices: { first: string; second: string; cost: string };
   stock_quantity: number;
+  /** v17: held by open sales; undefined = none. */
+  reserved_quantity?: number | undefined;
   min_stock_alert: number;
   is_active: boolean;
   created_at: string;
@@ -100,6 +102,9 @@ const UNITS: Readonly<Record<number, FakeProductUnit[]>> = {
 const RECOGNITION_TEXTS: Readonly<Record<number, string[]>> = {
   1: ['Filtek Z350 XT', 'REF 6020A2'],
 };
+
+/** v17: quantities held by open sales, on one product only (جهاز قياس ضغط رقمي). */
+const RESERVED: Readonly<Record<number, number>> = { 16: 2 };
 
 const DENTAL = MAIN_CATEGORIES.dental;
 const PHARMACY = MAIN_CATEGORIES.pharmacists;
@@ -255,6 +260,7 @@ const toProduct = (
   is_active: true,
   created_at: '2026-06-01T08:00:00+00:00',
   last_sold_at: lastSold,
+  ...(RESERVED[index + 1] ? { reserved_quantity: RESERVED[index + 1] } : {}),
   ...(RECOGNITION_TEXTS[index + 1] ? { recognition_texts: RECOGNITION_TEXTS[index + 1] } : {}),
   ...(UNITS[index + 1] ? { units: UNITS[index + 1] } : {}),
 });
