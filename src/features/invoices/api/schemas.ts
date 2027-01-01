@@ -12,7 +12,8 @@ const paginationSchema = z.object({
 const personSchema = z.object({ id: intSchema, name: z.string() });
 const refSchema = z.object({ id: intSchema, invoice_number: z.string() });
 
-const INVOICE_STATUSES = ['draft', 'final', 'replaced', 'cancelled'] as const;
+/** v17: drafts are not invoices; `cancelled` is a final invoice cancelled later. */
+const INVOICE_STATUSES = ['final', 'replaced', 'cancelled'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number] | 'unknown';
 const PAYMENT_STATUSES = ['paid', 'unpaid', 'partial'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number] | 'unknown';
@@ -53,8 +54,6 @@ export const invoiceSummarySchema = z.object({
   payment_status: oneOf(PAYMENT_STATUSES),
   payment_status_label: z.string(),
   notes: z.string().nullable(),
-  /** When an open draft expires; null on final invoices (v14). */
-  expires_at: z.string().nullable(),
   finalized_at: z.string().nullable(),
   created_at: z.string(),
 });

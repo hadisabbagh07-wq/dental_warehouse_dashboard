@@ -34,7 +34,7 @@ export function invoiceListParams(filters: InvoiceFilters) {
     ...(filters.number === '' ? {} : { search: filters.number }),
     ...(filters.customer === '' ? {} : { customer_name: filters.customer }),
     ...(filters.seller === '' ? {} : { seller_id: filters.seller }),
-    // v15: "كل الديون" also needs status=final (drafts are unpaid too).
+    // v15: "كل الديون" also needs status=final (cancelled and replaced invoices are not debts).
     ...(filters.status === 'all'
       ? filters.payment === 'debt'
         ? { status: 'final' }

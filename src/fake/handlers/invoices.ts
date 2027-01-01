@@ -179,7 +179,6 @@ export function invoiceJson(invoice: FakeInvoice, superAdmin: boolean, full: boo
           history: invoice.history.map(historyJson),
         }
       : {}),
-    expires_at: null,
     finalized_at: invoice.finalized_at,
     created_at: invoice.finalized_at,
   };

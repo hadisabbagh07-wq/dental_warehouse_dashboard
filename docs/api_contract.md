@@ -91,12 +91,12 @@ Network failure / timeout → `ApiError{ kind: 'network' }` + offline banner. On
 | `price_currency` (product)         | `usd`, `syp`: the currency the prices were typed in (v14)                                                                                                                                                                                                                         |
 | `missing_prices[]` (product)       | `first`, `second`: that price is not known; its amount is `0` and is shown "غير محدد", never "0 ل.س" (PR B). Unknown entries are ignored                                                                                                                                          |
 | `history[].action` (invoice)       | `cancel`, `edit`, `payment_void` (more may come: shown with `action_label`)                                                                                                                                                                                                       |
-| `invoice.status`                   | `draft`, `final`, `replaced`, `cancelled`                                                                                                                                                                                                                                         |
+| `invoice.status`                   | `final`, `replaced`, `cancelled` (v17: a draft is not an invoice; `cancelled` = a final invoice cancelled later)                                                                                                                                                                  |
 | `payment.status`, `payment_status` | `paid`, `unpaid`, `partial` (a debt paid in part, the normal state between installments). Never offered as a choice on a sale or in "تغيير حالة الدفع" ([3]). v14 labels: "مدفوعة" / "دين" / "مدفوعة جزئياً" (BF-40 done for this label). Shown next to the server's own `summary` |
 | `payment.method`                   | `cash`, `card`, `bank_transfer`                                                                                                                                                                                                                                                   |
 | `purchase.status`                  | `final` ("مُدخلة للمستودع"), `cancelled`                                                                                                                                                                                                                                           |
-| `stock_movement.type`              | `purchase`, `sale` (others: BF-10)                                                                                                                                                                                                                                                |
-| `stock_movement.source`            | `manual`, `purchase`, `invoice`                                                                                                                                                                                                                                                   |
+| `stock_movement.type`              | `purchase`, `sale`, `adjustment`, `return`, `import` (v14 collection). An opening balance is `purchase` + `manual` with the note "رصيد افتتاحي". v17: real movements only, never a draft's reservation                                                                            |
+| `stock_movement.source`            | `manual`, `purchase`, `invoice`, `ai` (a line added by photo before v17; shown as a sale invoice)                                                                                                                                                                                 |
 | `return.settlement`                | `store_credit`, `refund`, debt reduction                                                                                                                                                                                                                                          |
 | `reissue.reason`                   | `return`, `settlement`                                                                                                                                                                                                                                                            |
 
@@ -215,7 +215,7 @@ Product = {
   first_max_discount_percent|null, second_max_discount_percent|null,  // v14, 0–100, null = no limit
   min_prices: { first: MoneyPair|null, second: MoneyPair|null },      // v14, from the max discount
   price?: { tier, tier_label, usd, syp },   // only with price_tier=; the dashboard ignores tier_label
-  stock_quantity, min_stock_alert, is_low_stock, is_active, created_at
+  stock_quantity, reserved_quantity? /* v17: held by open drafts, not in stock_quantity; in the warehouse = the sum of both */, min_stock_alert, is_low_stock, is_active, created_at
 }
 ```
 
@@ -354,6 +354,8 @@ Body `{ amount, currency: usd|syp, method: cash|card|bank_transfer, note? }`. Th
 
 ### `GET /invoices` [real] — Invoices page
 
+**v17: drafts are not invoices.** `GET /invoices` without `status`, its `total`, the search and `status=cancelled` leave out drafts and cancelled drafts on the server; the dashboard filters nothing itself and reads no draft field. `status=draft` (own open drafts) is never sent. `invoice_number` is given at finalize, so it says nothing about `id`; a draft's `DRAFT-{id}` is not an invoice number. `payment_status=unpaid` no longer needs `status=final`; "كل الديون" still sends it, with the same result.
+
 Query `page, per_page, status, customer_name` (name + shop name), `search` (also invoice number), `seller_id` (v14 also `payment_status, customer_id, invoice_number, overdue, date_from, date_to, category_key, category_id`). Paged `InvoiceSummary[]` (= `Invoice` without `items`, `payments`, `history`). Missing: sort — BF-04 (the date and payment filters are in v14 and wired: `date_from`, `date_to` (YYYY-MM-DD, invoice date, inclusive), `payment_status`). The dashboard offers number (`search`), customer, seller (options from `GET /users`) and status (`final|replaced|cancelled`); date range (`date_from`, `date_to`) and payment status (`paid|unpaid|partial`, each its own option; v14 `unpaid` = nothing paid yet, `partial` = a debt paid in part; filtering by partial is allowed, D9 only forbids setting it). "كل الديون" (v15, BF-46) sends `status=final&payment_status=unpaid,partial` (URL `payment=debt`); on since Railway served v15 (28 Dec). The URL keeps `from`, `to`, `payment`. A cancelled invoice shows no payment pill; `partial` shows the server's `payment.summary`.
 
 ### `GET /invoices/{id}` [real] — Invoice details page
@@ -370,7 +372,6 @@ Invoice = {
   reissue: { reason, reason_label, replaces: {…}|null, replaced_by: {…}|null },
   notes, items: InvoiceItem[], payments: InvoicePayment[],
   history: InvoiceHistory[],                  // v14, detail only
-  expires_at|null,                            // v14: when an open draft expires; null once final
   finalized_at|null, created_at
 }
 InvoiceItem = { id, product_id, product_name, quantity, returned_quantity, returnable_quantity,
@@ -630,7 +631,7 @@ Each item is built on the fake API first (marked `[fake-only]` / `[target]`, lis
 | #         | Name (handoff)                                                                | Dashboard impact                                                                                        |
 | --------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | [10]      | Customer type and per-line price (HIGH)                                       | **Done in v14:** `items[].price_tier` on every line. Narrowed 22 Dec 2026: no customer type             |
-| [1]       | Drafts: seller cancels, drafts expire (HIGH)                                  | Done in v14 (`expires_at`); none for the dashboard (mobile sale flow)                                   |
+| [1]       | Drafts: seller cancels, drafts expire (HIGH)                                  | Done in v14; none for the dashboard (v17: drafts are not invoices)                                      |
 | [4]       | Paid SYP stays as paid                                                        | Invoice and debts pages show server values; SYP decimals appear until fixed                             |
 | [5]       | SYP product prices rounded to 10                                              | Products show server values (`665` until fixed)                                                         |
 | [2]       | Purchase costs hidden from admin                                              | Done in v14; none (super admin sees costs)                                                              |

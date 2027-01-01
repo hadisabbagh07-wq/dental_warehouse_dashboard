@@ -23,9 +23,10 @@ export const stockMovementSchema = z.object({
   product: z.object({ id: intSchema, name: z.string(), stock_quantity: intSchema }),
   user: z.object({ id: intSchema, name: z.string() }).nullable(),
   quantity: intSchema,
-  /** v14 adds `import` (a counted quantity from the stock import page). */
-  type: known(['purchase', 'sale', 'import']),
-  source: known(['manual', 'purchase', 'invoice']),
+  /** v14 adds `import` (stock import page). v17: real movements only, never a draft's reservation. */
+  type: known(['sale', 'return', 'purchase', 'adjustment', 'import']),
+  /** `ai`: a line added by photo before v17 (v17 writes `invoice`). */
+  source: known(['manual', 'purchase', 'invoice', 'ai']),
   invoice_id: intSchema.nullable(),
   purchase_invoice_id: intSchema.nullable(),
   note: z.string().nullable(),

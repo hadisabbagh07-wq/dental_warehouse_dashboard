@@ -32,6 +32,7 @@ const product: Product = {
   second_max_discount_percent: null,
   min_prices: { first: null, second: null },
   stock_quantity: 9,
+  reserved_quantity: 0,
   min_stock_alert: 30,
   is_low_stock: true,
   is_active: true,

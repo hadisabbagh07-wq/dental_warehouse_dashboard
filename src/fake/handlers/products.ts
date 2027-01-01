@@ -156,6 +156,7 @@ export function productJson(p: FakeProduct) {
     second_max_discount_percent: raw_(p.max_discount?.second),
     min_prices: { first: minPrice(p, 'first'), second: minPrice(p, 'second') },
     stock_quantity: p.stock_quantity,
+    reserved_quantity: p.reserved_quantity ?? 0,
     min_stock_alert: p.min_stock_alert,
     is_low_stock: isLowStock(p),
     is_active: p.is_active,

@@ -83,6 +83,7 @@ export const productsCopy = {
     prices: 'الأسعار',
     stock: 'المخزون',
     quantity: 'الكمية الحالية',
+    reserved: (count: number) => `محجوز في فواتير مفتوحة: ${String(count)}`,
     minAlert: 'حد التنبيه',
     info: 'معلومات المنتج',
     code: 'رمز المنتج',

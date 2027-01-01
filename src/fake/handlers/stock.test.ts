@@ -26,10 +26,10 @@ function call(method: string, path: string, body?: unknown) {
 }
 
 describe('fake stock API (v12 rules)', () => {
-  it('keeps every product stock equal to the sum of its movements', () => {
+  it('v17: available stock + reserved = the sum of the movements, for every product', () => {
     for (const product of productsDb.all()) {
       const sum = stockMovementsDb.forProduct(product.id).reduce((total, row) => total + row.quantity, 0);
-      expect(sum).toBe(product.stock_quantity);
+      expect(sum).toBe(product.stock_quantity + (product.reserved_quantity ?? 0));
     }
   });
 

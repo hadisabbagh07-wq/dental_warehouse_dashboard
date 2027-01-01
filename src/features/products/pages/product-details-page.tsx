@@ -157,6 +157,11 @@ function ProductDetails({ product }: { product: Product }) {
                 {product.is_low_stock && <Pill tone="warning">{productsCopy.list.lowStock}</Pill>}
               </span>
               {capabilities.units && <StockBreakdown parts={product.stock_breakdown} />}
+              {product.reserved_quantity > 0 && (
+                <span className="text-sm font-normal text-muted tabular-nums">
+                  {copy.reserved(product.reserved_quantity)}
+                </span>
+              )}
             </span>
           </Info>
           <Info label={copy.minAlert}>

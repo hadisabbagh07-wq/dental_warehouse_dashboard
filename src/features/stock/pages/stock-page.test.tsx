@@ -6,6 +6,7 @@ import { transport } from '@/app/api';
 import { capabilities } from '@/app/capabilities';
 import { appRoutes } from '@/app/routes';
 import { productsDb } from '@/fake/db/products';
+import { stockMovementsDb } from '@/fake/db/stock-movements';
 import { authDb, fakeUsers } from '@/fake/db/users';
 import { fail } from '@/fake/handlers/envelope';
 import { server } from '@/fake/node';
@@ -111,12 +112,24 @@ describe('ProductStockPage (Phase 4a)', () => {
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
       '14 كانون الأول 2026 في 1:30 مبيع−2فاتورة بيعسامر (وركر)فاتورة INV-202612-00011',
+      '11 كانون الأول 2026 في 12:00 متعديل−1يدويالمدير العامعبوة مكسورة',
       '10 كانون الأول 2026 في 11:30 صإدخال+4فاتورة شراءالمدير العامفاتورة شراء PUR-202612-00003',
+      '9 كانون الأول 2026 في 1:00 ممرتجع+1فاتورة بيعسامر (وركر)مرتجع من الفاتورة INV-202612-00010',
       '8 كانون الأول 2026 في 1:30 مبيع−2فاتورة بيعسامر (وركر)فاتورة INV-202612-00010',
       '5 كانون الأول 2026 في 3:40 مإلغاء إدخال−10فاتورة شراءالمدير العامإلغاء فاتورة شراء PUR-202612-00002',
       '5 كانون الأول 2026 في 2:00 مإدخال+10فاتورة شراءالمدير العامفاتورة شراء PUR-202612-00002',
       '1 تشرين الثاني 2026 في 11:00 صإدخال+6يدويالمدير العامرصيد افتتاحي',
     ]);
+  });
+
+  it('a sale added by photo (source ai, before v17) reads as a sale invoice', async () => {
+    const row = stockMovementsDb.forProduct(COMPOSITE).find((movement) => movement.type === 'sale');
+    if (!row) throw new Error('fixture');
+    row.source = 'ai';
+    renderAsSuperAdmin(`/stock/${String(COMPOSITE)}`);
+    const table = await screen.findByRole('table', { name: copy.product.movements });
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('بيع−2فاتورة بيع');
+    expect(table).not.toHaveTextContent('غير معروف');
   });
 
   it('says when the product does not exist', async () => {
