@@ -7,8 +7,8 @@ export interface FakeStockMovement {
   product_id: number;
   user: { id: number; name: string };
   quantity: number;
-  type: 'sale' | 'return' | 'purchase' | 'adjustment' | 'opening' | 'import';
-  source: 'manual' | 'purchase' | 'invoice';
+  type: 'sale' | 'return' | 'purchase' | 'adjustment' | 'import';
+  source: 'manual' | 'purchase' | 'invoice' | 'ai';
   invoice_id: number | null;
   purchase_invoice_id: number | null;
   note: string | null;
@@ -39,12 +39,12 @@ function seed(): FakeStockMovement[] {
       id: id++,
       product_id: product.id,
       user: ADMIN,
-      quantity: product.stock_quantity + sold * 2 - bought(product.id),
-      type: 'opening',
+      quantity: product.stock_quantity + (product.reserved_quantity ?? 0) + sold * 2 - bought(product.id),
+      type: 'purchase',
       source: 'manual',
       invoice_id: null,
       purchase_invoice_id: null,
-      note: null,
+      note: 'رصيد افتتاحي',
       created_at: '2026-11-01T08:00:00+00:00',
     });
     for (const [index, day] of [

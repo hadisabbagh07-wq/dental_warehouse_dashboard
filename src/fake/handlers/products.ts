@@ -641,11 +641,11 @@ export const productsHandlers: HttpHandler[] = [
         product_id: created.id,
         user: { id: user?.id ?? 0, name: user?.name ?? '' },
         quantity: valid.initialStock,
-        type: 'opening',
+        type: 'purchase',
         source: 'manual',
         invoice_id: null,
         purchase_invoice_id: null,
-        note: null,
+        note: 'رصيد افتتاحي',
         created_at: created.created_at,
       });
     }

@@ -58,7 +58,6 @@ export const stockCopy = {
     sale: 'بيع',
     return: 'مرتجع',
     adjustment: 'تعديل',
-    opening: 'رصيد افتتاحي',
     import: 'جرد من ملف',
     unknown: 'حركة أخرى',
   },
@@ -66,6 +65,7 @@ export const stockCopy = {
     manual: 'يدوي',
     purchase: 'فاتورة شراء',
     invoice: 'فاتورة بيع',
+    ai: 'فاتورة بيع',
     unknown: 'غير معروف',
   },
   import: {

@@ -18,5 +18,4 @@ export const FAKE_ONLY_FOLLOW_UPS: readonly string[] = [
   'BF-41', // GET /reports/categories (reports page "الفئات")
   'BF-44', // GET /products/needs-completion/counts (v15; products "بحاجة لإكمال")
   'BF-46', // GET /invoices?payment_status=unpaid,partial (v15; invoices "كل الديون")
-  'BF-52', // Product.reserved_quantity (v17; product page "محجوز في فواتير مفتوحة")
 ];

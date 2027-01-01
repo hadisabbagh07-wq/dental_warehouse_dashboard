@@ -25,13 +25,14 @@ function call(method: string, path: string, body?: unknown, userIndex = 0) {
   );
 }
 
+/** In the warehouse = available + reserved (v17). */
 const stockMatchesMovements = () =>
-  productsDb
-    .all()
-    .every(
-      (p) =>
-        stockMovementsDb.forProduct(p.id).reduce((sum, row) => sum + row.quantity, 0) === p.stock_quantity,
-    );
+  productsDb.all().every(
+    (p) =>
+      stockMovementsDb.forProduct(p.id).reduce((sum, row) => sum + row.quantity, 0) ===
+      // v17: what open drafts hold is not in the available stock.
+      p.stock_quantity + (p.reserved_quantity ?? 0),
+  );
 
 describe('fake purchases API (v12 rules)', () => {
   it('seeds stock that matches the movements, purchases included', () => {

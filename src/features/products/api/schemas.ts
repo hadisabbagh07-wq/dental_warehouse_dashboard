@@ -123,7 +123,7 @@ export const productSchema = z.object({
   /** The lowest price the server accepts per tier (from the max discount), or null for no limit. */
   min_prices: z.object({ first: moneyPairSchema.nullable(), second: moneyPairSchema.nullable() }),
   stock_quantity: intSchema,
-  /** v17: base units held by open sales in the mobile app. Optional until Railway serves v17. */
+  /** v17: base units held by open drafts, not part of `stock_quantity`. Optional until Railway serves v17. */
   reserved_quantity: intSchema.optional().default(0),
   min_stock_alert: intSchema,
   is_low_stock: z.boolean(),
